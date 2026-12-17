@@ -239,7 +239,7 @@ pub(crate) fn cache_screenshot(
     store::atomic_write(path, bytes, 0o600)
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 pub(crate) fn cache_size(dir: &Path) -> u64 {
     let Ok(meta) = fs::symlink_metadata(dir) else {
         return 0;
@@ -332,7 +332,7 @@ fn sha256(bytes: &[u8]) -> String {
         .collect()
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 pub(crate) fn picture_for_test(
     path: &str,
     data: &[u8],

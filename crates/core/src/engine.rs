@@ -1246,7 +1246,7 @@ fn open_url(shared: &Shared, value: &str) {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 fn start_with_test_origin(
     paths: Paths,
     wake: Box<dyn Fn() + Send + Sync>,

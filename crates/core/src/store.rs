@@ -422,3 +422,42 @@ fn valid_digest(s: &str) -> bool {
         && s.bytes()
             .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_record_survives_a_write_and_the_data_folder_lock_is_exclusive() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::new(dir.path());
+        assert!(store.read().unwrap().is_empty());
+        let mut apps = BTreeMap::new();
+        apps.insert(
+            "sample".to_owned(),
+            InstalledRecord {
+                version: "v1".into(),
+                released: None,
+                repo: "example/sample".into(),
+                signature: "none".into(),
+                sha256: "a".repeat(64),
+                file: "app.AppImage".into(),
+                name: None,
+                replaces: None,
+                category: None,
+                summary: None,
+                homepage: None,
+                license: None,
+                icon: None,
+            },
+        );
+        store.write(&apps).unwrap();
+        assert_eq!(store.read().unwrap()["sample"].version, "v1");
+        assert!(store.recover().unwrap().is_empty());
+
+        let first = store.acquire_lock().unwrap();
+        assert!(store.acquire_lock().is_err());
+        drop(first);
+        assert!(store.acquire_lock().is_ok());
+    }
+}
