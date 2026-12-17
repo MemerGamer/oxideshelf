@@ -86,6 +86,14 @@ pub fn validate(a: &App, filename: &str) -> Result<(), String> {
     if !["none", "optional", "required"].contains(&a.account.as_str()) {
         return bad("invalid account value");
     }
+    if !["none", "gpg", "minisign", "cosign", "sigstore", "other"]
+        .contains(&a.verify.signature.as_str())
+    {
+        return bad("invalid signature type");
+    }
+    if a.replaces.is_empty() || a.replaces.iter().any(|p| p.trim().is_empty()) {
+        return bad("at least one Microsoft product must be listed in replaces");
+    }
     if a.summary.chars().count() >= 120 || a.summary.trim().is_empty() {
         return bad("summary must be non-empty and under 120 characters");
     }
@@ -93,9 +101,15 @@ pub fn validate(a: &App, filename: &str) -> Result<(), String> {
         return bad("license must be a valid SPDX expression");
     }
     let mut repo = a.repo.split('/');
-    if repo.next().unwrap_or("").is_empty()
-        || repo.next().unwrap_or("").is_empty()
+    let owner = repo.next().unwrap_or("");
+    let name = repo.next().unwrap_or("");
+    if owner.is_empty()
+        || name.is_empty()
         || repo.next().is_some()
+        || ![owner, name].iter().all(|part| {
+            part.chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')
+        })
     {
         return bad("repo must be owner/name");
     }
