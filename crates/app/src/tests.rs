@@ -2,14 +2,18 @@ use crate::{
     engine::{AppId, AppState, Command, Entry, ManualChoice, Offer, Snapshot},
     fonts,
     media::{decode_png, IconAtlas, ScreenshotGallery, MAX_ICON_BYTES},
-    model::{AppModel, FilterKind, PrimaryAction, ShelfRow, ALL_CATEGORIES},
+    model::{
+        linux_works_on, other_systems_works_on, AppModel, FilterKind, PrimaryAction, ShelfRow,
+        ALL_CATEGORIES,
+    },
     theme::{apply_theme, category_tile, contrast_ratio, ThemeMode, DARK_PALETTE, LIGHT_PALETTE},
     ui::{draw_app, handle_keyboard, LayoutReport},
 };
 use chrono::NaiveDate;
 use egui::{Event, Key, Modifiers, Pos2, RawInput, Rect, Vec2};
 use oxideshelf_catalog::{
-    Account, App, Arch, Category, Install, InstallKind, Signature, Status, Verify,
+    Account, App, Arch, Category, Install, InstallKind, OtherArch, OtherSystem, Signature, Status,
+    System, Verify,
 };
 
 fn sample_app(
@@ -45,6 +49,7 @@ fn sample_app(
             asset: Some(format!("^{id}-[0-9.]+\\.AppImage$")),
             package: None,
         }],
+        other_systems: Vec::new(),
         media: None,
     }
 }
@@ -729,4 +734,127 @@ fn icon_atlas_decodes_png_and_enforces_limits() {
     atlas.ensure_uploaded(&ctx);
     assert!(atlas.lookup("wordcraft").is_some());
     assert!(atlas.lookup("missing").is_none());
+}
+
+#[test]
+fn works_on_orders_linux_formats_and_other_systems() {
+    let mut app = sample_app(
+        "wordcraft",
+        "WordCraft",
+        &["Microsoft Word"],
+        Category::Office,
+        "Word processor.",
+        Status::Early,
+    );
+    app.install = vec![
+        Install {
+            kind: InstallKind::Tarball,
+            arch: Arch::X86_64,
+            asset: Some("^wordcraft\\.tar\\.gz$".into()),
+            package: None,
+        },
+        Install {
+            kind: InstallKind::Rpm,
+            arch: Arch::Aarch64,
+            asset: Some("^wordcraft\\.rpm$".into()),
+            package: None,
+        },
+        Install {
+            kind: InstallKind::Deb,
+            arch: Arch::X86_64,
+            asset: Some("^wordcraft\\.deb$".into()),
+            package: None,
+        },
+        Install {
+            kind: InstallKind::Aur,
+            arch: Arch::Any,
+            asset: None,
+            package: Some("wordcraft-bin".into()),
+        },
+        Install {
+            kind: InstallKind::Flathub,
+            arch: Arch::Any,
+            asset: None,
+            package: Some("org.example.WordCraft".into()),
+        },
+        Install {
+            kind: InstallKind::Appimage,
+            arch: Arch::X86_64,
+            asset: Some("^wordcraft\\.AppImage$".into()),
+            package: None,
+        },
+    ];
+    app.other_systems = vec![
+        OtherSystem {
+            system: System::Windows,
+            arch: OtherArch::Aarch64,
+            asset: "^wordcraft-arm64\\.exe$".into(),
+        },
+        OtherSystem {
+            system: System::Windows,
+            arch: OtherArch::X86_64,
+            asset: "^wordcraft-x64\\.exe$".into(),
+        },
+        OtherSystem {
+            system: System::Macos,
+            arch: OtherArch::X86_64,
+            asset: "^wordcraft-intel\\.dmg$".into(),
+        },
+        OtherSystem {
+            system: System::Macos,
+            arch: OtherArch::Aarch64,
+            asset: "^wordcraft-arm64\\.dmg$".into(),
+        },
+        OtherSystem {
+            system: System::Macos,
+            arch: OtherArch::Universal,
+            asset: "^wordcraft-universal\\.dmg$".into(),
+        },
+    ];
+
+    let (formats, arches) = linux_works_on(&app.install);
+    assert_eq!(
+        formats,
+        vec!["AppImage", "Flatpak", "Arch", "deb", "rpm", "tarball"]
+    );
+    assert_eq!(arches, vec!["x86_64", "ARM64"]);
+
+    let others = other_systems_works_on(&app);
+    assert_eq!(others.len(), 2);
+    assert_eq!(others[0].0, "macOS");
+    let mac_labels: Vec<&str> = others[0].1.iter().map(|(l, _)| *l).collect();
+    assert_eq!(
+        mac_labels,
+        vec![
+            "Universal (Intel and Apple silicon)",
+            "Apple silicon (M chips)",
+            "Intel",
+        ]
+    );
+    assert_eq!(others[1].0, "Windows");
+    let win_labels: Vec<&str> = others[1].1.iter().map(|(l, _)| *l).collect();
+    assert_eq!(win_labels, vec!["x64", "ARM64"]);
+}
+
+#[test]
+fn real_core_initial_snapshot_includes_all_app_icons() {
+    let dir = std::env::temp_dir().join(format!("oxideshelf-test-{}", std::process::id()));
+    let paths = crate::engine::Paths {
+        data_dir: dir.join("data"),
+        cache_dir: dir.join("cache"),
+    };
+    let engine = crate::engine::AppEngine::start(paths, Box::new(|| {}));
+    let initial = engine.initial();
+    assert!(!initial.entries.is_empty());
+    let missing: Vec<&str> = initial
+        .entries
+        .iter()
+        .filter(|e| e.icon.is_none())
+        .map(|e| e.app.id.as_str())
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "built-in snapshot is missing icons for: {missing:?}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }

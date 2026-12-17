@@ -22,8 +22,5 @@ eframe = { version = "0.38", default-features = false, features = [
 egui = { version = "0.38", default-features = false }
 egui_system_font_provider = "0.38"
 oxideshelf-catalog = { path = "../catalog" }
+oxideshelf-core = { path = "../core" }
 png = { version = "0.18", default-features = false }
-
-[build-dependencies]
-chrono = { version = "0.4", default-features = false }
-oxideshelf-catalog = { path = "../catalog" }

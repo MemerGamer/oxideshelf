@@ -2,7 +2,7 @@ use crate::{
     engine::{AppId, AppState, Command, Entry, Event, Offer, Screenshot, Snapshot},
     theme::ThemeMode,
 };
-use oxideshelf_catalog::Category;
+use oxideshelf_catalog::{Arch, Category, Install, InstallKind, OtherArch, System};
 use std::{
     collections::{BTreeMap, HashMap},
     sync::Arc,
@@ -290,6 +290,12 @@ impl AppModel {
         for event in events {
             match event {
                 Event::Catalog(snapshot) => {
+                    for entry in &snapshot.entries {
+                        if let Some(ref icon) = entry.icon {
+                            self.incoming_icons
+                                .push((AppId(entry.app.id.clone()), Arc::clone(icon)));
+                        }
+                    }
                     self.apply_snapshot(snapshot);
                     self.global_error = None;
                     need_counts = false;
@@ -618,4 +624,87 @@ pub fn format_release_date(rfc3339: Option<&str>) -> String {
         return dt.format("%-d %b %Y").to_string();
     }
     raw.to_owned()
+}
+
+/// Returns Linux package formats in canonical order (`AppImage`, `Flatpak`, `Arch`, `deb`, `rpm`,
+/// `tarball`) and supported Linux processors (`x86_64`, `ARM64`).
+pub fn linux_works_on(installs: &[Install]) -> (Vec<&'static str>, Vec<&'static str>) {
+    let mut seen = [false; 6];
+    let mut has_x86_64 = false;
+    let mut has_arm64 = false;
+    for ins in installs {
+        let idx = match ins.kind {
+            InstallKind::Appimage => 0,
+            InstallKind::FlatpakBundle | InstallKind::Flathub => 1,
+            InstallKind::ArchPackage | InstallKind::Aur => 2,
+            InstallKind::Deb => 3,
+            InstallKind::Rpm => 4,
+            InstallKind::Tarball => 5,
+        };
+        seen[idx] = true;
+        match ins.arch {
+            Arch::X86_64 => has_x86_64 = true,
+            Arch::Aarch64 => has_arm64 = true,
+            Arch::Any => {}
+        }
+    }
+    let labels = ["AppImage", "Flatpak", "Arch", "deb", "rpm", "tarball"];
+    let formats = labels
+        .into_iter()
+        .enumerate()
+        .filter_map(|(i, lbl)| seen[i].then_some(lbl))
+        .collect();
+    let mut arches = Vec::new();
+    if has_x86_64 {
+        arches.push("x86_64");
+    }
+    if has_arm64 {
+        arches.push("ARM64");
+    }
+    (formats, arches)
+}
+
+/// Returns `(system_label, Vec<(arch_words, release_url)>)` for macOS and Windows builds.
+pub fn other_systems_works_on(
+    app: &oxideshelf_catalog::App,
+) -> Vec<(&'static str, Vec<(&'static str, String)>)> {
+    let release_url = format!("https://github.com/{}/releases/latest", app.repo);
+    let mut rows = Vec::new();
+    for system in [System::Macos, System::Windows] {
+        let mut items: Vec<_> = app
+            .other_systems
+            .iter()
+            .filter(|o| o.system == system)
+            .collect();
+        if items.is_empty() {
+            continue;
+        }
+        items.sort_by_key(|o| match (system, o.arch) {
+            (System::Macos, OtherArch::Universal) => 0,
+            (System::Macos, OtherArch::Aarch64) => 1,
+            (System::Macos, OtherArch::X86_64) => 2,
+            (System::Windows, OtherArch::X86_64) => 0,
+            (System::Windows, OtherArch::Aarch64) => 1,
+            (System::Windows, OtherArch::Universal) => 2,
+        });
+        let mut seen = Vec::new();
+        let mut links = Vec::new();
+        for o in items {
+            if seen.contains(&o.arch) {
+                continue;
+            }
+            seen.push(o.arch);
+            let label = match (system, o.arch) {
+                (System::Macos, OtherArch::Universal) => "Universal (Intel and Apple silicon)",
+                (System::Macos, OtherArch::Aarch64) => "Apple silicon (M chips)",
+                (System::Macos, OtherArch::X86_64) => "Intel",
+                (System::Windows, OtherArch::X86_64) => "x64",
+                (System::Windows, OtherArch::Aarch64) => "ARM64",
+                (System::Windows, OtherArch::Universal) => "Universal",
+            };
+            links.push((label, release_url.clone()));
+        }
+        rows.push((system.label(), links));
+    }
+    rows
 }

@@ -4,8 +4,8 @@ use crate::{
     icon,
     media::{IconAtlas, ScreenshotGallery},
     model::{
-        format_release_date, format_size, format_stars, AppModel, FilterKind, PreparedEntry,
-        PrimaryAction, ShelfRow, ALL_CATEGORIES,
+        format_release_date, format_size, format_stars, linux_works_on, other_systems_works_on,
+        AppModel, FilterKind, PreparedEntry, PrimaryAction, ShelfRow, ALL_CATEGORIES,
     },
     theme::{
         category_tile, palette, ThemeMode, ThemePalette, SPACE_LG, SPACE_MD, SPACE_SM, SPACE_XS,
@@ -932,9 +932,10 @@ fn draw_shelf_list(
                                     .focused_id
                                     .as_ref()
                                     .is_some_and(|id| id.0 == item.entry.app.id);
-                            let has_error = model
+                            let app_error = model
                                 .app_errors
-                                .contains_key(&AppId(item.entry.app.id.clone()));
+                                .get(&AppId(item.entry.app.id.clone()))
+                                .map(String::as_str);
 
                             let (select_clicked, action_clicked, btn_rect) = draw_app_card(
                                 ui,
@@ -946,7 +947,7 @@ fn draw_shelf_list(
                                 p,
                                 is_selected,
                                 is_focused,
-                                has_error,
+                                app_error,
                             );
 
                             if let Some(ref mut rep) = report {
@@ -1025,7 +1026,7 @@ fn draw_app_card(
     p: &ThemePalette,
     is_selected: bool,
     is_focused: bool,
-    has_error: bool,
+    app_error: Option<&str>,
 ) -> (bool, bool, Rect) {
     let action = PrimaryAction::for_entry(&item.entry);
     let action_label = action.label();
@@ -1145,7 +1146,7 @@ fn draw_app_card(
     // Row 1: App name + status badge (+ state tag if space allows)
     let row1_y = rect.top() + 12.0;
     let status_pill_w = measure_status_pill_width(painter, item.entry.app.status);
-    let state_tag = state_chip_spec(&item.entry.state, has_error, p);
+    let state_tag = state_chip_spec(&item.entry.state, app_error.is_some(), p);
     let state_tag_w = state_tag
         .as_ref()
         .map(|(txt, _, _)| {
@@ -1223,19 +1224,26 @@ fn draw_app_card(
         p.ink_muted,
     );
 
-    // Row 3: One-sentence summary
+    // Row 3: Failure reason next to the app when an action failed, otherwise one-sentence summary
+    let (row3_text, row3_color) = match app_error {
+        Some(err) => (err, p.danger_ink),
+        None => (item.entry.app.summary.as_str(), p.ink),
+    };
     let summary_galley = layout_single_line_clipped(
         painter,
-        &item.entry.app.summary,
+        row3_text,
         FontId::new(13.0, FontFamily::Proportional),
-        p.ink,
+        row3_color,
         text_w,
     );
     painter.galley(
         Pos2::new(text_left, rect.top() + 56.0),
         summary_galley,
-        p.ink,
+        row3_color,
     );
+    if let Some(err) = app_error {
+        let _ = card_resp.clone().on_hover_text(err);
+    }
 
     // Re-paint the button on top of the card background so it stays crisp above the card fill
     paint_action_button_visuals(ui, btn_rect, &btn_resp, &action, &action_label, p);
@@ -1877,6 +1885,63 @@ fn draw_details(
                 Offer::Managed { .. } => {}
             }
 
+            // Works on block: Linux formats + processors, then macOS and Windows links
+            let (linux_formats, linux_arches) = linux_works_on(&app.install);
+            let other_systems = other_systems_works_on(app);
+            if !linux_formats.is_empty() || !linux_arches.is_empty() || !other_systems.is_empty() {
+                ui.add_space(SPACE_XS);
+                detail_section_divider(ui, p);
+                detail_section_heading(ui, "Works on", p);
+
+                if !linux_formats.is_empty() || !linux_arches.is_empty() {
+                    let linux_summary = match (linux_formats.is_empty(), linux_arches.is_empty()) {
+                        (false, false) => {
+                            format!(
+                                "{} · {}",
+                                linux_formats.join(", "),
+                                linux_arches.join(", ")
+                            )
+                        }
+                        (false, true) => linux_formats.join(", "),
+                        (true, false) => linux_arches.join(", "),
+                        (true, true) => String::new(),
+                    };
+                    fact_row(ui, "Linux", &linux_summary, p);
+                }
+
+                for (sys_label, links) in other_systems {
+                    ui.horizontal(|ui| {
+                        ui.allocate_ui_with_layout(
+                            Vec2::new(108.0, 20.0),
+                            Layout::left_to_right(Align::Center),
+                            |ui| {
+                                ui.set_min_width(108.0);
+                                ui.label(
+                                    RichText::new(sys_label)
+                                        .font(FontId::new(TEXT_CAPTION, FontFamily::Proportional))
+                                        .color(p.ink_muted),
+                                );
+                            },
+                        );
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing.x = 6.0;
+                            for (idx, (arch_label, url)) in links.into_iter().enumerate() {
+                                if idx > 0 {
+                                    ui.label(
+                                        RichText::new("·")
+                                            .font(FontId::new(TEXT_CAPTION, FontFamily::Proportional))
+                                            .color(p.ink_muted),
+                                    );
+                                }
+                                if compact_link_button(ui, arch_label, p).clicked() {
+                                    model.trigger_open_url(url);
+                                }
+                            }
+                        });
+                    });
+                }
+            }
+
             // Details / facts key-value section
             ui.add_space(SPACE_XS);
             detail_section_divider(ui, p);
@@ -2391,6 +2456,40 @@ fn draw_screenshot_gallery(
         }
         _ => {}
     }
+}
+
+fn compact_link_button(ui: &mut Ui, label: &str, p: &ThemePalette) -> Response {
+    let font = FontId::new(TEXT_CAPTION, semibold_family());
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), font, p.accent_link);
+    let desired = Vec2::new(galley.size().x + 2.0, 20.0);
+    let (rect, resp) = ui.allocate_exact_size(desired, Sense::click());
+    resp.widget_info(|| WidgetInfo::labeled(Role::Link, true, label));
+    if resp.hovered() {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    let text_pos = Pos2::new(rect.left(), rect.center().y - galley.size().y * 0.5);
+    let text_w = galley.size().x;
+    ui.painter().galley(text_pos, galley, p.accent_link);
+    if resp.hovered() {
+        ui.painter().line_segment(
+            [
+                Pos2::new(rect.left(), rect.bottom() - 2.0),
+                Pos2::new(rect.left() + text_w, rect.bottom() - 2.0),
+            ],
+            Stroke::new(1.0, p.accent_link),
+        );
+    }
+    if resp.has_focus() {
+        ui.painter().rect_stroke(
+            rect.expand(2.0),
+            CornerRadius::same(4),
+            Stroke::new(2.0, p.focus),
+            StrokeKind::Outside,
+        );
+    }
+    resp
 }
 
 fn fit_inside(bounds: Rect, image_size: Vec2) -> Rect {

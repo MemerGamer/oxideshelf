@@ -10,7 +10,7 @@ mod theme;
 mod ui;
 
 use crate::{
-    engine::{AppId, Engine, Paths},
+    engine::{AppEngine, AppId, Command, Paths},
     media::{DecodedMedia, IconAtlas, MediaDecoder, ScreenshotGallery},
     model::AppModel,
     theme::{apply_theme, palette, ThemeMode},
@@ -146,7 +146,7 @@ fn print_help() {
 }
 
 struct OxideshelfApp {
-    engine: Engine,
+    engine: AppEngine,
     media: MediaDecoder,
     icons: IconAtlas,
     gallery: ScreenshotGallery,
@@ -156,8 +156,11 @@ struct OxideshelfApp {
     started_at: Instant,
     bench_startup: bool,
     bench_printed: bool,
+    initial_refresh_sent: bool,
+    auto_refresh: bool,
     painted_frames: u32,
     window_shown: bool,
+    log_wakeups: bool,
 }
 
 impl OxideshelfApp {
@@ -179,13 +182,13 @@ impl OxideshelfApp {
         });
 
         #[cfg(feature = "demo")]
-        let engine = if opts.demo {
-            engine::start_demo(paths, wake)
+        let (engine, is_demo) = if opts.demo {
+            (AppEngine::start_demo(paths, wake), true)
         } else {
-            engine::start(paths, wake)
+            (AppEngine::start(paths, wake), false)
         };
         #[cfg(not(feature = "demo"))]
-        let engine = engine::start(paths, wake);
+        let (engine, is_demo) = (AppEngine::start(paths, wake), false);
 
         let media = MediaDecoder::start(wake_shared);
 
@@ -214,6 +217,7 @@ impl OxideshelfApp {
         let reduce_motion = detect_reduced_motion();
         let initial_theme = active_theme(&cc.egui_ctx, &model);
         apply_theme(&cc.egui_ctx, initial_theme, reduce_motion);
+        let log_wakeups = env::var("OXIDESHELF_LOG_WAKEUPS").as_deref() == Ok("1");
 
         let mut app = Self {
             engine,
@@ -226,8 +230,11 @@ impl OxideshelfApp {
             started_at,
             bench_startup: opts.bench_startup,
             bench_printed: false,
+            initial_refresh_sent: false,
+            auto_refresh: !opts.bench_startup && !is_demo,
             painted_frames: 0,
             window_shown: false,
+            log_wakeups,
         };
         app.flush_commands();
         app
@@ -333,10 +340,22 @@ impl eframe::App for OxideshelfApp {
             ctx.send_viewport_cmd(ViewportCommand::Visible(true));
         }
 
+        // Trigger a single background catalog refresh once the first frame has finished painting.
+        if self.auto_refresh && !self.initial_refresh_sent && self.painted_frames == 1 {
+            self.initial_refresh_sent = true;
+            self.engine.send(Command::Refresh);
+        }
+
         if self.bench_startup && self.painted_frames == 1 {
             // Request one follow-up wakeup right after the first frame is presented
             // so startup_ms includes GL paint and swap_buffers.
             ctx.request_repaint();
+        }
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        if self.log_wakeups {
+            eprintln!("painted_frames={}", self.painted_frames);
         }
     }
 

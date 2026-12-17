@@ -129,14 +129,14 @@ pub fn run_bench_frames_cli(demo: bool, theme: ThemeMode) {
     let wake = Box::new(|| {});
     #[cfg(feature = "demo")]
     let engine = if demo {
-        crate::engine::start_demo(paths, wake)
+        crate::engine::AppEngine::start_demo(paths, wake)
     } else {
-        crate::engine::start(paths, wake)
+        crate::engine::AppEngine::start(paths, wake)
     };
     #[cfg(not(feature = "demo"))]
     let engine = {
         let _ = demo;
-        crate::engine::start(paths, wake)
+        crate::engine::AppEngine::start(paths, wake)
     };
 
     let res = run_frame_benchmark(engine.initial(), theme);
