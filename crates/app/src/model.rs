@@ -228,6 +228,7 @@ pub struct AppModel {
     pub global_error: Option<String>,
     pub app_errors: HashMap<AppId, String>,
     canceled_apps: HashSet<AppId>,
+    active_updates: HashSet<AppId>,
     pub copied_command: Option<String>,
     pub theme_override: Option<ThemeMode>,
     pub theme_save_requested: bool,
@@ -264,6 +265,7 @@ impl AppModel {
             global_error: None,
             app_errors: HashMap::new(),
             canceled_apps: HashSet::new(),
+            active_updates: HashSet::new(),
             copied_command: None,
             theme_override,
             theme_save_requested: false,
@@ -328,6 +330,15 @@ impl AppModel {
                     self.refresh_in_flight = false;
                 }
                 Event::State { app, state } => {
+                    let keep_in_updates = matches!(
+                        state,
+                        AppState::Downloading { .. }
+                            | AppState::Checking
+                            | AppState::UpdateAvailable { .. }
+                    );
+                    if !keep_in_updates {
+                        self.active_updates.remove(&app);
+                    }
                     if let Some(item) = self.entries.iter_mut().find(|e| e.entry.app.id == app.0) {
                         item.entry.state = state;
                         need_counts = true;
@@ -342,6 +353,7 @@ impl AppModel {
                 }
                 Event::Failed { app, message } => match app {
                     Some(id) => {
+                        self.active_updates.remove(&id);
                         let was_canceled = self.canceled_apps.remove(&id)
                             || message.to_lowercase().contains("canceled");
                         if !was_canceled {
@@ -434,6 +446,7 @@ impl AppModel {
             PrimaryAction::Update => {
                 self.canceled_apps.remove(&app_id);
                 self.app_errors.remove(&app_id);
+                self.active_updates.insert(app_id.clone());
                 self.pending_commands.push(Command::Update { app: app_id });
             }
             PrimaryAction::Open => {
@@ -469,6 +482,23 @@ impl AppModel {
     pub fn trigger_remove(&mut self, app_id: AppId) {
         self.confirm_remove = None;
         self.pending_commands.push(Command::Remove { app: app_id });
+    }
+
+    pub fn trigger_update_all(&mut self) {
+        let targets: Vec<usize> = self
+            .visible_entries
+            .iter()
+            .copied()
+            .filter(|&idx| {
+                matches!(
+                    self.entries[idx].entry.state,
+                    AppState::UpdateAvailable { .. }
+                )
+            })
+            .collect();
+        for idx in targets {
+            self.trigger_primary_action(idx);
+        }
     }
 
     pub fn set_user_theme(&mut self, mode: ThemeMode) {
@@ -588,7 +618,16 @@ impl AppModel {
                 item.entry.state,
                 AppState::Installed { .. } | AppState::UpdateAvailable { .. }
             ),
-            FilterKind::Updates => matches!(item.entry.state, AppState::UpdateAvailable { .. }),
+            FilterKind::Updates => {
+                matches!(item.entry.state, AppState::UpdateAvailable { .. })
+                    || (self
+                        .active_updates
+                        .contains(&AppId(item.entry.app.id.clone()))
+                        && matches!(
+                            item.entry.state,
+                            AppState::Downloading { .. } | AppState::Checking
+                        ))
+            }
             FilterKind::Category(cat) => item.entry.app.category == cat,
         }
     }

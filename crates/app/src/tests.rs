@@ -639,11 +639,63 @@ fn layout_from_480px_wide_has_no_overlap() {
                 btn.left() >= card.left() && btn.right() <= card.right(),
                 "action button {i} overflows card at width {width}: btn={btn:?} card={card:?}"
             );
+            for &(card_idx, sec_btn) in &report.secondary_button_rects {
+                if card_idx == i {
+                    assert!(
+                        sec_btn.left() >= card.left() && sec_btn.right() <= card.right(),
+                        "secondary button on card {i} overflows at width {width}: sec={sec_btn:?} card={card:?}"
+                    );
+                    assert!(
+                        !sec_btn.intersects(btn),
+                        "secondary button overlaps primary button on card {i} at width {width}"
+                    );
+                }
+            }
             for (j, other) in report.card_rects.iter().enumerate().skip(i + 1) {
                 assert!(
                     !card.intersects(*other),
                     "cards {i} and {j} overlap at width {width}: {card:?} vs {other:?}"
                 );
+            }
+        }
+    }
+
+    // Also verify Installed and Updates filter views at 480px and 1040px
+    for filter in [FilterKind::Installed, FilterKind::Updates] {
+        for width in [480.0_f32, 1040.0] {
+            let mut model = AppModel::new(sample_snapshot(), Some(ThemeMode::Light));
+            model.set_filter(filter);
+            let mut gallery = ScreenshotGallery::Idle;
+            let viewport = Rect::from_min_size(Pos2::ZERO, Vec2::new(width, 700.0));
+            let mut report = LayoutReport::default();
+            for _ in 0..2 {
+                report = LayoutReport::default();
+                let input = RawInput {
+                    screen_rect: Some(viewport),
+                    ..Default::default()
+                };
+                let mut out = ctx.run_ui(input, |ui| {
+                    draw_app(
+                        ui,
+                        &mut model,
+                        &icons,
+                        &mut gallery,
+                        ThemeMode::Light,
+                        Some(&mut report),
+                    );
+                });
+                out.textures_delta.clear();
+            }
+            assert!(!report.card_rects.is_empty());
+            for (i, card) in report.card_rects.iter().enumerate() {
+                let btn = report.button_rects[i];
+                assert!(btn.left() >= card.left() && btn.right() <= card.right());
+                for &(card_idx, sec_btn) in &report.secondary_button_rects {
+                    if card_idx == i {
+                        assert!(sec_btn.left() >= card.left() && sec_btn.right() <= card.right());
+                        assert!(!sec_btn.intersects(btn));
+                    }
+                }
             }
         }
     }
@@ -1358,4 +1410,188 @@ fn screenshot_lightbox_opens_navigates_frees_memory_and_restores_focus() {
     );
     assert!(!model.screenshot_lightbox_open);
     assert_eq!(model.selected_id, Some(app_id));
+}
+
+#[test]
+fn updates_list_update_all_and_open_on_update_card() {
+    let ctx = egui::Context::default();
+    fonts::install_fonts(&ctx);
+    apply_theme(&ctx, ThemeMode::Light, true);
+    let icons = IconAtlas::default();
+    let mut gallery = ScreenshotGallery::Idle;
+
+    let mut snap = sample_snapshot();
+    // Make a second app have an update available
+    snap.entries[0].state = AppState::UpdateAvailable {
+        installed: "v0.20.0".into(),
+        available: "v0.21.0".into(),
+    };
+    let mut model = AppModel::new(snap, Some(ThemeMode::Light));
+    assert_eq!(model.counts.updates, 2);
+    model.set_filter(FilterKind::Updates);
+
+    let pass = |model: &mut AppModel, gallery: &mut ScreenshotGallery, events: Vec<Event>| {
+        let mut report = LayoutReport::default();
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1040.0, 700.0))),
+            events,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            draw_app(
+                ui,
+                model,
+                &icons,
+                gallery,
+                ThemeMode::Light,
+                Some(&mut report),
+            );
+        });
+        out.textures_delta.clear();
+        report
+    };
+    let click = |model: &mut AppModel, gallery: &mut ScreenshotGallery, pos: Pos2| {
+        pass(model, gallery, vec![Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            pass(
+                model,
+                gallery,
+                vec![Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                }],
+            );
+        }
+        pass(model, gallery, Vec::new())
+    };
+
+    let rep = pass(&mut model, &mut gallery, Vec::new());
+    // Clicking Open on the first UpdateAvailable card opens without triggering Update or details
+    let open_rect = rep
+        .secondary_button_rects
+        .iter()
+        .find(|&&(card_idx, _)| card_idx == 0)
+        .expect("Open button on UpdateAvailable card")
+        .1;
+    let first_id = model.entries[model.visible_entries[0]].entry.app.id.clone();
+    click(&mut model, &mut gallery, open_rect.center());
+    assert!(model.selected_id.is_none());
+    let cmds = model.drain_commands();
+    assert!(matches!(cmds.as_slice(), [Command::Open { app }] if app.0 == first_id));
+
+    // Clicking "Update all" queues updates for both apps
+    let update_all_rect = rep.update_all_rect.expect("Update all button");
+    click(&mut model, &mut gallery, update_all_rect.center());
+    let cmds = model.drain_commands();
+    assert_eq!(cmds.len(), 2);
+    assert!(cmds.iter().all(|c| matches!(c, Command::Update { .. })));
+
+    // Actively downloading update stays visible in Updates list
+    model.apply_events(vec![crate::engine::Event::State {
+        app: AppId("rusty-teams".into()),
+        state: AppState::Downloading {
+            done: 50,
+            total: 100,
+        },
+    }]);
+    assert!(model
+        .visible_entries
+        .iter()
+        .any(|&idx| model.entries[idx].entry.app.id == "rusty-teams"));
+}
+
+#[test]
+fn installed_list_offers_remove_with_confirmation() {
+    let ctx = egui::Context::default();
+    fonts::install_fonts(&ctx);
+    apply_theme(&ctx, ThemeMode::Light, true);
+    let icons = IconAtlas::default();
+    let mut gallery = ScreenshotGallery::Idle;
+    let mut model = AppModel::new(sample_snapshot(), Some(ThemeMode::Light));
+    model.set_filter(FilterKind::Installed);
+
+    let pass = |model: &mut AppModel, gallery: &mut ScreenshotGallery, events: Vec<Event>| {
+        let mut report = LayoutReport::default();
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1040.0, 700.0))),
+            events,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            draw_app(
+                ui,
+                model,
+                &icons,
+                gallery,
+                ThemeMode::Light,
+                Some(&mut report),
+            );
+        });
+        out.textures_delta.clear();
+        report
+    };
+    let click = |model: &mut AppModel, gallery: &mut ScreenshotGallery, pos: Pos2| {
+        pass(model, gallery, vec![Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            pass(
+                model,
+                gallery,
+                vec![Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                }],
+            );
+        }
+        pass(model, gallery, Vec::new())
+    };
+
+    let rep = pass(&mut model, &mut gallery, Vec::new());
+    // Find wordcraft (Installed, found: false) card index in visible_entries
+    let wc_card_idx = model
+        .visible_entries
+        .iter()
+        .position(|&idx| model.entries[idx].entry.app.id == "wordcraft")
+        .expect("wordcraft visible in Installed");
+    let remove_btn = rep
+        .secondary_button_rects
+        .iter()
+        .find(|&&(ci, _)| ci == wc_card_idx)
+        .expect("Remove button on Installed card")
+        .1;
+
+    // Clicking Remove asks for confirmation without opening details or deleting immediately
+    let rep = click(&mut model, &mut gallery, remove_btn.center());
+    assert!(model.selected_id.is_none());
+    assert_eq!(model.confirm_remove, Some(AppId("wordcraft".into())));
+    assert!(model.drain_commands().is_empty());
+
+    // Clicking Keep cancels confirmation
+    let keep_btn = rep
+        .secondary_button_rects
+        .iter()
+        .find(|&&(ci, _)| ci == wc_card_idx)
+        .expect("Keep button on confirming card")
+        .1;
+    let rep = click(&mut model, &mut gallery, keep_btn.center());
+    assert_eq!(model.confirm_remove, None);
+
+    // Clicking Remove again, then confirming with "Remove app" sends Command::Remove
+    let remove_btn = rep
+        .secondary_button_rects
+        .iter()
+        .find(|&&(ci, _)| ci == wc_card_idx)
+        .expect("Remove button restored")
+        .1;
+    let rep = click(&mut model, &mut gallery, remove_btn.center());
+    click(
+        &mut model,
+        &mut gallery,
+        rep.button_rects[wc_card_idx].center(),
+    );
+    let cmds = model.drain_commands();
+    assert!(matches!(cmds.as_slice(), [Command::Remove { app }] if app.0 == "wordcraft"));
 }
