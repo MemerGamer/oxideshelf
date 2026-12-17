@@ -42,18 +42,6 @@ jobs:
         with:
           toolchain: stable
 
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/bin/
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: release-ubuntu2204-${{ hashFiles('Cargo.lock') }}
-          restore-keys: |
-            release-ubuntu2204-
-
       - name: Install packaging and test dependencies
         run: |
           sudo apt-get update
@@ -81,7 +69,7 @@ jobs:
         run: |
           cargo test --workspace --locked
           cargo test -p oxideshelf --locked --features demo
-          desktop-file-validate data/oxideshelf.desktop
+          desktop-file-validate data/io.github.memergamer.oxideshelf.desktop
 
       - name: Build release binary
         run: |
@@ -96,7 +84,7 @@ jobs:
           rm -rf stage dist
           mkdir -p "$STAGE" dist
           install -Dm755 target/release/oxideshelf "$STAGE/bin/oxideshelf"
-          install -Dm644 data/oxideshelf.desktop "$STAGE/share/applications/oxideshelf.desktop"
+          install -Dm644 data/io.github.memergamer.oxideshelf.desktop "$STAGE/share/applications/io.github.memergamer.oxideshelf.desktop"
           install -Dm644 data/io.github.memergamer.oxideshelf.metainfo.xml "$STAGE/share/metainfo/io.github.memergamer.oxideshelf.metainfo.xml"
           for size in 48x48 128x128 256x256; do
             install -Dm644 "data/icons/hicolor/${size}/apps/io.github.memergamer.oxideshelf.png" \
@@ -114,7 +102,7 @@ jobs:
           DEB_ROOT="deb-root"
           rm -rf "$DEB_ROOT" debian
           install -Dm755 target/release/oxideshelf "$DEB_ROOT/usr/bin/oxideshelf"
-          install -Dm644 data/oxideshelf.desktop "$DEB_ROOT/usr/share/applications/oxideshelf.desktop"
+          install -Dm644 data/io.github.memergamer.oxideshelf.desktop "$DEB_ROOT/usr/share/applications/io.github.memergamer.oxideshelf.desktop"
           install -Dm644 data/io.github.memergamer.oxideshelf.metainfo.xml "$DEB_ROOT/usr/share/metainfo/io.github.memergamer.oxideshelf.metainfo.xml"
           for size in 48x48 128x128 256x256; do
             install -Dm644 "data/icons/hicolor/${size}/apps/io.github.memergamer.oxideshelf.png" \
@@ -175,8 +163,8 @@ jobs:
           echo "${RUNTIME_SHA256}  runtime-x86_64" | sha256sum -c -
 
           install -Dm755 target/release/oxideshelf AppDir/usr/bin/oxideshelf
-          install -Dm644 data/oxideshelf.desktop AppDir/oxideshelf.desktop
-          install -Dm644 data/oxideshelf.desktop AppDir/usr/share/applications/oxideshelf.desktop
+          install -Dm644 data/io.github.memergamer.oxideshelf.desktop AppDir/io.github.memergamer.oxideshelf.desktop
+          install -Dm644 data/io.github.memergamer.oxideshelf.desktop AppDir/usr/share/applications/io.github.memergamer.oxideshelf.desktop
           install -Dm644 data/io.github.memergamer.oxideshelf.metainfo.xml AppDir/usr/share/metainfo/io.github.memergamer.oxideshelf.metainfo.xml
           for size in 48x48 128x128 256x256; do
             install -Dm644 "data/icons/hicolor/${size}/apps/io.github.memergamer.oxideshelf.png" \

@@ -1,4 +1,4 @@
-# Maintainer: Oxideshelf Contributors <https://github.com/MemerGamer/oxideshelf>
+# Maintainer: MemerGamer <https://github.com/MemerGamer>
 pkgname=oxideshelf-bin
 pkgver=0.1.0
 pkgrel=1
@@ -32,7 +32,7 @@ package() {
   cd "oxideshelf-${pkgver}-x86_64"
 
   install -Dm755 bin/oxideshelf "${pkgdir}/usr/bin/oxideshelf"
-  install -Dm644 share/applications/oxideshelf.desktop "${pkgdir}/usr/share/applications/oxideshelf.desktop"
+  install -Dm644 share/applications/io.github.memergamer.oxideshelf.desktop "${pkgdir}/usr/share/applications/io.github.memergamer.oxideshelf.desktop"
   install -Dm644 share/metainfo/io.github.memergamer.oxideshelf.metainfo.xml \
     "${pkgdir}/usr/share/metainfo/io.github.memergamer.oxideshelf.metainfo.xml"
 
