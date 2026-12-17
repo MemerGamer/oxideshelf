@@ -1,6 +1,6 @@
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
-use std::{fs, path::Path, str::FromStr};
+use std::{collections::HashSet, fs, path::Path, str::FromStr};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -22,6 +22,8 @@ pub struct App {
     pub checked: NaiveDate,
     pub verify: Verify,
     pub install: Vec<Install>,
+    #[serde(default)]
+    pub other_systems: Vec<OtherSystem>,
     #[serde(default)]
     pub media: Option<Media>,
 }
@@ -149,6 +151,34 @@ impl Arch {
         }
     }
 }
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "lowercase")]
+pub enum System {
+    Macos,
+    Windows,
+}
+impl System {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Macos => "macOS",
+            Self::Windows => "Windows",
+        }
+    }
+}
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum OtherArch {
+    Universal,
+    Aarch64,
+    X86_64,
+}
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct OtherSystem {
+    pub system: System,
+    pub arch: OtherArch,
+    pub asset: String,
+}
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Verify {
@@ -270,6 +300,18 @@ pub fn validate(a: &App, filename: &str) -> Result<(), String> {
                     );
                 }
             }
+        }
+    }
+    let mut seen_other = HashSet::new();
+    for o in &a.other_systems {
+        if !o.asset.starts_with('^')
+            || !o.asset.ends_with('$')
+            || regex::Regex::new(&o.asset).is_err()
+        {
+            return bad("other_systems asset regex must compile and be anchored");
+        }
+        if !seen_other.insert((o.system, o.arch)) {
+            return bad("other_systems must not contain duplicate system and arch pairs");
         }
     }
     if a.verify.signature == Signature::None && !a.verify.signature_note.is_empty() {

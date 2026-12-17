@@ -48,6 +48,16 @@ kind = "rpm"
 arch = "aarch64"
 asset = '^DeskVNCViewer-[0-9.]+-1\.aarch64\.rpm$'
 
+[[other_systems]]
+system = "macos"
+arch = "universal"
+asset = '^DeskVNCViewer_[0-9.]+_universal\.dmg$'
+
+[[other_systems]]
+system = "windows"
+arch = "x86_64"
+asset = '^DeskVNCViewer_[0-9.]+_x64_en-US\.msi$'
+
 [media]
 commit = "9b2e101bc59d28f9212e9dcb7f9d92f0fc071a0d"
 icon = "crates/boundary-app/linux/deskvnc-support.png"

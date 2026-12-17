@@ -29,6 +29,11 @@ kind = "rpm"
 arch = "x86_64"
 asset = '^phonelink-[0-9.]+-1\.x86_64\.rpm$'
 
+[[other_systems]]
+system = "macos"
+arch = "universal"
+asset = '^PhoneLink-[0-9.]+\.dmg$'
+
 [media]
 commit = "546da92b926b6862b140f30963acf00328cab4de"
 icon = "gui/linux/data/phonelink.png"

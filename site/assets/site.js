@@ -1,5 +1,7 @@
 const search = document.querySelector('#search');
 const catButtons = [...document.querySelectorAll('.cat-btn')];
+const systemButtons = [...document.querySelectorAll('.filter-btn[data-system]')];
+const packageButtons = [...document.querySelectorAll('.filter-btn[data-package]')];
 const catalog = document.querySelector('#catalog');
 const flatResults = document.querySelector('#flat-results');
 const count = document.querySelector('#result-count');
@@ -11,12 +13,65 @@ if (search && catButtons.length && catalog && flatResults && count && nothing) {
     card,
     parent: card.parentElement,
     name: (card.querySelector('h3')?.textContent || '').trim().toLowerCase(),
+    systems: (card.dataset.systems || '').split(/\s+/).filter(Boolean),
+    packages: (card.dataset.linuxPackages || '').split(/\s+/).filter(Boolean),
   }));
-  let selected = '';
 
-  function filterCards() {
+  const validValues = (buttons, key) =>
+    new Set(buttons.map(btn => btn.dataset[key] || ''));
+
+  const validCategories = validValues(catButtons, 'category');
+  const validSystems = validValues(systemButtons, 'system');
+  const validPackages = validValues(packageButtons, 'package');
+
+  let selectedCategory = '';
+  let selectedSystem = '';
+  let selectedPackage = '';
+
+  function syncPressed(buttons, key, value) {
+    buttons.forEach(btn => {
+      btn.setAttribute('aria-pressed', (btn.dataset[key] || '') === value ? 'true' : 'false');
+    });
+  }
+
+  function readQueryParams() {
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get('q') || '';
+    const cat = params.get('category') || '';
+    const sys = params.get('system') || '';
+    const pkg = params.get('package') || '';
+
+    search.value = q;
+    selectedCategory = validCategories.has(cat) ? cat : '';
+    selectedSystem = validSystems.has(sys) ? sys : '';
+    selectedPackage = validPackages.has(pkg) ? pkg : '';
+
+    syncPressed(catButtons, 'category', selectedCategory);
+    syncPressed(systemButtons, 'system', selectedSystem);
+    syncPressed(packageButtons, 'package', selectedPackage);
+  }
+
+  function writeQueryParams() {
+    const params = new URLSearchParams();
+    const q = search.value.trim();
+    if (q) params.set('q', q);
+    if (selectedCategory) params.set('category', selectedCategory);
+    if (selectedSystem) params.set('system', selectedSystem);
+    if (selectedPackage) params.set('package', selectedPackage);
+    const qs = params.toString();
+    const nextUrl = qs
+      ? `${window.location.pathname}?${qs}${window.location.hash}`
+      : `${window.location.pathname}${window.location.hash}`;
+    window.history.replaceState(null, '', nextUrl);
+  }
+
+  function filterCards(syncUrl = true) {
     const term = search.value.trim().toLowerCase();
-    const filtering = Boolean(term || selected);
+    const filtering = Boolean(term || selectedCategory || selectedSystem || selectedPackage);
+
+    if (syncUrl) {
+      writeQueryParams();
+    }
 
     if (!filtering) {
       flatResults.hidden = true;
@@ -33,11 +88,13 @@ if (search && catButtons.length && catalog && flatResults && count && nothing) {
     }
 
     const matched = homes
-      .filter(({ card }) => {
+      .filter(({ card, systems, packages }) => {
         const hay = (card.dataset.search || card.textContent || '').toLowerCase();
         const matchesText = !term || hay.includes(term);
-        const matchesCat = !selected || card.dataset.category === selected;
-        return matchesText && matchesCat;
+        const matchesCat = !selectedCategory || card.dataset.category === selectedCategory;
+        const matchesSys = !selectedSystem || systems.includes(selectedSystem);
+        const matchesPkg = !selectedPackage || packages.includes(selectedPackage);
+        return matchesText && matchesCat && matchesSys && matchesPkg;
       })
       .sort((a, b) => a.name.localeCompare(b.name));
 
@@ -53,19 +110,39 @@ if (search && catButtons.length && catalog && flatResults && count && nothing) {
     nothing.hidden = matched.length !== 0;
   }
 
-  search.addEventListener('input', filterCards);
+  search.addEventListener('input', () => filterCards(true));
 
   catButtons.forEach(btn => {
     btn.addEventListener('click', () => {
-      selected = btn.dataset.category || '';
-      catButtons.forEach(other => {
-        other.setAttribute('aria-pressed', other === btn ? 'true' : 'false');
-      });
-      filterCards();
+      selectedCategory = btn.dataset.category || '';
+      syncPressed(catButtons, 'category', selectedCategory);
+      filterCards(true);
     });
   });
 
-  filterCards();
+  systemButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedSystem = btn.dataset.system || '';
+      syncPressed(systemButtons, 'system', selectedSystem);
+      filterCards(true);
+    });
+  });
+
+  packageButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedPackage = btn.dataset.package || '';
+      syncPressed(packageButtons, 'package', selectedPackage);
+      filterCards(true);
+    });
+  });
+
+  window.addEventListener('popstate', () => {
+    readQueryParams();
+    filterCards(false);
+  });
+
+  readQueryParams();
+  filterCards(false);
 }
 
 const shotDialog = document.querySelector('#shot-dialog');

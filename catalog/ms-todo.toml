@@ -24,6 +24,16 @@ kind = "tarball"
 arch = "x86_64"
 asset = '^ms-todo-v[0-9.]+-linux-x86_64\.tar\.gz$'
 
+[[other_systems]]
+system = "macos"
+arch = "aarch64"
+asset = '^ms-todo-v[0-9.]+-macos-aarch64\.tar\.gz$'
+
+[[other_systems]]
+system = "macos"
+arch = "x86_64"
+asset = '^ms-todo-v[0-9.]+-macos-x86_64\.tar\.gz$'
+
 [media]
 commit = "4e50cd96168484d718667260266df277459ded22"
 icon = "raycast/ms-todo/assets/icon.png"

@@ -80,6 +80,21 @@ kind = "aur"
 arch = "any"
 package = "mailcraft"
 
+[[other_systems]]
+system = "macos"
+arch = "universal"
+asset = '^mailcraft-[0-9.]+-macos-universal\.dmg$'
+
+[[other_systems]]
+system = "windows"
+arch = "x86_64"
+asset = '^mailcraft-[0-9.]+-windows-x64\.msi$'
+
+[[other_systems]]
+system = "windows"
+arch = "aarch64"
+asset = '^mailcraft-[0-9.]+-windows-arm64\.msi$'
+
 [media]
 commit = "a3f95476ab2183328edd482ae164eba396959e31"
 icon = "assets/app-icon/hicolor/256x256/apps/io.github.billsecond.mailcraft.png"

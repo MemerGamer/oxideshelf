@@ -70,6 +70,21 @@ kind = "tarball"
 arch = "aarch64"
 asset = '^mailcraft-[0-9.]+-linux-aarch64\.tar\.gz$'
 
+[[other_systems]]
+system = "macos"
+arch = "universal"
+asset = '^mailcraft-[0-9.]+-macos-universal\.dmg$'
+
+[[other_systems]]
+system = "windows"
+arch = "x86_64"
+asset = '^mailcraft-[0-9.]+-windows-x64\.msi$'
+
+[[other_systems]]
+system = "windows"
+arch = "aarch64"
+asset = '^mailcraft-[0-9.]+-windows-arm64\.msi$'
+
 [media]
 commit = "1283a75927b62cad98a3ccdc39b03ed8271251cf"
 icon = "assets/app-icon/hicolor/256x256/apps/io.github.zidan44.MailCraft.png"
