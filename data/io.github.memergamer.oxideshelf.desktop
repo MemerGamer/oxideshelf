@@ -9,4 +9,4 @@ Terminal=false
 Categories=Utility;
 Keywords=rust;microsoft;catalog;launcher;appimage;
 StartupNotify=true
-StartupWMClass=oxideshelf
+StartupWMClass=io.github.memergamer.oxideshelf

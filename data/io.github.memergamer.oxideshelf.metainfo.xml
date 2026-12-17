@@ -12,7 +12,7 @@
     <p>Oxideshelf is a desktop launcher for a curated catalog of open-source Rust alternatives to Microsoft apps on Linux. It groups apps by the Microsoft product they replace and lets you install, update, open, and remove supported AppImage builds without root access.</p>
     <p>Each entry lists its development status, known caveats, account requirements, licence, and verification details.</p>
   </description>
-  <launchable type="desktop-id">oxideshelf.desktop</launchable>
+  <launchable type="desktop-id">io.github.memergamer.oxideshelf.desktop</launchable>
   <url type="homepage">https://memergamer.github.io/oxideshelf/</url>
   <url type="vcs-browser">https://github.com/MemerGamer/oxideshelf</url>
   <url type="bugtracker">https://github.com/MemerGamer/oxideshelf/issues</url>

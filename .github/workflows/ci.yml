@@ -34,7 +34,7 @@ jobs:
       - run: cargo clippy -p oxideshelf --all-targets --features demo -- -D warnings
       - run: cargo test --workspace
       - run: cargo test -p oxideshelf --features demo
-      - run: desktop-file-validate data/oxideshelf.desktop
+      - run: desktop-file-validate data/io.github.memergamer.oxideshelf.desktop
       - run: appstreamcli validate --no-net data/io.github.memergamer.oxideshelf.metainfo.xml
       - run: cargo run -p xtask -- check
       - run: cargo run -p xtask -- site
