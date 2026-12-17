@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
 """Write the licence texts of everything inside the launcher binary to a file.
 
-Usage: packaging/licenses.py OUTPUT   (run from the repository root)
+Usage: packaging/licenses.py OUTPUT [--target TRIPLE]   (run from the repository root)
 """
+import argparse
 import json
 import pathlib
 import subprocess
-import sys
 
-TARGET = "x86_64-unknown-linux-gnu"
+DEFAULT_TARGET = "x86_64-unknown-linux-gnu"
 NAMES = ("license", "licence", "copying", "notice", "unlicense")
 
 
-def shipped_packages():
+def shipped_packages(target):
     data = json.loads(
         subprocess.check_output(
-            ["cargo", "metadata", "--format-version", "1", "--locked", "--filter-platform", TARGET]
+            ["cargo", "metadata", "--format-version", "1", "--locked", "--filter-platform", target]
         )
     )
     nodes = {node["id"]: node for node in data["resolve"]["nodes"]}
@@ -35,10 +35,19 @@ def shipped_packages():
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", help="Output path for the generated license list")
+    parser.add_argument(
+        "--target",
+        default=DEFAULT_TARGET,
+        help=f"Cargo target triple to inspect (default: {DEFAULT_TARGET})",
+    )
+    args = parser.parse_args()
+
     texts = {}
     order = []
     lines = ["The Oxideshelf launcher contains the following third-party software.", ""]
-    for package in shipped_packages():
+    for package in shipped_packages(args.target):
         lines.append(f"{package['name']} {package['version']}: {package['license']}")
         lines.append(f"  {package['repository'] or 'https://crates.io/crates/' + package['name']}")
         folder = pathlib.Path(package["manifest_path"]).parent
@@ -56,7 +65,7 @@ def main():
     order.append(font)
     for text in order:
         lines += ["", "=" * 80, "Used by: " + ", ".join(texts[text]), "", text]
-    pathlib.Path(sys.argv[1]).write_text("\n".join(lines) + "\n", encoding="utf-8")
+    pathlib.Path(args.output).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
