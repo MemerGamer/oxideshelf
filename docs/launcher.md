@@ -36,6 +36,15 @@ The window talks to the core only through this interface:
 /// Starts the workers. Returns at once. `wake` is called after each event, from any thread.
 pub fn start(paths: Paths, wake: Box<dyn Fn() + Send + Sync>) -> Engine;
 
+/// XDG base directories; the core adds `oxideshelf` below each directory.
+pub struct Paths {
+    pub data_dir: PathBuf, // $XDG_DATA_HOME
+    pub cache_dir: PathBuf, // $XDG_CACHE_HOME
+}
+
+/// A validated catalog id.
+pub struct AppId(pub String);
+
 impl Engine {
     /// State known right now: the cached or built-in catalog and the installed apps.
     pub fn initial(&self) -> Snapshot;
@@ -121,7 +130,7 @@ pub enum AppState {
 Version 1 manages **AppImage** files for the person's own account. It never asks for root. Apps without an AppImage get a manual choice: the AUR command, the Flatpak page or the release page.
 
 - App files: `$XDG_DATA_HOME/oxideshelf/apps/<id>/`, with the record of what was installed in `installed.json` beside them.
-- Menu entries: `$XDG_DATA_HOME/applications/oxideshelf-<id>.desktop`, written by the launcher with its own icon. The launcher does not unpack or run an app to get its icon.
+- Menu entries: `$XDG_DATA_HOME/applications/oxideshelf-<id>.desktop`, written by the launcher. When the catalog has a checked 96x96 icon for the app, it is saved in the app's folder and used as the menu icon; otherwise the launcher's own icon is used. The launcher does not unpack or run an app to get its icon.
 - Cache: `$XDG_CACHE_HOME/oxideshelf/`.
 
 ### Rules that must hold
