@@ -56,6 +56,7 @@ fn harness(origin: Option<String>) -> Harness {
         icons: Mutex::new(icons),
         records: Mutex::new(BTreeMap::new()),
         found: Mutex::new(BTreeMap::new()),
+        busy: Mutex::new(BTreeMap::new()),
         transfers: TransferGate::new(),
         warming_icons: AtomicBool::new(false),
         warm_icons_again: AtomicBool::new(false),
@@ -1908,4 +1909,114 @@ fn screenshot_cache_evicts_oldest_files_when_full_without_error() {
     assert!(!stale.exists());
     assert_eq!(fs::read(shot_dir.join("sample-0.png")).unwrap(), png);
     assert!(media::cache_size(&shot_dir) <= media::MAX_SCREENSHOT_CACHE);
+}
+
+#[test]
+fn a_failed_install_sends_the_message_after_the_state() {
+    let (origin, server) = serve(http_response("404 Not Found", "", b""));
+    let h = harness(Some(origin));
+    let id = AppId("sample".into());
+    run_install(
+        &h.shared,
+        &id,
+        Arc::new(AtomicBool::new(false)),
+        false,
+        network::download_agent(),
+    );
+    server.join().unwrap();
+    let events: Vec<_> = h.events.try_iter().collect();
+    assert!(matches!(events.last(), Some(Event::Failed { app: Some(app), .. }) if *app == id));
+    assert!(matches!(
+        &events[events.len() - 2],
+        Event::State {
+            state: AppState::NotInstalled,
+            ..
+        }
+    ));
+}
+
+#[test]
+fn a_new_list_keeps_the_state_of_a_running_download() {
+    let h = harness(None);
+    let id = AppId("sample".into());
+    set_busy(&h.shared, &id, AppState::Downloading { done: 1, total: 3 });
+    publish_catalog(&h.shared);
+    clear_busy(&h.shared, &id);
+    publish_catalog(&h.shared);
+    let lists: Vec<_> = h
+        .events
+        .try_iter()
+        .filter_map(|event| match event {
+            Event::Catalog(list) => Some(list.entries[0].state.clone()),
+            _ => None,
+        })
+        .collect();
+    assert!(matches!(
+        lists[0],
+        AppState::Downloading { done: 1, total: 3 }
+    ));
+    assert!(matches!(lists[1], AppState::NotInstalled));
+}
+
+#[test]
+fn a_waiting_install_is_shown_and_can_be_canceled() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let apps = ["app-a", "app-b", "app-c"];
+    let temp = tempfile::tempdir().unwrap();
+    let cache = temp.path().join("xdg-cache");
+    fs::create_dir_all(cache.join("oxideshelf")).unwrap();
+    fs::write(
+        cache.join("oxideshelf/catalog.json"),
+        catalog_json_with_apps(
+            "2030-01-01T00:00:00Z",
+            apps.iter()
+                .map(|id| app_entry_json(id, id, b"payload"))
+                .collect(),
+        ),
+    )
+    .unwrap();
+    let engine = start_with_test_origin(
+        Paths {
+            data_dir: temp.path().join("xdg-data"),
+            cache_dir: cache,
+        },
+        Box::new(|| {}),
+        origin,
+    );
+    // The server never answers, so the first two stay active and the third one waits.
+    for id in apps {
+        engine.send(Command::Install {
+            app: AppId(id.into()),
+        });
+    }
+    let is_c = |app: &AppId| app.0 == "app-c";
+    assert!(wait_for_event(
+        &engine,
+        Duration::from_secs(5),
+        |event| matches!(event, Event::State { app, state: AppState::Downloading { done: 0, total: 7 } } if is_c(app))
+    ));
+    engine.send(Command::Cancel {
+        app: AppId("app-c".into()),
+    });
+    assert!(wait_for_event(
+        &engine,
+        Duration::from_secs(1),
+        |event| matches!(event, Event::State { app, state: AppState::NotInstalled } if is_c(app))
+    ));
+    for id in &apps[..2] {
+        engine.send(Command::Cancel {
+            app: AppId((*id).into()),
+        });
+    }
+}
+
+#[test]
+fn leftovers_of_an_app_without_a_record_do_not_block_a_new_install() {
+    let h = harness(None);
+    let id = AppId("sample".into());
+    let folder = h.shared.store.ensure_app_dir(&id).unwrap();
+    fs::write(folder.join(".previous.part"), b"old").unwrap();
+    assert!(h.shared.store.recover().unwrap().is_empty());
+    assert!(!folder.exists());
 }
