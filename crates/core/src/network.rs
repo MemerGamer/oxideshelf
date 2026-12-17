@@ -290,6 +290,7 @@ mod tests {
         let config = test_config(origin);
         let agent = download_agent();
         let request_agent = agent.clone();
+        let (fetched_tx, fetched) = mpsc::channel();
         let worker = thread::spawn(move || {
             let response = fetch(
                 &request_agent,
@@ -298,10 +299,13 @@ mod tests {
             )
             .unwrap();
             let mut reader = response.response.into_body().into_reader();
+            let _ = fetched_tx.send(());
             let mut byte = [0; 1];
             let _ = reader.read(&mut byte);
         });
         accepted.recv_timeout(Duration::from_secs(2)).unwrap();
+        // Shut down only once the client holds the response and waits for the body.
+        fetched.recv_timeout(Duration::from_secs(2)).unwrap();
         let started = Instant::now();
         agent.shutdown();
         worker.join().unwrap();
