@@ -1147,3 +1147,215 @@ fn cli_theme_override_does_not_request_save_and_missing_choice_follows_system() 
     assert_eq!(model_cli.theme_override, Some(ThemeMode::Light));
     assert!(model_cli.theme_save_requested);
 }
+
+fn make_test_png(width: u32, height: u32, rgb: [u8; 3]) -> Vec<u8> {
+    let mut out = Vec::new();
+    {
+        let mut enc = png::Encoder::new(&mut out, width, height);
+        enc.set_color(png::ColorType::Rgb);
+        enc.set_depth(png::BitDepth::Eight);
+        let mut writer = enc.write_header().expect("png header");
+        let data = rgb.repeat((width * height) as usize);
+        writer.write_image_data(&data).expect("png data");
+    }
+    out
+}
+
+#[test]
+fn screenshot_lightbox_opens_navigates_frees_memory_and_restores_focus() {
+    use crate::media::{DecodedMedia, MediaDecoder, SCREENSHOT_PREVIEW_MAX_DIM};
+    use std::sync::Arc;
+
+    let ctx = egui::Context::default();
+    fonts::install_fonts(&ctx);
+    apply_theme(&ctx, ThemeMode::Light, true);
+    let icons = IconAtlas::default();
+
+    let app_id = AppId("wordcraft".into());
+    let mut model = AppModel::new(sample_snapshot(), Some(ThemeMode::Light));
+    model.select_app(Some(app_id.clone()));
+
+    // Decode two screenshots off-thread via MediaDecoder: one large (1200x800) and one small (480x300)
+    let large_png: Arc<[u8]> = Arc::from(make_test_png(1200, 800, [40, 80, 120]));
+    let small_png: Arc<[u8]> = Arc::from(make_test_png(480, 300, [120, 60, 40]));
+    let decoder = MediaDecoder::start(Arc::new(|| {}));
+    decoder.decode_screenshots(
+        app_id.clone(),
+        vec![
+            crate::engine::Screenshot {
+                png: Arc::clone(&large_png),
+                alt: "Main document workspace".into(),
+            },
+            crate::engine::Screenshot {
+                png: Arc::clone(&small_png),
+                alt: "Inspector sidebar".into(),
+            },
+        ],
+    );
+
+    let mut decoded_batch = None;
+    for _ in 0..100 {
+        let items = decoder.poll();
+        if let Some(DecodedMedia::Screenshots { app, images }) = items.into_iter().next() {
+            assert_eq!(app, app_id);
+            decoded_batch = Some(images);
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let decoded = decoded_batch.expect("decoded screenshots from background thread");
+    assert_eq!(decoded.len(), 2);
+    // Large screenshot preview is downscaled off-thread while keeping full_size
+    assert!(decoded[0].preview.width() <= SCREENSHOT_PREVIEW_MAX_DIM);
+    assert_eq!(decoded[0].full_size, [1200, 800]);
+    // Smaller screenshot stays at full resolution
+    assert_eq!(decoded[1].preview.resolution(), [480, 300]);
+    assert_eq!(decoded[1].full_size, [480, 300]);
+
+    let mut gallery = ScreenshotGallery::Idle;
+    gallery.set_decoded(&ctx, app_id.clone(), decoded);
+    assert!(!gallery.has_full_texture());
+
+    let pass = |model: &mut AppModel, gallery: &mut ScreenshotGallery, events: Vec<Event>| {
+        let mut report = LayoutReport::default();
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1040.0, 700.0))),
+            events,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            handle_keyboard(ui.ctx(), model);
+            draw_app(
+                ui,
+                model,
+                &icons,
+                gallery,
+                ThemeMode::Light,
+                Some(&mut report),
+            );
+        });
+        out.textures_delta.clear();
+        report
+    };
+    let click = |model: &mut AppModel, gallery: &mut ScreenshotGallery, pos: Pos2| {
+        pass(model, gallery, vec![Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            pass(
+                model,
+                gallery,
+                vec![Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                }],
+            );
+        }
+        pass(model, gallery, Vec::new())
+    };
+
+    let rep = pass(&mut model, &mut gallery, Vec::new());
+    let hero_rect = rep.hero_screenshot_rect.expect("hero screenshot rect");
+
+    // Clicking the hero screenshot opens the lightbox
+    let rep = click(&mut model, &mut gallery, hero_rect.center());
+    assert!(model.screenshot_lightbox_open);
+    let lb_rect = rep.lightbox_rect.expect("lightbox rect");
+
+    // Opening requests full-res decode via MediaDecoder
+    let (req_app, req_idx, req_png) = gallery
+        .pending_full_request()
+        .expect("full decode requested for 1200x800 screenshot");
+    assert_eq!(req_app, app_id);
+    assert_eq!(req_idx, 0);
+    decoder.decode_full_screenshot(req_app, req_idx, req_png);
+
+    let mut full_img = None;
+    for _ in 0..100 {
+        if let Some(DecodedMedia::FullScreenshot { image, .. }) = decoder.poll().into_iter().next()
+        {
+            full_img = Some(image);
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    gallery.set_full_decoded(&ctx, &app_id, 0, full_img.expect("full image"));
+    assert!(gallery.has_full_texture());
+
+    // Clicking inside the lightbox image does NOT close it
+    click(&mut model, &mut gallery, lb_rect.center());
+    assert!(model.screenshot_lightbox_open);
+
+    // ArrowRight moves to screenshot 2 (and frees full_view of screenshot 1)
+    pass(
+        &mut model,
+        &mut gallery,
+        vec![Event::Key {
+            key: Key::ArrowRight,
+            physical_key: Some(Key::ArrowRight),
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }],
+    );
+    assert!(matches!(
+        gallery,
+        ScreenshotGallery::Loaded { active: 1, .. }
+    ));
+    assert!(!gallery.has_full_texture());
+
+    // ArrowLeft moves back to screenshot 1
+    pass(
+        &mut model,
+        &mut gallery,
+        vec![Event::Key {
+            key: Key::ArrowLeft,
+            physical_key: Some(Key::ArrowLeft),
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }],
+    );
+    assert!(matches!(
+        gallery,
+        ScreenshotGallery::Loaded { active: 0, .. }
+    ));
+
+    // Clicking outside the lightbox closes it, frees memory, and restores focus to hero
+    click(&mut model, &mut gallery, Pos2::new(4.0, 4.0));
+    assert!(!model.screenshot_lightbox_open);
+    gallery.close_lightbox();
+    assert!(!gallery.has_full_texture());
+    pass(&mut model, &mut gallery, Vec::new());
+    let hero_id = egui::Id::unique(("screenshot_hero", &app_id.0));
+    assert_eq!(ctx.memory(|m| m.focused()), Some(hero_id));
+
+    // Pressing Enter while hero screenshot has focus opens the lightbox again
+    pass(
+        &mut model,
+        &mut gallery,
+        vec![Event::Key {
+            key: Key::Enter,
+            physical_key: Some(Key::Enter),
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }],
+    );
+    assert!(model.screenshot_lightbox_open);
+
+    // Escape closes the lightbox without closing details
+    pass(
+        &mut model,
+        &mut gallery,
+        vec![Event::Key {
+            key: Key::Escape,
+            physical_key: Some(Key::Escape),
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }],
+    );
+    assert!(!model.screenshot_lightbox_open);
+    assert_eq!(model.selected_id, Some(app_id));
+}

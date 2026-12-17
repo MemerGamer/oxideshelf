@@ -381,6 +381,13 @@ impl OxideshelfApp {
                         self.gallery.set_decoded(ctx, app, images);
                     }
                 }
+                DecodedMedia::FullScreenshot { app, index, image } => {
+                    if self.model.screenshot_lightbox_open
+                        && self.model.selected_id.as_ref() == Some(&app)
+                    {
+                        self.gallery.set_full_decoded(ctx, &app, index, image);
+                    }
+                }
             }
         }
     }
@@ -426,10 +433,15 @@ impl eframe::App for OxideshelfApp {
         // Free screenshot textures immediately when details close
         if self.model.screenshots_cleared || self.model.selected_id.is_none() {
             self.model.screenshots_cleared = false;
+            self.model.screenshot_lightbox_open = false;
             self.gallery.clear();
         } else if let Some(ref sel) = self.model.selected_id {
             if !self.gallery.is_for(sel) {
                 self.gallery.start_loading(sel.clone());
+            } else if !self.model.screenshot_lightbox_open {
+                self.gallery.close_lightbox();
+            } else if let Some((app, index, png)) = self.gallery.pending_full_request() {
+                self.media.decode_full_screenshot(app, index, png);
             }
         }
 

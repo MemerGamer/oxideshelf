@@ -238,6 +238,10 @@ pub struct AppModel {
     pub incoming_icons: Vec<(AppId, Arc<[u8]>)>,
     pub incoming_screenshots: Vec<(AppId, Vec<Screenshot>)>,
     pub screenshots_cleared: bool,
+    pub screenshot_lightbox_open: bool,
+    pub screenshot_lightbox_nav: isize,
+    pub lightbox_just_opened: bool,
+    pub lightbox_restore_focus: bool,
 }
 
 impl AppModel {
@@ -270,6 +274,10 @@ impl AppModel {
             incoming_icons: Vec::new(),
             incoming_screenshots: Vec::new(),
             screenshots_cleared: false,
+            screenshot_lightbox_open: false,
+            screenshot_lightbox_nav: 0,
+            lightbox_just_opened: false,
+            lightbox_restore_focus: false,
         };
         model.apply_snapshot(initial);
         model
@@ -391,6 +399,10 @@ impl AppModel {
             self.selected_id = id.clone();
             self.confirm_remove = None;
             self.copied_command = None;
+            self.screenshot_lightbox_open = false;
+            self.screenshot_lightbox_nav = 0;
+            self.lightbox_just_opened = false;
+            self.lightbox_restore_focus = false;
             if let Some(app_id) = id {
                 self.focused_id = Some(app_id.clone());
                 self.scroll_to_focused = true;
@@ -503,9 +515,29 @@ impl AppModel {
         }
     }
 
-    /// Handles Escape in priority order: clear search -> close remove confirmation -> close details.
+    pub fn open_lightbox(&mut self) {
+        if !self.screenshot_lightbox_open {
+            self.screenshot_lightbox_open = true;
+            self.screenshot_lightbox_nav = 0;
+            self.lightbox_just_opened = true;
+            self.lightbox_restore_focus = false;
+        }
+    }
+
+    pub fn close_lightbox(&mut self) {
+        if self.screenshot_lightbox_open {
+            self.screenshot_lightbox_open = false;
+            self.screenshot_lightbox_nav = 0;
+            self.lightbox_just_opened = false;
+            self.lightbox_restore_focus = true;
+        }
+    }
+
+    /// Handles Escape in priority order: close lightbox -> clear search -> close remove confirmation -> close details.
     pub fn handle_escape(&mut self) {
-        if !self.search.is_empty() {
+        if self.screenshot_lightbox_open {
+            self.close_lightbox();
+        } else if !self.search.is_empty() {
             self.set_search(String::new());
         } else if self.confirm_remove.is_some() {
             self.confirm_remove = None;

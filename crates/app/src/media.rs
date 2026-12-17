@@ -10,6 +10,7 @@ use std::{
 pub const MAX_ICON_BYTES: usize = 64 * 1024;
 pub const MAX_SCREENSHOT_BYTES: usize = 1024 * 1024;
 pub const MAX_IMAGE_DIM: u32 = 2000;
+pub const SCREENSHOT_PREVIEW_MAX_DIM: usize = 680;
 const ICON_CELL: usize = 96;
 
 /// Decodes a PNG buffer into an RGBA `ColorImage`, enforcing size and dimension limits.
@@ -223,10 +224,44 @@ fn blit_scaled_rgba(
     }
 }
 
+pub fn downscale_color_image(src: &ColorImage, max_dim: usize) -> ColorImage {
+    let [sw, sh] = src.resolution();
+    if sw == 0 || sh == 0 || (sw <= max_dim && sh <= max_dim) {
+        return src.clone();
+    }
+    let scale = (max_dim as f32 / sw as f32).min(max_dim as f32 / sh as f32);
+    let tw = ((sw as f32 * scale).round() as usize).max(1);
+    let th = ((sh as f32 * scale).round() as usize).max(1);
+    let mut rgba = vec![0u8; tw * th * 4];
+    blit_scaled_rgba(src, &mut rgba, tw, 0, 0, tw, th);
+    ColorImage::from_rgba_unmultiplied([tw, th], &rgba)
+}
+
+pub struct DecodedScreenshot {
+    pub preview: ColorImage,
+    pub full_size: [usize; 2],
+    pub png: Arc<[u8]>,
+    pub alt: String,
+}
+
 pub struct UploadedScreenshot {
     pub texture: TextureHandle,
-    pub size: egui::Vec2,
+    pub preview_size: egui::Vec2,
+    pub full_size: egui::Vec2,
+    pub png: Arc<[u8]>,
     pub alt: String,
+}
+
+impl UploadedScreenshot {
+    pub fn needs_full_decode(&self) -> bool {
+        self.full_size != self.preview_size
+    }
+}
+
+pub struct LightboxTexture {
+    pub index: usize,
+    pub texture: TextureHandle,
+    pub size: egui::Vec2,
 }
 
 pub enum ScreenshotGallery {
@@ -238,6 +273,8 @@ pub enum ScreenshotGallery {
         app: AppId,
         images: Vec<UploadedScreenshot>,
         active: usize,
+        full_view: Option<LightboxTexture>,
+        loading_full_index: Option<usize>,
     },
 }
 
@@ -254,24 +291,138 @@ impl ScreenshotGallery {
         &mut self,
         ctx: &egui::Context,
         app: AppId,
-        decoded: Vec<(ColorImage, String)>,
+        decoded: Vec<DecodedScreenshot>,
     ) {
         let mut uploaded = Vec::with_capacity(decoded.len());
-        for (idx, (img, alt)) in decoded.into_iter().enumerate() {
-            let [w, h] = img.resolution();
-            let size = egui::vec2(w as f32, h as f32);
+        for (idx, item) in decoded.into_iter().enumerate() {
+            let [pw, ph] = item.preview.resolution();
+            let preview_size = egui::vec2(pw as f32, ph as f32);
+            let full_size = egui::vec2(item.full_size[0] as f32, item.full_size[1] as f32);
             let texture = ctx.load_texture(
                 format!("oxideshelf_shot_{}_{idx}", app.0),
-                img,
+                item.preview,
                 TextureOptions::LINEAR,
             );
-            uploaded.push(UploadedScreenshot { texture, size, alt });
+            uploaded.push(UploadedScreenshot {
+                texture,
+                preview_size,
+                full_size,
+                png: item.png,
+                alt: item.alt,
+            });
         }
         *self = Self::Loaded {
             app,
             images: uploaded,
             active: 0,
+            full_view: None,
+            loading_full_index: None,
         };
+    }
+
+    pub fn close_lightbox(&mut self) {
+        if let Self::Loaded {
+            full_view,
+            loading_full_index,
+            ..
+        } = self
+        {
+            *full_view = None;
+            *loading_full_index = None;
+        }
+    }
+
+    pub fn step_active(&mut self, delta: isize) {
+        if let Self::Loaded {
+            images,
+            active,
+            full_view,
+            loading_full_index,
+            ..
+        } = self
+        {
+            if images.is_empty() {
+                return;
+            }
+            let max_idx = images.len().saturating_sub(1) as isize;
+            let next = (*active as isize + delta).clamp(0, max_idx) as usize;
+            if next != *active {
+                *active = next;
+                *full_view = None;
+                *loading_full_index = None;
+            }
+        }
+    }
+
+    pub fn pending_full_request(&mut self) -> Option<(AppId, usize, Arc<[u8]>)> {
+        let Self::Loaded {
+            app,
+            images,
+            active,
+            full_view,
+            loading_full_index,
+        } = self
+        else {
+            return None;
+        };
+        let shot = images.get(*active)?;
+        if !shot.needs_full_decode() {
+            return None;
+        }
+        if full_view.as_ref().is_some_and(|fv| fv.index == *active) {
+            return None;
+        }
+        if *loading_full_index == Some(*active) {
+            return None;
+        }
+        *full_view = None;
+        *loading_full_index = Some(*active);
+        Some((app.clone(), *active, Arc::clone(&shot.png)))
+    }
+
+    pub fn set_full_decoded(
+        &mut self,
+        ctx: &egui::Context,
+        app_id: &AppId,
+        index: usize,
+        img: ColorImage,
+    ) {
+        let Self::Loaded {
+            app,
+            active,
+            full_view,
+            loading_full_index,
+            ..
+        } = self
+        else {
+            return;
+        };
+        if app != app_id || *active != index {
+            return;
+        }
+        let [w, h] = img.resolution();
+        let texture = ctx.load_texture(
+            format!("oxideshelf_shot_full_{}_{index}", app.0),
+            img,
+            TextureOptions::LINEAR,
+        );
+        *full_view = Some(LightboxTexture {
+            index,
+            texture,
+            size: egui::vec2(w as f32, h as f32),
+        });
+        *loading_full_index = None;
+    }
+
+    #[cfg(test)]
+    pub fn has_full_texture(&self) -> bool {
+        matches!(
+            self,
+            Self::Loaded {
+                full_view: Some(_),
+                ..
+            }
+        )
     }
 
     pub fn is_for(&self, app_id: &AppId) -> bool {
@@ -284,14 +435,27 @@ impl ScreenshotGallery {
 
 enum MediaJob {
     Icons(Vec<(AppId, Arc<[u8]>)>),
-    Screenshots { app: AppId, images: Vec<Screenshot> },
+    Screenshots {
+        app: AppId,
+        images: Vec<Screenshot>,
+    },
+    FullScreenshot {
+        app: AppId,
+        index: usize,
+        png: Arc<[u8]>,
+    },
 }
 
 pub enum DecodedMedia {
     Icons(Vec<(AppId, ColorImage)>),
     Screenshots {
         app: AppId,
-        images: Vec<(ColorImage, String)>,
+        images: Vec<DecodedScreenshot>,
+    },
+    FullScreenshot {
+        app: AppId,
+        index: usize,
+        image: ColorImage,
     },
 }
 
@@ -329,10 +493,19 @@ impl MediaDecoder {
                             }
                         }
                         MediaJob::Screenshots { app, images } => {
-                            let decoded: Vec<(ColorImage, String)> = images
+                            let decoded: Vec<DecodedScreenshot> = images
                                 .into_iter()
                                 .filter_map(|s| {
-                                    decode_png(&s.png, MAX_SCREENSHOT_BYTES).map(|img| (img, s.alt))
+                                    let full = decode_png(&s.png, MAX_SCREENSHOT_BYTES)?;
+                                    let full_size = full.resolution();
+                                    let preview =
+                                        downscale_color_image(&full, SCREENSHOT_PREVIEW_MAX_DIM);
+                                    Some(DecodedScreenshot {
+                                        preview,
+                                        full_size,
+                                        png: s.png,
+                                        alt: s.alt,
+                                    })
                                 })
                                 .collect();
                             ready_bg.lock().expect("media queue lock").push(
@@ -342,6 +515,15 @@ impl MediaDecoder {
                                 },
                             );
                             wake();
+                        }
+                        MediaJob::FullScreenshot { app, index, png } => {
+                            if let Some(image) = decode_png(&png, MAX_SCREENSHOT_BYTES) {
+                                ready_bg
+                                    .lock()
+                                    .expect("media queue lock")
+                                    .push(DecodedMedia::FullScreenshot { app, index, image });
+                                wake();
+                            }
                         }
                     }
                 }
@@ -356,6 +538,10 @@ impl MediaDecoder {
 
     pub fn decode_screenshots(&self, app: AppId, images: Vec<Screenshot>) {
         let _ = self.tx.send(MediaJob::Screenshots { app, images });
+    }
+
+    pub fn decode_full_screenshot(&self, app: AppId, index: usize, png: Arc<[u8]>) {
+        let _ = self.tx.send(MediaJob::FullScreenshot { app, index, png });
     }
 
     pub fn poll(&self) -> Vec<DecodedMedia> {

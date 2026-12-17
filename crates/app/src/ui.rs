@@ -37,6 +37,8 @@ pub struct LayoutReport {
     pub top_bar_rect: Option<Rect>,
     pub list_rect: Option<Rect>,
     pub detail_rect: Option<Rect>,
+    pub hero_screenshot_rect: Option<Rect>,
+    pub lightbox_rect: Option<Rect>,
     pub card_rects: Vec<Rect>,
     pub button_rects: Vec<Rect>,
 }
@@ -53,12 +55,25 @@ pub fn active_theme(ctx: &egui::Context, model: &AppModel) -> ThemeMode {
 
 pub fn handle_keyboard(ctx: &egui::Context, model: &mut AppModel) {
     let wants_text = ctx.egui_wants_keyboard_input();
+    let non_text_widget_focused = !wants_text && ctx.memory(|m| m.focused().is_some());
     let mut should_close = false;
 
     ctx.input_mut(|input| {
         if input.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Q)) {
             model.quit_requested = true;
             should_close = true;
+            return;
+        }
+        if model.screenshot_lightbox_open {
+            if input.consume_key(Modifiers::NONE, Key::Escape) {
+                model.close_lightbox();
+            }
+            if input.consume_key(Modifiers::NONE, Key::ArrowLeft) {
+                model.screenshot_lightbox_nav -= 1;
+            }
+            if input.consume_key(Modifiers::NONE, Key::ArrowRight) {
+                model.screenshot_lightbox_nav += 1;
+            }
             return;
         }
         if input.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::R)) {
@@ -76,7 +91,7 @@ pub fn handle_keyboard(ctx: &egui::Context, model: &mut AppModel) {
         if input.key_pressed(Key::ArrowUp) {
             model.move_focus(-1);
         }
-        if input.key_pressed(Key::Enter) && !input.modifiers.any() {
+        if input.key_pressed(Key::Enter) && !input.modifiers.any() && !non_text_widget_focused {
             model.activate_focused();
         }
 
@@ -110,6 +125,7 @@ pub fn draw_app(
     mut report: Option<&mut LayoutReport>,
 ) {
     let p = palette(mode);
+    let full_rect = ui.max_rect();
     let total_width = ui.available_width();
     let is_narrow = total_width < NARROW_BREAKPOINT;
     let has_selection = model.selected_id.is_some();
@@ -153,7 +169,16 @@ pub fn draw_app(
                     .inner_margin(Margin::symmetric(20, 16)),
             )
             .show(ui, |ui| {
-                draw_details(ui, model, icons, gallery, mode, p, false);
+                draw_details(
+                    ui,
+                    model,
+                    icons,
+                    gallery,
+                    mode,
+                    p,
+                    false,
+                    report.as_deref_mut(),
+                );
             });
         let rect = resp.response.rect;
         ui.painter().line_segment(
@@ -175,7 +200,16 @@ pub fn draw_app(
                     .fill(p.surface)
                     .inner_margin(Margin::symmetric(16, 12))
                     .show(ui, |ui| {
-                        draw_details(ui, model, icons, gallery, mode, p, true);
+                        draw_details(
+                            ui,
+                            model,
+                            icons,
+                            gallery,
+                            mode,
+                            p,
+                            true,
+                            report.as_deref_mut(),
+                        );
                     });
                 if let Some(ref mut rep) = report {
                     rep.detail_rect = Some(rect);
@@ -233,9 +267,16 @@ pub fn draw_app(
                     bottom: 12,
                 })
                 .show(ui, |ui| {
-                    draw_shelf_list(ui, model, icons, mode, p, is_narrow, report);
+                    draw_shelf_list(ui, model, icons, mode, p, is_narrow, report.as_deref_mut());
                 });
         });
+
+    if model.screenshot_lightbox_open {
+        let lightbox_rect = draw_screenshot_lightbox(ui.ctx(), full_rect, model, gallery, p);
+        if let Some(ref mut rep) = report {
+            rep.lightbox_rect = lightbox_rect;
+        }
+    }
 }
 
 fn draw_sidebar(ui: &mut Ui, model: &mut AppModel, p: &ThemePalette) {
@@ -1543,6 +1584,7 @@ fn draw_empty_state(ui: &mut Ui, model: &mut AppModel, p: &ThemePalette) {
     });
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_details(
     ui: &mut Ui,
     model: &mut AppModel,
@@ -1551,6 +1593,7 @@ fn draw_details(
     mode: ThemeMode,
     p: &ThemePalette,
     is_full_width: bool,
+    report: Option<&mut LayoutReport>,
 ) {
     let Some(entry_idx) = model
         .selected_id
@@ -1814,7 +1857,7 @@ fn draw_details(
             }
 
             // Screenshots gallery with reserved space while loading so nothing jumps
-            draw_screenshot_gallery(ui, &app_id, gallery, p);
+            draw_screenshot_gallery(ui, model, &app_id, gallery, p, report);
 
             ui.add_space(SPACE_SM);
             detail_section_divider(ui, p);
@@ -2213,17 +2256,37 @@ fn fact_row(ui: &mut Ui, key: &str, value: &str, p: &ThemePalette) {
 }
 
 fn secondary_button(ui: &mut Ui, label: &str, p: &ThemePalette) -> Response {
+    secondary_button_state(ui, label, label, true, p)
+}
+
+fn secondary_button_state(
+    ui: &mut Ui,
+    label: &str,
+    accessible_label: &str,
+    enabled: bool,
+    p: &ThemePalette,
+) -> Response {
     let font = FontId::new(12.5, semibold_family());
-    let galley = ui
-        .painter()
-        .layout_no_wrap(label.to_owned(), font, p.button_secondary_ink);
+    let ink = if enabled {
+        p.button_secondary_ink
+    } else {
+        p.button_disabled_ink
+    };
+    let galley = ui.painter().layout_no_wrap(label.to_owned(), font, ink);
     let desired = Vec2::new(galley.size().x + 22.0, 32.0);
-    let (rect, resp) = ui.allocate_exact_size(desired, Sense::click());
-    resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
-    if resp.hovered() {
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (rect, resp) = ui.allocate_exact_size(desired, sense);
+    resp.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, accessible_label));
+    if enabled && resp.hovered() {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
-    let bg = if resp.is_pointer_button_down_on() {
+    let bg = if !enabled {
+        p.button_disabled_bg
+    } else if resp.is_pointer_button_down_on() {
         p.button_secondary_pressed
     } else if resp.hovered() {
         p.button_secondary_hover
@@ -2235,8 +2298,16 @@ fn secondary_button(ui: &mut Ui, label: &str, p: &ThemePalette) -> Response {
         rect,
         CornerRadius::same(8),
         Stroke::new(
-            if resp.has_focus() { 2.0 } else { 1.0 },
-            if resp.has_focus() { p.focus } else { p.border },
+            if enabled && resp.has_focus() {
+                2.0
+            } else {
+                1.0
+            },
+            if enabled && resp.has_focus() {
+                p.focus
+            } else {
+                p.border
+            },
         ),
         StrokeKind::Inside,
     );
@@ -2246,7 +2317,7 @@ fn secondary_button(ui: &mut Ui, label: &str, p: &ThemePalette) -> Response {
             rect.center().y - galley.size().y * 0.5,
         ),
         galley,
-        p.button_secondary_ink,
+        ink,
     );
     resp
 }
@@ -2428,9 +2499,11 @@ fn github_top_button(ui: &mut Ui, app_name: &str, p: &ThemePalette) -> Response 
 
 fn draw_screenshot_gallery(
     ui: &mut Ui,
+    model: &mut AppModel,
     app_id: &AppId,
     gallery: &mut ScreenshotGallery,
     p: &ThemePalette,
+    report: Option<&mut LayoutReport>,
 ) {
     let avail_w = ui.available_width().max(160.0);
     let hero_h = (avail_w * 0.625).clamp(136.0, 230.0);
@@ -2459,31 +2532,62 @@ fn draw_screenshot_gallery(
             app,
             images,
             active,
+            full_view,
+            loading_full_index,
         } if app == app_id && !images.is_empty() => {
             ui.add_space(SPACE_XS);
             if *active >= images.len() {
                 *active = 0;
             }
             let current = &images[*active];
-            let (hero_rect, resp) =
-                ui.allocate_exact_size(Vec2::new(avail_w, hero_h), Sense::hover());
-            resp.widget_info(|| WidgetInfo::labeled(Role::Image, true, current.alt.clone()));
+            let (_, hero_rect) = ui.allocate_space(Vec2::new(avail_w, hero_h));
+            if let Some(rep) = report {
+                rep.hero_screenshot_rect = Some(hero_rect);
+            }
+            let hero_id = Id::unique(("screenshot_hero", &app_id.0));
+            let resp = ui.interact(hero_rect, hero_id, Sense::click());
+            resp.widget_info(|| {
+                WidgetInfo::labeled(
+                    Role::Button,
+                    true,
+                    format!("Open full-size screenshot: {}", current.alt),
+                )
+            });
+
+            if model.lightbox_restore_focus {
+                model.lightbox_restore_focus = false;
+                resp.request_focus();
+            }
+
+            if resp.hovered() {
+                ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+            }
 
             ui.painter()
                 .rect_filled(hero_rect, CornerRadius::same(8), p.bg);
 
             // Aspect-preserving fit inside hero_rect
-            let fit_rect = fit_inside(hero_rect.shrink(1.0), current.size);
+            let fit_rect = fit_inside(hero_rect.shrink(1.0), current.preview_size);
             let uv = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
             ui.painter()
                 .image(current.texture.id(), fit_rect, uv, Color32::WHITE);
+            let (stroke_w, stroke_c) = if resp.has_focus() {
+                (2.0, p.focus)
+            } else if resp.hovered() {
+                (1.5, p.border_strong)
+            } else {
+                (1.0, p.border)
+            };
             ui.painter().rect_stroke(
                 hero_rect,
                 CornerRadius::same(8),
-                Stroke::new(1.0, p.border),
+                Stroke::new(stroke_w, stroke_c),
                 StrokeKind::Inside,
             );
-            let _ = resp.on_hover_text(&current.alt);
+            let alt_hint = format!("{} (click to enlarge)", current.alt);
+            if resp.on_hover_text(alt_hint).clicked() {
+                model.open_lightbox();
+            }
 
             if images.len() > 1 {
                 ui.add_space(SPACE_XS);
@@ -2510,7 +2614,7 @@ fn draw_screenshot_gallery(
                         }
                         ui.painter()
                             .rect_filled(t_rect, CornerRadius::same(6), p.bg);
-                        let inner = fit_inside(t_rect.shrink(1.5), shot.size);
+                        let inner = fit_inside(t_rect.shrink(1.5), shot.preview_size);
                         ui.painter()
                             .image(shot.texture.id(), inner, uv, Color32::WHITE);
                         let (stroke_w, stroke_c) = if t_resp.has_focus() {
@@ -2530,11 +2634,289 @@ fn draw_screenshot_gallery(
                         );
                     }
                 });
-                *active = next_active;
+                if next_active != *active {
+                    *active = next_active;
+                    *full_view = None;
+                    *loading_full_index = None;
+                }
             }
         }
         _ => {}
     }
+}
+
+fn draw_screenshot_lightbox(
+    ctx: &egui::Context,
+    full_rect: Rect,
+    model: &mut AppModel,
+    gallery: &mut ScreenshotGallery,
+    p: &ThemePalette,
+) -> Option<Rect> {
+    let nav = std::mem::take(&mut model.screenshot_lightbox_nav);
+    if nav != 0 {
+        gallery.step_active(nav);
+    }
+
+    let Some(sel_id) = model.selected_id.clone() else {
+        model.close_lightbox();
+        return None;
+    };
+
+    let (app_name, count, active, tex_id, full_size, alt) = {
+        let ScreenshotGallery::Loaded {
+            app,
+            images,
+            active,
+            full_view,
+            ..
+        } = gallery
+        else {
+            model.close_lightbox();
+            return None;
+        };
+        if app != &sel_id || images.is_empty() {
+            model.close_lightbox();
+            return None;
+        }
+        if *active >= images.len() {
+            *active = 0;
+        }
+        let shot = &images[*active];
+        let (tex_id, full_size) = match full_view {
+            Some(fv) if fv.index == *active => (fv.texture.id(), fv.size),
+            _ => (shot.texture.id(), shot.full_size),
+        };
+        let app_name = model
+            .entries
+            .iter()
+            .find(|e| e.entry.app.id == sel_id.0)
+            .map(|e| e.entry.app.name.clone())
+            .unwrap_or_else(|| sel_id.0.clone());
+        (
+            app_name,
+            images.len(),
+            *active,
+            tex_id,
+            full_size,
+            shot.alt.clone(),
+        )
+    };
+
+    let mut close_requested = false;
+    let mut nav_delta: isize = 0;
+    let mut returned_box_rect: Option<Rect> = None;
+
+    egui::Area::new(Id::unique("screenshot_lightbox"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(full_rect.min)
+        .constrain_to(full_rect)
+        .show(ctx, |ui| {
+            let ppp = ui.ctx().pixels_per_point();
+            ui.painter().rect_filled(
+                full_rect,
+                CornerRadius::ZERO,
+                Color32::from_black_alpha(196),
+            );
+            let backdrop_resp = ui.interact(
+                full_rect,
+                ui.make_persistent_id("lightbox_backdrop"),
+                Sense::click(),
+            );
+
+            let outer_margin = if full_rect.width() < 600.0 {
+                16.0
+            } else {
+                28.0
+            };
+            let max_box = full_rect.shrink(outer_margin);
+            let pad = 14.0_f32;
+            let content_max_w = (max_box.width() - pad * 2.0).max(160.0);
+
+            let caption_galley = ui.painter().layout(
+                alt.clone(),
+                FontId::new(TEXT_BODY, FontFamily::Proportional),
+                p.ink,
+                content_max_w,
+            );
+            let caption_h = caption_galley.size().y.max(20.0);
+            let header_h = 32.0 + SPACE_SM;
+            let controls_h = if count > 1 { SPACE_SM + 34.0 } else { 0.0 };
+            let footer_h = SPACE_SM + caption_h + controls_h;
+
+            let max_img_w = content_max_w;
+            let max_img_h = (max_box.height() - pad * 2.0 - header_h - footer_h).max(120.0);
+            let disp_size = fit_size_sharp(Vec2::new(max_img_w, max_img_h), full_size, ppp);
+
+            let min_box_w = 340.0_f32.min(max_box.width());
+            let box_w = (disp_size.x + pad * 2.0)
+                .max(min_box_w)
+                .min(max_box.width());
+            let box_h = (disp_size.y + pad * 2.0 + header_h + footer_h).min(max_box.height());
+            let box_rect = snap_rect(
+                Rect::from_center_size(full_rect.center(), Vec2::new(box_w, box_h)),
+                ppp,
+            );
+            returned_box_rect = Some(box_rect);
+
+            // Absorb clicks inside the modal box so only clicks outside hit `backdrop_resp`
+            let _box_resp = ui.interact(
+                box_rect,
+                ui.make_persistent_id("lightbox_surface"),
+                Sense::click(),
+            );
+            ui.painter()
+                .rect_filled(box_rect, CornerRadius::same(12), p.surface);
+            ui.painter().rect_stroke(
+                box_rect,
+                CornerRadius::same(12),
+                Stroke::new(1.0, p.border),
+                StrokeKind::Inside,
+            );
+
+            let inner_rect = box_rect.shrink(pad);
+            let mut box_ui = ui.new_child(
+                UiBuilder::new()
+                    .max_rect(inner_rect)
+                    .layout(Layout::top_down(Align::Min)),
+            );
+            box_ui.set_min_width(inner_rect.width());
+            box_ui.set_max_width(inner_rect.width());
+            box_ui.spacing_mut().item_spacing.y = SPACE_SM;
+
+            // Header bar: app name + index + close button
+            box_ui.horizontal(|ui| {
+                let header_text = if count > 1 {
+                    format!("{app_name}  ·  Screenshot {} of {count}", active + 1)
+                } else {
+                    format!("{app_name}  ·  Screenshot")
+                };
+                ui.label(
+                    RichText::new(header_text)
+                        .font(FontId::new(TEXT_SUBTITLE, semibold_family()))
+                        .color(p.ink),
+                );
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let close_resp = icon_button(
+                        ui,
+                        ui.make_persistent_id("lightbox_close"),
+                        Vec2::splat(30.0),
+                        "Close full-size screenshot (Esc)",
+                        p,
+                        icon::paint_close,
+                    );
+                    if model.lightbox_just_opened {
+                        model.lightbox_just_opened = false;
+                        close_resp.request_focus();
+                    }
+                    if close_resp.clicked() {
+                        close_requested = true;
+                    }
+                });
+            });
+
+            // Image viewport
+            let (slot_rect, _) = box_ui
+                .allocate_exact_size(Vec2::new(inner_rect.width(), disp_size.y), Sense::hover());
+            let img_rect = snap_rect(Rect::from_center_size(slot_rect.center(), disp_size), ppp);
+            let img_resp = box_ui.interact(
+                img_rect,
+                box_ui.make_persistent_id("lightbox_image"),
+                Sense::hover(),
+            );
+            img_resp.widget_info(|| WidgetInfo::labeled(Role::Image, true, alt.clone()));
+            box_ui
+                .painter()
+                .rect_filled(img_rect, CornerRadius::same(6), p.bg);
+            let uv = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
+            box_ui.painter().image(tex_id, img_rect, uv, Color32::WHITE);
+            box_ui.painter().rect_stroke(
+                img_rect,
+                CornerRadius::same(6),
+                Stroke::new(1.0, p.border),
+                StrokeKind::Inside,
+            );
+
+            // Description text (visible & read by screen readers)
+            box_ui.add(
+                egui::Label::new(
+                    RichText::new(&alt)
+                        .font(FontId::new(TEXT_BODY, FontFamily::Proportional))
+                        .color(p.ink),
+                )
+                .wrap(),
+            );
+
+            // Prev / Next navigation controls when there are multiple screenshots
+            if count > 1 {
+                box_ui.horizontal(|ui| {
+                    let prev_enabled = active > 0;
+                    let next_enabled = active + 1 < count;
+                    if secondary_button_state(
+                        ui,
+                        "Previous",
+                        "Previous screenshot (Left arrow)",
+                        prev_enabled,
+                        p,
+                    )
+                    .clicked()
+                    {
+                        nav_delta -= 1;
+                    }
+                    ui.label(
+                        RichText::new(format!("{} / {count}", active + 1))
+                            .font(FontId::new(TEXT_CAPTION, semibold_family()))
+                            .color(p.ink_muted),
+                    );
+                    if secondary_button_state(
+                        ui,
+                        "Next",
+                        "Next screenshot (Right arrow)",
+                        next_enabled,
+                        p,
+                    )
+                    .clicked()
+                    {
+                        nav_delta += 1;
+                    }
+                });
+            }
+
+            if backdrop_resp.clicked() {
+                close_requested = true;
+            }
+        });
+
+    if nav_delta != 0 {
+        gallery.step_active(nav_delta);
+    }
+    if close_requested {
+        model.close_lightbox();
+    }
+    returned_box_rect
+}
+
+fn fit_size_sharp(bounds: Vec2, pixel_size: Vec2, pixels_per_point: f32) -> Vec2 {
+    if pixel_size.x <= 0.0 || pixel_size.y <= 0.0 || pixels_per_point <= 0.0 {
+        return bounds;
+    }
+    let native_logical = pixel_size / pixels_per_point;
+    let scale = (bounds.x / native_logical.x)
+        .min(bounds.y / native_logical.y)
+        .min(1.0);
+    let raw = native_logical * scale;
+    let snap = |v: f32| ((v * pixels_per_point).round() / pixels_per_point).max(1.0);
+    Vec2::new(snap(raw.x), snap(raw.y))
+}
+
+fn snap_rect(rect: Rect, pixels_per_point: f32) -> Rect {
+    if pixels_per_point <= 0.0 {
+        return rect;
+    }
+    let snap = |v: f32| (v * pixels_per_point).round() / pixels_per_point;
+    Rect::from_min_max(
+        Pos2::new(snap(rect.min.x), snap(rect.min.y)),
+        Pos2::new(snap(rect.max.x), snap(rect.max.y)),
+    )
 }
 
 fn compact_link_button(ui: &mut Ui, label: &str, p: &ThemePalette) -> Response {
