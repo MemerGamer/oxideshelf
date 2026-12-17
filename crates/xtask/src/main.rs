@@ -1,5 +1,6 @@
 mod live;
 mod media;
+mod readme;
 mod site;
 use std::path::PathBuf;
 fn catalog_dir() -> PathBuf {
@@ -18,10 +19,15 @@ fn run() -> Result<(), String> {
         Some("check") => {
             let a = oxideshelf_catalog::read_dir(&catalog_dir())?;
             println!("{} catalog entries valid", a.len());
+            // The README lists the real catalog, not a fixture.
+            if std::env::var_os("OXIDESHELF_CATALOG_DIR").is_none() {
+                readme::check(&a)?;
+            }
             Ok(())
         }
         Some("check-live") => live::run(&catalog_dir()),
         Some("media") => media::run(&catalog_dir()),
+        Some("readme") => readme::write(&catalog_dir()),
         Some("site") => site::run(&catalog_dir()),
         Some("snapshot") => {
             live::run(&catalog_dir())?;
@@ -37,7 +43,7 @@ fn run() -> Result<(), String> {
             println!("Launcher catalog snapshot refreshed");
             Ok(())
         }
-        _ => Err("usage: cargo run -p xtask -- check|check-live|media|site|snapshot".into()),
+        _ => Err("usage: cargo run -p xtask -- check|check-live|media|readme|site|snapshot".into()),
     }
 }
 

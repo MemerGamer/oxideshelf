@@ -66,6 +66,8 @@ alt = "The main window with an open document."
 
 Facts that change by themselves (stars, latest version, last commit) are not written by hand. A script reads them from the GitHub API.
 
+The app table in the README is generated. After a change in `catalog/`, run `cargo run -p xtask -- readme`; `check` fails if the table is out of date.
+
 ## Working rules
 
 - Work on a branch, open a pull request to `main`. Keep it small.
