@@ -23,6 +23,20 @@ pub(crate) struct InstalledRecord {
     pub signature: String,
     pub sha256: String,
     pub file: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replaces: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<oxideshelf_catalog::Category>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub homepage: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub license: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -81,6 +95,10 @@ impl Store {
         for (id, record) in &manifest.apps {
             if !AppId(id.clone()).is_valid()
                 || record.file != "app.AppImage"
+                || record
+                    .icon
+                    .as_deref()
+                    .is_some_and(|icon| icon != "icon.png")
                 || !valid_digest(&record.sha256)
                 || record.repo.split('/').count() != 2
             {

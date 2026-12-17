@@ -132,6 +132,13 @@ fn seed_previous(h: &Harness) -> (AppId, PathBuf) {
         signature: "GPG".into(),
         sha256: digest,
         file: "app.AppImage".into(),
+        name: None,
+        replaces: None,
+        category: None,
+        summary: None,
+        homepage: None,
+        license: None,
+        icon: None,
     };
     let mut records = BTreeMap::new();
     records.insert(id.0.clone(), record);
@@ -438,6 +445,7 @@ fn rule_06_paths_and_desktop_fields_resist_traversal_and_injection() {
         &AppId("sample".into()),
         "Bad\nExec=evil",
         Path::new("/tmp/app $x `q\"%\\z.AppImage"),
+        None,
     )
     .unwrap();
     let text = fs::read_to_string(path).unwrap();
@@ -491,6 +499,13 @@ fn rule_08_repository_or_signature_change_and_older_release_are_refused() {
         signature: "GPG".into(),
         sha256: "a".repeat(64),
         file: "app.AppImage".into(),
+        name: None,
+        replaces: None,
+        category: None,
+        summary: None,
+        homepage: None,
+        license: None,
+        icon: None,
     };
     assert!(ensure_update_compatible(&record, &source).is_ok());
     source.app.repo = "other/project".into();
@@ -1032,6 +1047,13 @@ fn refresh_and_remove_of_other_app_work_during_download() {
             signature: "GPG".into(),
             sha256: b_hash,
             file: "app.AppImage".into(),
+            name: None,
+            replaces: None,
+            category: None,
+            summary: None,
+            homepage: None,
+            license: None,
+            icon: None,
         },
     );
     store.write(&records).unwrap();
@@ -1386,6 +1408,13 @@ fn recover_handles_each_app_separately_and_reports_the_damaged_one() {
             signature: "GPG".into(),
             sha256: "a".repeat(64),
             file: "app.AppImage".into(),
+            name: None,
+            replaces: None,
+            category: None,
+            summary: None,
+            homepage: None,
+            license: None,
+            icon: None,
         },
     );
     records.insert(
@@ -1397,6 +1426,13 @@ fn recover_handles_each_app_separately_and_reports_the_damaged_one() {
             signature: "GPG".into(),
             sha256: good_hash,
             file: "app.AppImage".into(),
+            name: None,
+            replaces: None,
+            category: None,
+            summary: None,
+            homepage: None,
+            license: None,
+            icon: None,
         },
     );
     h.shared.store.write(&records).unwrap();
@@ -1579,4 +1615,297 @@ fn startup_catalog_picks_newer_generated_at_between_cached_and_builtin() {
     let chosen = load_startup_catalog(&cache_path, &older);
     assert_eq!(chosen.generated_at, "2026-12-17T12:00:00Z");
     assert_eq!(chosen.apps[0].app.id, "new-app");
+}
+
+#[test]
+fn removed_from_catalog_app_stays_visible_opens_and_removes_and_old_records_load() {
+    let temp = tempfile::tempdir().unwrap();
+    let data = temp.path().join("xdg-data");
+    let cache = temp.path().join("xdg-cache");
+    fs::create_dir_all(cache.join("oxideshelf")).unwrap();
+
+    // Catalog only lists "other-app", not "legacy-app".
+    let catalog_bytes = catalog_json_with_apps(
+        "2030-01-01T00:00:00Z",
+        vec![app_entry_json("other-app", "Other App", b"other")],
+    );
+    fs::write(cache.join("oxideshelf/catalog.json"), catalog_bytes).unwrap();
+
+    // Write a legacy installed.json (without the newer optional metadata fields).
+    let store = Store::new(&data);
+    let legacy_id = AppId("legacy-app".into());
+    let app_dir = store.ensure_app_dir(&legacy_id).unwrap();
+    let script = b"#!/bin/sh\nexit 0\n";
+    let app_path = app_dir.join("app.AppImage");
+    fs::write(&app_path, script).unwrap();
+    store::set_mode(&app_path, 0o755).unwrap();
+    let digest = Sha256::digest(script)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>();
+    let legacy_json = serde_json::json!({
+        "schema_version": 1,
+        "apps": {
+            "legacy-app": {
+                "version": "v0.9",
+                "released": "2026-11-01T00:00:00Z",
+                "repo": "example/legacy",
+                "signature": "No signature",
+                "sha256": digest,
+                "file": "app.AppImage"
+            }
+        }
+    });
+    fs::write(
+        store.manifest_path(),
+        serde_json::to_vec_pretty(&legacy_json).unwrap(),
+    )
+    .unwrap();
+
+    // Old record loads cleanly and appears in initial snapshot.
+    let engine = start_with_test_origin(
+        Paths {
+            data_dir: data.clone(),
+            cache_dir: cache,
+        },
+        Box::new(|| {}),
+        "http://127.0.0.1:9".into(),
+    );
+    let initial = engine.initial();
+    let entry = initial
+        .entries
+        .iter()
+        .find(|e| e.app.id == "legacy-app")
+        .expect("removed-from-catalog app must stay visible");
+    assert!(matches!(
+        entry.state,
+        AppState::Installed {
+            version: Some(ref v),
+            found: false
+        } if v == "v0.9"
+    ));
+    assert_eq!(entry.problems, vec!["No longer in the catalog."]);
+
+    // Open works from the installed record alone.
+    engine.send(Command::Open {
+        app: legacy_id.clone(),
+    });
+    assert!(wait_for_event(&engine, Duration::from_secs(3), |event| {
+        if let Event::Failed { message, .. } = event {
+            panic!("Open of removed-from-catalog app failed: {message}");
+        }
+        matches!(
+            event,
+            Event::State {
+                app,
+                state: AppState::Installed { found: false, .. }
+            } if app.0 == "legacy-app"
+        )
+    }));
+
+    // Remove works from the installed record alone.
+    engine.send(Command::Remove {
+        app: legacy_id.clone(),
+    });
+    assert!(wait_for_event(&engine, Duration::from_secs(3), |event| {
+        if let Event::Failed { message, .. } = event {
+            panic!("Remove of removed-from-catalog app failed: {message}");
+        }
+        matches!(
+            event,
+            Event::State {
+                app,
+                state: AppState::NotInstalled
+            } if app.0 == "legacy-app"
+        )
+    }));
+    assert!(!store.read().unwrap().contains_key("legacy-app"));
+    assert!(!app_dir.exists());
+}
+
+#[test]
+fn remove_succeeds_when_appimage_deleted_by_hand_and_removes_empty_folder() {
+    let h = harness(None);
+    let empty_id = AppId("empty-after".into());
+    let keep_id = AppId("keeps-notes".into());
+    let empty_dir = h.shared.store.ensure_app_dir(&empty_id).unwrap();
+    let keep_dir = h.shared.store.ensure_app_dir(&keep_id).unwrap();
+    fs::write(keep_dir.join("notes.txt"), b"user settings").unwrap();
+
+    // Neither app has app.AppImage on disk (deleted by hand).
+    let mut records = BTreeMap::new();
+    for id in [&empty_id, &keep_id] {
+        records.insert(
+            id.0.clone(),
+            InstalledRecord {
+                version: "v1".into(),
+                released: None,
+                repo: format!("example/{}", id.0),
+                signature: "No signature".into(),
+                sha256: "a".repeat(64),
+                file: "app.AppImage".into(),
+                name: Some(id.0.clone()),
+                replaces: None,
+                category: None,
+                summary: None,
+                homepage: None,
+                license: None,
+                icon: None,
+            },
+        );
+    }
+    h.shared.store.write(&records).unwrap();
+    *h.shared.records.lock().unwrap() = records;
+
+    remove(&h.shared, empty_id.clone());
+    remove(&h.shared, keep_id.clone());
+
+    let events: Vec<_> = h.events.try_iter().collect();
+    assert!(
+        !events.iter().any(|e| matches!(e, Event::Failed { .. })),
+        "unexpected failure events: {events:?}"
+    );
+    assert!(h.shared.store.read().unwrap().is_empty());
+    assert!(!empty_dir.exists(), "empty app folder should be removed");
+    assert!(keep_dir.is_dir(), "non-empty app folder should stay");
+    assert_eq!(
+        fs::read(keep_dir.join("notes.txt")).unwrap(),
+        b"user settings"
+    );
+}
+
+#[test]
+fn desktop_entry_uses_app_icon_when_available_and_removes_it_with_app() {
+    let png = png_bytes(96, 96);
+    let icon_pic = media::picture_for_test("media/sample/icon.png", &png, 96, 96, "");
+    let body = b"abc";
+
+    // 1. Install with checked 96x96 icon -> Icon= points to absolute app icon.png.
+    let (origin, server) = serve(http_response(
+        "200 OK",
+        "Content-Type: application/octet-stream\r\n",
+        body,
+    ));
+    let h = harness(Some(origin));
+    let id = AppId("sample".into());
+    h.shared.catalog.lock().unwrap().apps[0].icon = Some(icon_pic);
+    h.shared
+        .icons
+        .lock()
+        .unwrap()
+        .insert(id.0.clone(), Arc::from(png.as_slice()));
+    let record = install(
+        &h.shared,
+        &id,
+        &AtomicBool::new(false),
+        false,
+        &network::agent(),
+    )
+    .unwrap();
+    server.join().unwrap();
+
+    assert_eq!(record.icon.as_deref(), Some("icon.png"));
+    let app_dir = h.shared.store.app_dir(&id).unwrap();
+    let icon_path = app_dir.join("icon.png");
+    assert_eq!(fs::read(&icon_path).unwrap(), png);
+    let desktop = fs::read_to_string(process::desktop_path(&h.shared.data_home, &id)).unwrap();
+    assert!(
+        desktop.contains(&format!("Icon={}\n", icon_path.display())),
+        "desktop entry missing absolute app icon: {desktop}"
+    );
+
+    // Removing the app removes icon.png, desktop entry, and empty app folder.
+    remove(&h.shared, id.clone());
+    assert!(!icon_path.exists());
+    assert!(!process::desktop_path(&h.shared.data_home, &id).exists());
+    assert!(!app_dir.exists());
+
+    // 2. Install without icon -> Icon=oxideshelf fallback.
+    let (origin2, server2) = serve(http_response(
+        "200 OK",
+        "Content-Type: application/octet-stream\r\n",
+        body,
+    ));
+    let h2 = harness(Some(origin2));
+    let record2 = install(
+        &h2.shared,
+        &id,
+        &AtomicBool::new(false),
+        false,
+        &network::agent(),
+    )
+    .unwrap();
+    server2.join().unwrap();
+    assert!(record2.icon.is_none());
+    assert!(!h2
+        .shared
+        .store
+        .app_dir(&id)
+        .unwrap()
+        .join("icon.png")
+        .exists());
+    let desktop2 = fs::read_to_string(process::desktop_path(&h2.shared.data_home, &id)).unwrap();
+    assert!(desktop2.contains("Icon=oxideshelf\n"));
+}
+
+#[test]
+fn screenshot_cache_evicts_oldest_files_when_full_without_error() {
+    // 1. Direct eviction test with tight limit and explicit modified times.
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("screenshots");
+    fs::create_dir_all(&dir).unwrap();
+    let now = std::time::SystemTime::now();
+    let oldest = dir.join("oldest.png");
+    let middle = dir.join("middle.png");
+    let newest = dir.join("newest.png");
+    let write_with_time = |path: &Path, len: usize, secs_ago: u64| {
+        let mut f = fs::File::create(path).unwrap();
+        f.write_all(&vec![b'x'; len]).unwrap();
+        f.set_modified(now - Duration::from_secs(secs_ago)).unwrap();
+    };
+    write_with_time(&oldest, 600, 300);
+    write_with_time(&middle, 600, 200);
+    write_with_time(&newest, 400, 100);
+
+    let fresh = dir.join("fresh.png");
+    media::cache_screenshot(&dir, &fresh, &vec![b'n'; 500], 1000).unwrap();
+    assert!(!oldest.exists(), "oldest file should be evicted");
+    assert!(!middle.exists(), "second oldest file should be evicted");
+    assert!(newest.exists(), "newest file should remain");
+    assert!(fresh.exists(), "new screenshot should be cached");
+    assert_eq!(media::cache_size(&dir), 900);
+
+    // 2. End-to-end screenshots() call when cache is already at MAX_SCREENSHOT_CACHE.
+    let png = png_bytes(320, 200);
+    let pic = media::picture_for_test("media/sample/shot.png", &png, 320, 200, "Main window.");
+    let (origin, server) = serve(http_response("200 OK", "Content-Type: image/png\r\n", &png));
+    let h = harness(Some(origin));
+    h.shared.catalog.lock().unwrap().apps[0].screenshots = vec![pic];
+    let shot_dir = h.shared.cache_home.join("oxideshelf/screenshots");
+    fs::create_dir_all(&shot_dir).unwrap();
+    let stale = shot_dir.join("stale-0.png");
+    let stale_file = fs::File::create(&stale).unwrap();
+    stale_file.set_len(media::MAX_SCREENSHOT_CACHE).unwrap();
+    stale_file
+        .set_modified(now - Duration::from_secs(600))
+        .unwrap();
+
+    let catalog = h.shared.catalog.lock().unwrap().clone();
+    let (images, err) = media::screenshots(
+        &h.shared.agent,
+        &h.shared.network,
+        &h.shared.cache_home,
+        &AppId("sample".into()),
+        &catalog,
+        &h.shared.store,
+    );
+    server.join().unwrap();
+    assert!(
+        err.is_none(),
+        "full cache should evict without error: {err:?}"
+    );
+    assert_eq!(images.len(), 1);
+    assert!(!stale.exists());
+    assert_eq!(fs::read(shot_dir.join("sample-0.png")).unwrap(), png);
+    assert!(media::cache_size(&shot_dir) <= media::MAX_SCREENSHOT_CACHE);
 }

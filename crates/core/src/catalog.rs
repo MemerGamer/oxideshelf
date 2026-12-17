@@ -1,7 +1,10 @@
 use crate::{AppId, AppState, Entry, ManualChoice, Offer, Snapshot};
 use oxideshelf_catalog::{App, InstallKind};
 use serde_json::Value;
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::{BTreeMap, HashSet},
+    sync::Arc,
+};
 
 pub(crate) const MAX_CATALOG_BYTES: usize = 4 * 1024 * 1024;
 
@@ -99,11 +102,13 @@ impl Catalog {
         icons: &std::collections::BTreeMap<String, Arc<[u8]>>,
         host_arch: oxideshelf_catalog::Arch,
     ) -> Snapshot {
-        let entries = self
+        let mut seen = HashSet::with_capacity(self.apps.len());
+        let mut entries: Vec<Entry> = self
             .apps
             .iter()
             .map(|source| {
                 let app = &source.app;
+                seen.insert(app.id.as_str());
                 let offer = offer_for(source, host_arch);
                 let installed_record = installed.get(&app.id);
                 let external_version = found.get(&app.id);
@@ -155,6 +160,64 @@ impl Catalog {
                 }
             })
             .collect();
+        for (id, record) in installed {
+            if seen.contains(id.as_str()) {
+                continue;
+            }
+            let checked = record
+                .released
+                .as_deref()
+                .and_then(parse_date)
+                .map(|dt| dt.date_naive())
+                .unwrap_or_else(|| {
+                    chrono::NaiveDate::from_ymd_opt(1970, 1, 1).expect("valid epoch date")
+                });
+            let app = App {
+                id: id.clone(),
+                name: record.name.clone().unwrap_or_else(|| id.clone()),
+                replaces: record
+                    .replaces
+                    .clone()
+                    .filter(|list| !list.is_empty())
+                    .unwrap_or_else(|| vec!["Removed from catalog".into()]),
+                category: record
+                    .category
+                    .unwrap_or(oxideshelf_catalog::Category::System),
+                summary: record
+                    .summary
+                    .clone()
+                    .unwrap_or_else(|| "Installed app that is no longer in the catalog.".into()),
+                repo: record.repo.clone(),
+                homepage: record.homepage.clone(),
+                license: record.license.clone().unwrap_or_default(),
+                status: oxideshelf_catalog::Status::Usable,
+                status_reason: "No longer in the catalog.".into(),
+                account: oxideshelf_catalog::Account::None,
+                caveats: Vec::new(),
+                checked,
+                verify: oxideshelf_catalog::Verify {
+                    checksums: None,
+                    signature: parse_signature_label(&record.signature),
+                    signature_note: String::new(),
+                },
+                install: Vec::new(),
+                other_systems: Vec::new(),
+                media: None,
+            };
+            entries.push(Entry {
+                app,
+                icon: icons.get(id).cloned(),
+                version: Some(record.version.clone()),
+                released: record.released.clone(),
+                stars: None,
+                problems: vec!["No longer in the catalog.".into()],
+                offer: Offer::Unavailable,
+                state: AppState::Installed {
+                    version: Some(record.version.clone()),
+                    found: false,
+                },
+            });
+        }
         Snapshot {
             entries,
             generated_at: self.generated_at.clone(),
@@ -651,6 +714,17 @@ fn valid_digest(s: &str) -> bool {
     s.len() == 64
         && s.bytes()
             .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+}
+
+fn parse_signature_label(label: &str) -> oxideshelf_catalog::Signature {
+    match label {
+        "GPG" => oxideshelf_catalog::Signature::Gpg,
+        "Minisign" => oxideshelf_catalog::Signature::Minisign,
+        "Cosign" => oxideshelf_catalog::Signature::Cosign,
+        "Sigstore" => oxideshelf_catalog::Signature::Sigstore,
+        "Other signature" => oxideshelf_catalog::Signature::Other,
+        _ => oxideshelf_catalog::Signature::None,
+    }
 }
 
 fn parse_date(value: &str) -> Option<chrono::DateTime<chrono::FixedOffset>> {

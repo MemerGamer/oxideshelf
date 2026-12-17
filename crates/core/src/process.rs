@@ -101,6 +101,7 @@ pub(crate) fn write_desktop(
     id: &AppId,
     name: &str,
     executable: &Path,
+    icon: Option<&Path>,
 ) -> Result<PathBuf, String> {
     if !id.is_valid() {
         return Err("The app id is invalid".into());
@@ -111,16 +112,37 @@ pub(crate) fn write_desktop(
     if exec_path.contains(['\n', '\r']) {
         return Err("The app path contains a line break and cannot be added to the menu".into());
     }
+    let icon_value = if let Some(icon_path) = icon {
+        if !icon_path.is_absolute() {
+            return Err("The app icon path must be absolute".into());
+        }
+        let icon_str = icon_path
+            .to_str()
+            .ok_or("The app icon path cannot be written to a menu entry")?;
+        if icon_str.contains(['\n', '\r']) {
+            return Err(
+                "The app icon path contains a line break and cannot be added to the menu".into(),
+            );
+        }
+        escape_value(icon_str)
+    } else {
+        let icon_dir = data_home.join("icons/hicolor/scalable/apps");
+        ensure_dir(&icon_dir)?;
+        atomic_write(
+            &icon_dir.join("oxideshelf.svg"),
+            include_bytes!("../assets/launcher.svg"),
+            0o644,
+        )?;
+        "oxideshelf".to_owned()
+    };
     let path = desktop_path(data_home, id);
     ensure_dir(path.parent().ok_or("The menu folder is invalid")?)?;
-    let icon_dir = data_home.join("icons/hicolor/scalable/apps");
-    ensure_dir(&icon_dir)?;
-    atomic_write(
-        &icon_dir.join("oxideshelf.svg"),
-        include_bytes!("../assets/launcher.svg"),
-        0o644,
-    )?;
-    let content = format!("[Desktop Entry]\nType=Application\nName={}\nExec={}\nIcon=oxideshelf\nTerminal=false\nCategories=Utility;\n", escape_value(name), escape_exec(exec_path));
+    let content = format!(
+        "[Desktop Entry]\nType=Application\nName={}\nExec={}\nIcon={}\nTerminal=false\nCategories=Utility;\n",
+        escape_value(name),
+        escape_exec(exec_path),
+        icon_value
+    );
     atomic_write(&path, content.as_bytes(), 0o644)?;
     Ok(path)
 }
