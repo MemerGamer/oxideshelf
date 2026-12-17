@@ -12,3 +12,6 @@ regex.workspace = true
 ureq = { version = "2", features = ["json"] }
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 urlencoding = "2"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+resvg = { version = "0.45", default-features = false }
+sha2 = "0.10"

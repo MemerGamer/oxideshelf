@@ -47,3 +47,23 @@ asset = '^DeskVNCViewer-[0-9.]+-1\.x86_64\.rpm$'
 kind = "rpm"
 arch = "aarch64"
 asset = '^DeskVNCViewer-[0-9.]+-1\.aarch64\.rpm$'
+
+[media]
+commit = "9b2e101bc59d28f9212e9dcb7f9d92f0fc071a0d"
+icon = "crates/boundary-app/linux/deskvnc-support.png"
+
+[[media.screenshots]]
+path = "docs/images/library.png"
+alt = "DeskVNC host library showing saved VNC, RDP, and SSH connections."
+
+[[media.screenshots]]
+path = "docs/images/session.png"
+alt = "Active remote desktop session inside DeskVNC."
+
+[[media.screenshots]]
+path = "docs/images/split.png"
+alt = "Split view displaying two remote desktop sessions side by side."
+
+[[media.screenshots]]
+path = "docs/images/desktop-and-phone.png"
+alt = "DeskVNC desktop host library alongside the companion mobile client."

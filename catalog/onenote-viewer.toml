@@ -38,3 +38,14 @@ asset = '^OneNoteViewer-[0-9.]+-x86_64\.AppImage$'
 kind = "appimage"
 arch = "aarch64"
 asset = '^OneNoteViewer-[0-9.]+-aarch64\.AppImage$'
+
+[media]
+commit = "15ec80806fd3b848682258ce12f16938db9b721b"
+
+[[media.screenshots]]
+path = "docs/images/onenote-viewer-light.png"
+alt = "OneNote Viewer in light theme showing notebook sections and page content."
+
+[[media.screenshots]]
+path = "docs/images/onenote-viewer-dark.png"
+alt = "OneNote Viewer in dark theme showing notebook sections and page content."

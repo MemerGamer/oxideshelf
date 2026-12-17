@@ -69,3 +69,19 @@ asset = '^mailcraft-[0-9.]+-linux-x86_64\.tar\.gz$'
 kind = "tarball"
 arch = "aarch64"
 asset = '^mailcraft-[0-9.]+-linux-aarch64\.tar\.gz$'
+
+[media]
+commit = "1283a75927b62cad98a3ccdc39b03ed8271251cf"
+icon = "assets/app-icon/hicolor/256x256/apps/io.github.zidan44.MailCraft.png"
+
+[[media.screenshots]]
+path = "docs/images/reading.png"
+alt = "MailCraft three-pane window showing folders, message list, and reading pane."
+
+[[media.screenshots]]
+path = "docs/images/compose.png"
+alt = "Email composer open inside the MailCraft window."
+
+[[media.screenshots]]
+path = "docs/images/search-dark.png"
+alt = "MailCraft in dark theme displaying message search results."

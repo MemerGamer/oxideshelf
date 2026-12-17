@@ -28,3 +28,23 @@ asset = '^phonelink_[0-9.]+-1_amd64\.deb$'
 kind = "rpm"
 arch = "x86_64"
 asset = '^phonelink-[0-9.]+-1\.x86_64\.rpm$'
+
+[media]
+commit = "546da92b926b6862b140f30963acf00328cab4de"
+icon = "gui/linux/data/phonelink.png"
+
+[[media.screenshots]]
+path = "docs/images/messages.png"
+alt = "Phone Link for Linux showing SMS and RCS conversations."
+
+[[media.screenshots]]
+path = "docs/images/calls.png"
+alt = "Phone calls history and dial pad view."
+
+[[media.screenshots]]
+path = "docs/images/notifications.png"
+alt = "Synced phone notifications panel with quick reply actions."
+
+[[media.screenshots]]
+path = "docs/images/photos.png"
+alt = "Recent phone photos gallery grid."

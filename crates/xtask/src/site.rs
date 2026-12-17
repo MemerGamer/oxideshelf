@@ -1,4 +1,5 @@
 use crate::live::{checksum_algorithm, AppFacts, LiveFacts};
+use crate::media::{copy_entry_to_dist, entry_matches, MediaManifest};
 use oxideshelf_catalog::{read_dir, App, Arch, Category, Install, InstallKind, Signature, Status};
 use std::{fs, path::Path};
 
@@ -544,7 +545,12 @@ pub fn run(dir: &Path) -> Result<(), String> {
         .ok()
         .and_then(|b| serde_json::from_slice::<LiveFacts>(&b).ok())
         .unwrap_or_default();
+    let media_manifest = fs::read(".cache/media.json")
+        .ok()
+        .and_then(|b| serde_json::from_slice::<MediaManifest>(&b).ok())
+        .unwrap_or_default();
     let root = Path::new("dist");
+    let media_cache_root = Path::new(".cache/media");
     fs::create_dir_all(root.join("apps")).map_err(|e| e.to_string())?;
     fs::create_dir_all(root.join("assets")).map_err(|e| e.to_string())?;
     for (p, s) in [
@@ -569,6 +575,15 @@ pub fn run(dir: &Path) -> Result<(), String> {
         .map(|a| {
             let mut f = live.apps.get(&a.id).cloned().unwrap_or_default();
             f.installs.resize(a.install.len(), None);
+            if let Some(entry) = media_manifest
+                .apps
+                .get(&a.id)
+                .filter(|e| entry_matches(e, a))
+            {
+                if copy_entry_to_dist(entry, media_cache_root, root) {
+                    f.media = Some(entry.live.clone());
+                }
+            }
             serde_json::json!({"catalog":a,"live":f})
         })
         .collect::<Vec<_>>();

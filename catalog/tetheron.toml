@@ -33,3 +33,19 @@ asset = '^tether_[0-9.]+-1_amd64\.deb$'
 kind = "tarball"
 arch = "x86_64"
 asset = '^tether-[0-9.]+-linux-x86_64\.tar\.gz$'
+
+[media]
+commit = "08c9afbbf09e554750cc33897c2d46b310f3fae8"
+icon = "desktop/crates/tether-gtk/data/icons/hicolor/scalable/apps/org.tether.Tether.svg"
+
+[[media.screenshots]]
+path = "docs/images/desktop/overview.png"
+alt = "Tetheron overview showing connected phone battery, media playback, and calls."
+
+[[media.screenshots]]
+path = "docs/images/desktop/messages.png"
+alt = "SMS conversations view inside the Tetheron desktop window."
+
+[[media.screenshots]]
+path = "docs/images/desktop/calls.png"
+alt = "Call history and dialer view in Tetheron."

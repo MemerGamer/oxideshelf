@@ -88,3 +88,23 @@ package = "deckcraft-bin"
 kind = "aur"
 arch = "any"
 package = "deckcraft"
+
+[media]
+commit = "92476e1c4eb05a5f6a1424f7d1fd01b460ee9114"
+icon = "assets/app-icon/hicolor/256x256/apps/ai.storyteller.deckcraft.png"
+
+[[media.screenshots]]
+path = "docs/images/editor.png"
+alt = "DeckCraft slide editor with ribbon toolbar, slide list, and diagram canvas."
+
+[[media.screenshots]]
+path = "docs/images/format-pane.png"
+alt = "Slide editor with the shape formatting sidebar open."
+
+[[media.screenshots]]
+path = "docs/images/slide-sorter.png"
+alt = "Slide sorter grid showing thumbnails of all slides in a deck."
+
+[[media.screenshots]]
+path = "docs/images/dark-mode.png"
+alt = "DeckCraft presentation editor in dark mode displaying a bar chart slide."

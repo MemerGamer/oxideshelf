@@ -78,3 +78,15 @@ asset = '^pubcraft-[0-9.]+-linux-x86_64\.tar\.gz$'
 kind = "tarball"
 arch = "aarch64"
 asset = '^pubcraft-[0-9.]+-linux-aarch64\.tar\.gz$'
+
+[media]
+commit = "20dd8e3c0963746309fa33a65c7c1e7894623692"
+icon = "assets/app-icon/pubcraft-256.png"
+
+[[media.screenshots]]
+path = "docs/images/newsletter.png"
+alt = "Pubcraft desktop publishing editor displaying a multi-column newsletter."
+
+[[media.screenshots]]
+path = "docs/images/print.png"
+alt = "Print preview and page layout options in Pubcraft."

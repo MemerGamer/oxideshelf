@@ -48,3 +48,23 @@ asset = '^drivedeck-[0-9.]+-1\.x86_64\.rpm$'
 kind = "rpm"
 arch = "aarch64"
 asset = '^drivedeck-[0-9.]+-1\.aarch64\.rpm$'
+
+[media]
+commit = "18c770ba827d2a779d1eb3907f3a961cd601c5fd"
+icon = "assets/drivedeck.png"
+
+[[media.screenshots]]
+path = "docs/screenshots/status-light.png"
+alt = "DriveDeck status window showing sync state, storage use, and file conflicts."
+
+[[media.screenshots]]
+path = "docs/screenshots/folders-dark.png"
+alt = "Folder selection settings in dark theme for syncing OneDrive directories."
+
+[[media.screenshots]]
+path = "docs/screenshots/activity-light.png"
+alt = "Recent file sync activity list in DriveDeck."
+
+[[media.screenshots]]
+path = "docs/screenshots/options-dark.png"
+alt = "Sync preferences and file exclusion options in dark mode."

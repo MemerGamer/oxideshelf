@@ -39,3 +39,19 @@ asset = '^DriveCraft-[0-9.]+-linux-x64\.tar\.gz$'
 kind = "tarball"
 arch = "aarch64"
 asset = '^DriveCraft-[0-9.]+-linux-arm64\.tar\.gz$'
+
+[media]
+commit = "ffa97f2cd8d219d437d82797c4b29136abd574e8"
+icon = "docs/icon.png"
+
+[[media.screenshots]]
+path = "docs/screenshots/overview.png"
+alt = "DriveCraft overview showing connected cloud accounts and sync status."
+
+[[media.screenshots]]
+path = "docs/screenshots/account-folders.png"
+alt = "Folder selection screen for choosing which directories sync locally."
+
+[[media.screenshots]]
+path = "docs/screenshots/activity.png"
+alt = "Activity log listing recent file uploads, downloads, and conflicts."

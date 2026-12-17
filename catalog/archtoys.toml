@@ -47,3 +47,23 @@ package = "archtoys-bin"
 kind = "aur"
 arch = "x86_64"
 package = "archtoys"
+
+[media]
+commit = "94d75706e329b2247bf716831b406936a7ab0eb7"
+icon = "packaging/archtoys-256.png"
+
+[[media.screenshots]]
+path = "docs/screenshots/home.png"
+alt = "Archtoys main window listing tools such as Color Picker, Text Extractor, and Screen Ruler."
+
+[[media.screenshots]]
+path = "docs/screenshots/main-light.png"
+alt = "Color Picker module in light theme showing hex, RGB, and contrast values."
+
+[[media.screenshots]]
+path = "docs/screenshots/main-dark.png"
+alt = "Color Picker module in dark theme showing shades and color formats."
+
+[[media.screenshots]]
+path = "docs/screenshots/picker.png"
+alt = "Screen magnifier and color picker sampling a pixel from the desktop."

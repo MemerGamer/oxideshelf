@@ -88,3 +88,23 @@ package = "wordcraft-bin"
 kind = "aur"
 arch = "any"
 package = "wordcraft"
+
+[media]
+commit = "0d2bc699200f023be3fed56ebb86c69a76cd4d50"
+icon = "assets/app-icon/hicolor/256x256/apps/ai.storyteller.wordcraft.png"
+
+[[media.screenshots]]
+path = "docs/images/hero.png"
+alt = "WordCraft document editor with ribbon toolbar, navigation pane, and open page."
+
+[[media.screenshots]]
+path = "docs/images/review.png"
+alt = "Review mode showing inline comments and document markup."
+
+[[media.screenshots]]
+path = "docs/images/design.png"
+alt = "Design tab displaying document style and typography presets."
+
+[[media.screenshots]]
+path = "docs/images/dark.png"
+alt = "WordCraft document editor in dark theme."

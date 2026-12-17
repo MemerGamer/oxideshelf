@@ -32,3 +32,19 @@ asset = '^Kritzel-x86_64\.flatpak$'
 kind = "tarball"
 arch = "x86_64"
 asset = '^kritzel-linux-x64\.tar\.gz$'
+
+[media]
+commit = "386cd2fff53bf988920ebabb27fd22e848c940a3"
+icon = "kritzel-desktop/assets/icon.png"
+
+[[media.screenshots]]
+path = "docs/media/library-new.png"
+alt = "Kritzel notebook library with subject list and new notebook menu."
+
+[[media.screenshots]]
+path = "docs/media/notebook-import.png"
+alt = "OneNote notebook import dialog in Kritzel."
+
+[[media.screenshots]]
+path = "docs/media/cloud.png"
+alt = "Backup and cloud sync dialog supporting Nextcloud and OneDrive."
