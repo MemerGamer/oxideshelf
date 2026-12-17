@@ -16,6 +16,7 @@ use std::{
 pub(crate) struct SystemLocations {
     pub data_home: PathBuf,
     pub pacman_db: PathBuf,
+    pub system_applications: PathBuf,
     pub flatpak_roots: Vec<PathBuf>,
 }
 impl SystemLocations {
@@ -23,9 +24,35 @@ impl SystemLocations {
         Self {
             data_home: data_home.to_owned(),
             pacman_db: PathBuf::from("/var/lib/pacman/local"),
+            system_applications: PathBuf::from("/usr/share/applications"),
             flatpak_roots: vec![data_home.join("flatpak"), PathBuf::from("/var/lib/flatpak")],
         }
     }
+}
+
+fn parse_pacman_dir(dir_name: &str) -> Option<(&str, &str)> {
+    let (rest, release) = dir_name.rsplit_once('-')?;
+    let (name, version) = rest.rsplit_once('-')?;
+    if name.is_empty() || version.is_empty() || release.is_empty() {
+        return None;
+    }
+    Some((name, &dir_name[name.len() + 1..]))
+}
+
+fn find_pacman_package(pacman_db: &Path, package: &str) -> Option<(PathBuf, String)> {
+    let entries = fs::read_dir(pacman_db).ok()?;
+    for entry in entries.flatten() {
+        if !entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            continue;
+        }
+        let dir_name = entry.file_name().to_string_lossy().into_owned();
+        if let Some((name, version)) = parse_pacman_dir(&dir_name) {
+            if name == package {
+                return Some((entry.path(), version.to_owned()));
+            }
+        }
+    }
+    None
 }
 
 pub(crate) fn find_external(
@@ -35,18 +62,17 @@ pub(crate) fn find_external(
     for choice in &app.app.install {
         match choice.kind {
             oxideshelf_catalog::InstallKind::Aur => {
-                let package = choice.package.as_deref()?;
-                if let Ok(entries) = fs::read_dir(&locations.pacman_db) {
-                    for entry in entries.flatten() {
-                        let name = entry.file_name().to_string_lossy().into_owned();
-                        if let Some(version) = name.strip_prefix(&format!("{package}-")) {
-                            return Some(Some(version.to_owned()));
-                        }
-                    }
+                let Some(package) = choice.package.as_deref() else {
+                    continue;
+                };
+                if let Some((_, version)) = find_pacman_package(&locations.pacman_db, package) {
+                    return Some(Some(version));
                 }
             }
             oxideshelf_catalog::InstallKind::Flathub => {
-                let id = choice.package.as_deref()?;
+                let Some(id) = choice.package.as_deref() else {
+                    continue;
+                };
                 for root in flatpak_roots(locations) {
                     if root.join("app").join(id).join("current/active").exists()
                         || root.join("app").join(id).join("current/metadata").exists()
@@ -75,6 +101,7 @@ pub(crate) fn write_desktop(
     id: &AppId,
     name: &str,
     executable: &Path,
+    icon: Option<&Path>,
 ) -> Result<PathBuf, String> {
     if !id.is_valid() {
         return Err("The app id is invalid".into());
@@ -85,16 +112,37 @@ pub(crate) fn write_desktop(
     if exec_path.contains(['\n', '\r']) {
         return Err("The app path contains a line break and cannot be added to the menu".into());
     }
+    let icon_value = if let Some(icon_path) = icon {
+        if !icon_path.is_absolute() {
+            return Err("The app icon path must be absolute".into());
+        }
+        let icon_str = icon_path
+            .to_str()
+            .ok_or("The app icon path cannot be written to a menu entry")?;
+        if icon_str.contains(['\n', '\r']) {
+            return Err(
+                "The app icon path contains a line break and cannot be added to the menu".into(),
+            );
+        }
+        escape_value(icon_str)
+    } else {
+        let icon_dir = data_home.join("icons/hicolor/scalable/apps");
+        ensure_dir(&icon_dir)?;
+        atomic_write(
+            &icon_dir.join("oxideshelf.svg"),
+            include_bytes!("../assets/launcher.svg"),
+            0o644,
+        )?;
+        "oxideshelf".to_owned()
+    };
     let path = desktop_path(data_home, id);
     ensure_dir(path.parent().ok_or("The menu folder is invalid")?)?;
-    let icon_dir = data_home.join("icons/hicolor/scalable/apps");
-    ensure_dir(&icon_dir)?;
-    atomic_write(
-        &icon_dir.join("oxideshelf.svg"),
-        include_bytes!("../assets/launcher.svg"),
-        0o644,
-    )?;
-    let content = format!("[Desktop Entry]\nType=Application\nName={}\nExec={}\nIcon=oxideshelf\nTerminal=false\nCategories=Utility;\n", escape_value(name), escape_exec(exec_path));
+    let content = format!(
+        "[Desktop Entry]\nType=Application\nName={}\nExec={}\nIcon={}\nTerminal=false\nCategories=Utility;\n",
+        escape_value(name),
+        escape_exec(exec_path),
+        icon_value
+    );
     atomic_write(&path, content.as_bytes(), 0o644)?;
     Ok(path)
 }
@@ -190,14 +238,18 @@ pub(crate) fn external_desktop_path(
             }
             oxideshelf_catalog::InstallKind::Aur => {
                 let package = choice.package.as_deref().unwrap_or_default();
-                [
-                    locations
-                        .data_home
-                        .join(format!("applications/{package}.desktop")),
-                    PathBuf::from(format!("/usr/share/applications/{package}.desktop")),
-                ]
-                .into_iter()
-                .find(|path| path.is_file())
+                pacman_desktop_path(locations, package).or_else(|| {
+                    [
+                        locations
+                            .data_home
+                            .join(format!("applications/{package}.desktop")),
+                        locations
+                            .system_applications
+                            .join(format!("{package}.desktop")),
+                    ]
+                    .into_iter()
+                    .find(|path| path.is_file())
+                })
             }
             _ => None,
         };
@@ -206,6 +258,64 @@ pub(crate) fn external_desktop_path(
         }
     }
     None
+}
+
+fn pacman_desktop_path(locations: &SystemLocations, package: &str) -> Option<PathBuf> {
+    let (pkg_dir, _) = find_pacman_package(&locations.pacman_db, package)?;
+    let files_path = pkg_dir.join("files");
+    let meta = fs::symlink_metadata(&files_path).ok()?;
+    if !meta.file_type().is_file() || meta.len() > 4 * 1024 * 1024 {
+        return None;
+    }
+    let text = fs::read_to_string(&files_path).ok()?;
+    let mut in_files = false;
+    let mut candidates = Vec::new();
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if trimmed == "%FILES%" {
+            in_files = true;
+            continue;
+        }
+        if trimmed.starts_with('%') && trimmed.ends_with('%') {
+            if in_files {
+                break;
+            }
+            continue;
+        }
+        if !in_files {
+            continue;
+        }
+        let Some(filename) = trimmed.strip_prefix("usr/share/applications/") else {
+            continue;
+        };
+        if filename.is_empty()
+            || filename == ".desktop"
+            || !filename.ends_with(".desktop")
+            || filename.contains(['/', '\\'])
+            || filename == "."
+            || filename == ".."
+        {
+            continue;
+        }
+        let path = locations.system_applications.join(filename);
+        if path.is_file() {
+            candidates.push(path);
+        }
+    }
+    candidates.sort();
+    candidates
+        .iter()
+        .find(|path| !desktop_is_hidden(path))
+        .or_else(|| candidates.first())
+        .cloned()
+}
+
+fn desktop_is_hidden(path: &Path) -> bool {
+    let Ok(text) = fs::read_to_string(path) else {
+        return false;
+    };
+    text.lines()
+        .any(|line| matches!(line.trim(), "NoDisplay=true" | "Hidden=true"))
 }
 fn launch_desktop(path: &Path) -> Result<(), String> {
     let mut cmd = Command::new("gio");

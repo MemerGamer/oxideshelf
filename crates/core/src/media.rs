@@ -66,6 +66,56 @@ fn parse_embedded(bytes: &[u8]) -> BTreeMap<String, Arc<[u8]>> {
     out
 }
 
+pub(crate) fn load_installed_icons(
+    store: &Store,
+    records: &BTreeMap<String, crate::store::InstalledRecord>,
+    icons: &mut BTreeMap<String, Arc<[u8]>>,
+) {
+    for (id, record) in records {
+        if icons.contains_key(id) || record.icon.as_deref() != Some("icon.png") {
+            continue;
+        }
+        let Ok(app_dir) = store.app_dir(&AppId(id.clone())) else {
+            continue;
+        };
+        let path = app_dir.join("icon.png");
+        let Ok(meta) = fs::symlink_metadata(&path) else {
+            continue;
+        };
+        if !meta.file_type().is_file() || meta.len() == 0 || meta.len() > 64 * 1024 {
+            continue;
+        }
+        let Ok(bytes) = fs::read(&path) else {
+            continue;
+        };
+        if valid_icon_png(&bytes) {
+            icons.insert(id.clone(), Arc::from(bytes));
+        }
+    }
+}
+
+fn valid_icon_png(bytes: &[u8]) -> bool {
+    if bytes.is_empty() || bytes.len() > 64 * 1024 {
+        return false;
+    }
+    let decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    let Ok(mut reader) = decoder.read_info() else {
+        return false;
+    };
+    let info = reader.info();
+    if info.width != 96 || info.height != 96 {
+        return false;
+    }
+    let Some(size) = reader.output_buffer_size() else {
+        return false;
+    };
+    if size > 16 * 1024 * 1024 {
+        return false;
+    }
+    let mut output = vec![0; size];
+    reader.next_frame(&mut output).is_ok()
+}
+
 pub(crate) fn fetch_icon(
     agent: &ureq::Agent,
     config: &NetworkConfig,
@@ -76,7 +126,7 @@ pub(crate) fn fetch_icon(
 ) -> Result<Arc<[u8]>, String> {
     let bytes = fetch_picture(agent, config, picture, 64 * 1024)?;
     let dir = cache_home.join("oxideshelf/icons");
-    if let Ok(_lock) = store.acquire_lock() {
+    if let Ok(_lock) = store.acquire_lock_wait() {
         store::ensure_dir(&dir)?;
         store::atomic_write(&dir.join(format!("{}.png", id.0)), &bytes, 0o600)?;
     }
@@ -107,21 +157,11 @@ pub(crate) fn screenshots(
         } else {
             match fetch_picture(agent, config, picture, 1024 * 1024) {
                 Ok(bytes) => {
-                    if let Ok(_lock) = store.acquire_lock() {
-                        if cache_size(&dir).saturating_add(bytes.len() as u64)
-                            <= MAX_SCREENSHOT_CACHE
-                        {
-                            if store::ensure_dir(&dir)
-                                .and_then(|_| store::atomic_write(&path, &bytes, 0o600))
-                                .is_err()
-                            {
-                                error.get_or_insert_with(|| {
-                                    "A screenshot could not be cached; free space and try again"
-                                        .into()
-                                });
-                            }
-                        } else {
-                            error.get_or_insert_with(|| "The screenshot cache is full; remove cached screenshots and try again".into());
+                    if let Ok(_lock) = store.acquire_lock_wait() {
+                        if cache_screenshot(&dir, &path, &bytes, MAX_SCREENSHOT_CACHE).is_err() {
+                            error.get_or_insert_with(|| {
+                                "A screenshot could not be cached; free space and try again".into()
+                            });
                         }
                     }
                     bytes
@@ -140,6 +180,64 @@ pub(crate) fn screenshots(
     (images, error)
 }
 
+pub(crate) fn cache_screenshot(
+    dir: &Path,
+    path: &Path,
+    bytes: &[u8],
+    limit: u64,
+) -> Result<(), String> {
+    let incoming = bytes.len() as u64;
+    if incoming > limit {
+        return Err("The screenshot is larger than the cache limit".into());
+    }
+    store::ensure_dir(dir)?;
+    let mut files = Vec::new();
+    let mut total = 0u64;
+    let mut pending = vec![dir.to_path_buf()];
+    let mut visited = 0usize;
+    while let Some(folder) = pending.pop() {
+        let entries =
+            fs::read_dir(&folder).map_err(|_| "The screenshot cache could not be inspected")?;
+        for entry in entries {
+            visited += 1;
+            if visited > 20_000 {
+                return Err("The screenshot cache contains too many files".into());
+            }
+            let entry = entry.map_err(|_| "The screenshot cache could not be inspected")?;
+            let entry_path = entry.path();
+            let meta = fs::symlink_metadata(&entry_path)
+                .map_err(|_| "The screenshot cache could not be inspected")?;
+            if meta.file_type().is_dir() {
+                pending.push(entry_path);
+            } else if meta.file_type().is_file() {
+                if entry_path == path {
+                    continue;
+                }
+                let size = meta.len();
+                let modified = meta.modified().unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+                total = total.saturating_add(size);
+                files.push((modified, entry_path, size));
+            }
+        }
+    }
+    if total.saturating_add(incoming) > limit {
+        files.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        for (_, old_path, size) in files {
+            if total.saturating_add(incoming) <= limit {
+                break;
+            }
+            if fs::remove_file(&old_path).is_ok() {
+                total = total.saturating_sub(size);
+            }
+        }
+    }
+    if total.saturating_add(incoming) > limit {
+        return Err("A screenshot could not be cached; free space and try again".into());
+    }
+    store::atomic_write(path, bytes, 0o600)
+}
+
+#[cfg(test)]
 pub(crate) fn cache_size(dir: &Path) -> u64 {
     let Ok(meta) = fs::symlink_metadata(dir) else {
         return 0;

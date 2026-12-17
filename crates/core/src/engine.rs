@@ -19,6 +19,12 @@ use std::{
     time::{Duration, Instant},
 };
 
+pub(crate) enum DispatchMessage {
+    Command(Command),
+    InstallDone(AppId),
+    Shutdown,
+}
+
 struct Shared {
     store: Store,
     data_home: PathBuf,
@@ -31,6 +37,8 @@ struct Shared {
     records: Mutex<BTreeMap<String, InstalledRecord>>,
     found: Mutex<BTreeMap<String, Option<String>>>,
     transfers: TransferGate,
+    warming_icons: AtomicBool,
+    warm_icons_again: AtomicBool,
     events: mpsc::Sender<Event>,
     wake: Arc<dyn Fn() + Send + Sync>,
 }
@@ -64,10 +72,13 @@ impl TransferGate {
             }
             active = self
                 .changed
-                .wait_timeout(active, Duration::from_millis(20))
-                .map_err(|_| "The network worker is unavailable")?
-                .0;
+                .wait(active)
+                .map_err(|_| "The network worker is unavailable")?;
         }
+    }
+    fn notify_all(&self) {
+        let _guard = self.active.lock();
+        self.changed.notify_all();
     }
 }
 struct TransferPermit<'a> {
@@ -96,13 +107,9 @@ fn start_with_network(
     let records_result = store.read();
     let records = records_result.clone().unwrap_or_default();
     let cache_path = paths.cache_dir.join("oxideshelf/catalog.json");
-    let catalog = read_catalog(&cache_path)
-        .or_else(|_| Catalog::parse(include_bytes!("../assets/catalog.json")))
-        .unwrap_or_else(|_| Catalog {
-            generated_at: String::new(),
-            apps: Vec::new(),
-        });
-    let icons = crate::media::load_icons(&paths.cache_dir, &catalog);
+    let catalog = load_startup_catalog(&cache_path, include_bytes!("../assets/catalog.json"));
+    let mut icons = crate::media::load_icons(&paths.cache_dir, &catalog);
+    crate::media::load_installed_icons(&store, &records, &mut icons);
     let initial = catalog.snapshot(&records, &BTreeMap::new(), &icons);
     let (commands, receiver) = mpsc::channel();
     let (events, event_receiver) = mpsc::channel();
@@ -118,15 +125,44 @@ fn start_with_network(
         records: Mutex::new(records),
         found: Mutex::new(BTreeMap::new()),
         transfers: TransferGate::new(),
+        warming_icons: AtomicBool::new(false),
+        warm_icons_again: AtomicBool::new(false),
         events,
         wake: Arc::from(wake),
     });
     let worker_shared = shared.clone();
-    thread::spawn(move || dispatch(worker_shared, receiver, records_result.err()));
+    let worker_commands = commands.clone();
+    thread::spawn(move || {
+        dispatch(
+            worker_shared,
+            receiver,
+            worker_commands,
+            records_result.err(),
+        )
+    });
     Engine {
         commands,
         events: Mutex::new(event_receiver),
         initial,
+    }
+}
+
+fn load_startup_catalog(cache_path: &Path, builtin_bytes: &[u8]) -> Catalog {
+    let cached = read_catalog(cache_path).ok();
+    let builtin_at = crate::catalog::peek_generated_at(builtin_bytes);
+    match (cached, builtin_at) {
+        (Some(cached), Some(builtin_time)) => {
+            let cached_time = chrono::DateTime::parse_from_rfc3339(&cached.generated_at).ok();
+            if cached_time.is_some_and(|time| time >= builtin_time) {
+                return cached;
+            }
+            Catalog::parse(builtin_bytes).unwrap_or(cached)
+        }
+        (Some(cached), None) => cached,
+        (None, _) => Catalog::parse(builtin_bytes).unwrap_or_else(|_| Catalog {
+            generated_at: String::new(),
+            apps: Vec::new(),
+        }),
     }
 }
 
@@ -146,7 +182,7 @@ impl Engine {
     }
     /// Never blocks.
     pub fn send(&self, command: Command) {
-        let _ = self.commands.send(command);
+        let _ = self.commands.send(DispatchMessage::Command(command));
     }
     /// Events since the last call. Never blocks.
     pub fn poll(&self) -> Vec<Event> {
@@ -154,6 +190,12 @@ impl Engine {
             .lock()
             .map(|rx| rx.try_iter().collect())
             .unwrap_or_default()
+    }
+}
+
+impl Drop for Engine {
+    fn drop(&mut self) {
+        let _ = self.commands.send(DispatchMessage::Shutdown);
     }
 }
 
@@ -179,12 +221,22 @@ fn sentence(message: &str) -> String {
     }
 }
 
-fn dispatch(shared: Arc<Shared>, receiver: mpsc::Receiver<Command>, startup_error: Option<String>) {
+fn dispatch(
+    shared: Arc<Shared>,
+    receiver: mpsc::Receiver<DispatchMessage>,
+    tx: mpsc::Sender<DispatchMessage>,
+    startup_error: Option<String>,
+) {
     if let Some(error) = startup_error {
         fail(&shared, None, error);
     }
-    if let Err(error) = shared.store.recover() {
-        fail(&shared, None, error);
+    match shared.store.recover() {
+        Ok(failures) => {
+            for (app, error) in failures {
+                fail(&shared, Some(app), error);
+            }
+        }
+        Err(error) => fail(&shared, None, error),
     }
     if let Ok(records) = shared.store.read() {
         if let Ok(mut state) = shared.records.lock() {
@@ -209,12 +261,10 @@ fn dispatch(shared: Arc<Shared>, receiver: mpsc::Receiver<Command>, startup_erro
         *state = found;
     }
     publish_catalog(&shared);
-    warm_icons(&shared);
-    let mut active: HashMap<AppId, (Arc<AtomicBool>, Arc<AtomicBool>, ureq::Agent)> =
-        HashMap::new();
+    spawn_warm_icons(&shared);
+    let mut active: HashMap<AppId, (Arc<AtomicBool>, ureq::Agent)> = HashMap::new();
     let mut pending = VecDeque::new();
     loop {
-        active.retain(|_, (_, done, _)| !done.load(Ordering::Acquire));
         while active.len() < MAX_ACTIVE_DOWNLOADS {
             let Some(command) = pending.pop_front() else {
                 break;
@@ -224,20 +274,37 @@ fn dispatch(shared: Arc<Shared>, receiver: mpsc::Receiver<Command>, startup_erro
                 continue;
             }
             let cancel = Arc::new(AtomicBool::new(false));
-            let done = Arc::new(AtomicBool::new(false));
             let agent = network::download_agent();
-            active.insert(id.clone(), (cancel.clone(), done.clone(), agent.clone()));
+            active.insert(id.clone(), (cancel.clone(), agent.clone()));
             let worker = shared.clone();
+            let done_tx = tx.clone();
             thread::spawn(move || {
+                struct FinishGuard {
+                    id: AppId,
+                    tx: mpsc::Sender<DispatchMessage>,
+                }
+                impl Drop for FinishGuard {
+                    fn drop(&mut self) {
+                        let _ = self.tx.send(DispatchMessage::InstallDone(self.id.clone()));
+                    }
+                }
+                let _finish = FinishGuard {
+                    id: id.clone(),
+                    tx: done_tx,
+                };
                 let updating = matches!(command, Command::Update { .. });
                 run_install(&worker, &id, cancel, updating, agent);
-                done.store(true, Ordering::Release);
             });
         }
-        match receiver.recv_timeout(Duration::from_millis(40)) {
-            Ok(Command::Cancel { app }) => {
-                if let Some((cancel, _, agent)) = active.get(&app) {
+        match receiver.recv() {
+            Ok(DispatchMessage::InstallDone(id)) => {
+                active.remove(&id);
+            }
+            Ok(DispatchMessage::Shutdown) | Err(_) => break,
+            Ok(DispatchMessage::Command(Command::Cancel { app })) => {
+                if let Some((cancel, agent)) = active.get(&app) {
                     cancel.store(true, Ordering::Release);
+                    shared.transfers.notify_all();
                     agent.clone().shutdown();
                 } else if let Some(pos) = pending
                     .iter()
@@ -246,7 +313,9 @@ fn dispatch(shared: Arc<Shared>, receiver: mpsc::Receiver<Command>, startup_erro
                     pending.remove(pos);
                 }
             }
-            Ok(command @ (Command::Install { .. } | Command::Update { .. })) => {
+            Ok(DispatchMessage::Command(
+                command @ (Command::Install { .. } | Command::Update { .. }),
+            )) => {
                 let id = action_id(&command).expect("install action id");
                 if !id.is_valid() {
                     fail(
@@ -268,19 +337,36 @@ fn dispatch(shared: Arc<Shared>, receiver: mpsc::Receiver<Command>, startup_erro
                     pending.push_back(command);
                 }
             }
-            Ok(Command::Refresh) => {
+            Ok(DispatchMessage::Command(Command::Refresh)) => {
                 let worker = shared.clone();
-                thread::spawn(move || refresh(&worker));
+                thread::spawn(move || {
+                    if refresh(&worker) {
+                        spawn_warm_icons(&worker);
+                    }
+                });
             }
-            Ok(Command::Remove { app }) => remove(&shared, app),
-            Ok(Command::Open { app }) => open(&shared, app),
-            Ok(Command::OpenUrl { url }) => open_url(&shared, &url),
-            Ok(Command::LoadScreenshots { app }) => {
+            Ok(DispatchMessage::Command(Command::Remove { app })) => {
+                if active.contains_key(&app)
+                    || pending
+                        .iter()
+                        .any(|cmd| action_id(cmd).as_ref() == Some(&app))
+                {
+                    fail(
+                        &shared,
+                        Some(app),
+                        "This app already has a file operation in progress; wait for it to finish",
+                    );
+                } else {
+                    let worker = shared.clone();
+                    thread::spawn(move || remove(&worker, app));
+                }
+            }
+            Ok(DispatchMessage::Command(Command::Open { app })) => open(&shared, app),
+            Ok(DispatchMessage::Command(Command::OpenUrl { url })) => open_url(&shared, &url),
+            Ok(DispatchMessage::Command(Command::LoadScreenshots { app })) => {
                 let worker = shared.clone();
                 thread::spawn(move || load_screenshots(&worker, app));
             }
-            Err(mpsc::RecvTimeoutError::Disconnected) => break,
-            Err(mpsc::RecvTimeoutError::Timeout) => {}
         }
     }
 }
@@ -308,6 +394,34 @@ fn publish_catalog(shared: &Shared) {
         shared,
         Event::Catalog(catalog.snapshot(&records, &found, &icons)),
     );
+}
+
+fn spawn_warm_icons(shared: &Arc<Shared>) {
+    shared.warm_icons_again.store(true, Ordering::Release);
+    if shared
+        .warming_icons
+        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+        .is_ok()
+    {
+        let worker = shared.clone();
+        thread::spawn(move || loop {
+            worker.warm_icons_again.store(false, Ordering::Release);
+            warm_icons(&worker);
+            if !worker.warm_icons_again.load(Ordering::Acquire) {
+                worker.warming_icons.store(false, Ordering::Release);
+                if !worker.warm_icons_again.load(Ordering::Acquire) {
+                    break;
+                }
+                if worker
+                    .warming_icons
+                    .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        });
+    }
 }
 
 fn warm_icons(shared: &Shared) {
@@ -388,7 +502,7 @@ fn load_screenshots(shared: &Shared, app: AppId) {
     }
 }
 
-fn refresh(shared: &Shared) {
+fn refresh(shared: &Shared) -> bool {
     let result = (|| {
         let bytes = {
             let _permit = shared.transfers.acquire(None)?;
@@ -396,10 +510,12 @@ fn refresh(shared: &Shared) {
             network::read_limited(response.response, MAX_CATALOG_BYTES as u64)?
         };
         let catalog = Catalog::parse(&bytes)?;
-        let _lock = shared.store.acquire_lock()?;
-        let cache_dir = shared.cache_home.join("oxideshelf");
-        store::ensure_dir(&cache_dir)?;
-        store::atomic_write(&cache_dir.join("catalog.json"), &bytes, 0o600)?;
+        {
+            let _lock = shared.store.acquire_lock_wait()?;
+            let cache_dir = shared.cache_home.join("oxideshelf");
+            store::ensure_dir(&cache_dir)?;
+            store::atomic_write(&cache_dir.join("catalog.json"), &bytes, 0o600)?;
+        }
         let mut found = BTreeMap::new();
         for app in &catalog.apps {
             if let Some(version) = process::find_external(app, &shared.locations) {
@@ -417,17 +533,27 @@ fn refresh(shared: &Shared) {
             .lock()
             .map_err(|_| "The catalog is unavailable")?
             .clone();
+        let records = shared
+            .records
+            .lock()
+            .map(|records| records.clone())
+            .unwrap_or_default();
         if let Ok(mut icons) = shared.icons.lock() {
-            *icons = crate::media::load_icons(&shared.cache_home, &catalog);
+            let mut next = crate::media::load_icons(&shared.cache_home, &catalog);
+            crate::media::load_installed_icons(&shared.store, &records, &mut next);
+            *icons = next;
         }
         Ok::<(), String>(())
     })();
     match result {
         Ok(()) => {
             publish_catalog(shared);
-            warm_icons(shared);
+            true
         }
-        Err(_) => notify(shared, Event::Offline),
+        Err(_) => {
+            notify(shared, Event::Offline);
+            false
+        }
     }
 }
 
@@ -510,6 +636,7 @@ fn install(
     if cancel.load(Ordering::Acquire) {
         return Err("The download was canceled; the previous version is still available".into());
     }
+    let _app_lock = shared.store.acquire_app_lock(id)?;
     let prior = shared.store.read()?;
     let old = prior.get(&id.0).cloned();
     if updating && old.is_none() {
@@ -523,67 +650,88 @@ fn install(
     if let Some(record) = &old {
         ensure_update_compatible(record, &source)?;
     }
-    let (index, choice) = source
-        .app
-        .install
-        .iter()
-        .enumerate()
-        .find(|(_, choice)| {
-            choice.kind == oxideshelf_catalog::InstallKind::Appimage && choice.arch == native_arch()
-        })
-        .or_else(|| {
-            source.app.install.iter().enumerate().find(|(_, choice)| {
-                choice.kind == oxideshelf_catalog::InstallKind::Appimage
-                    && choice.arch == oxideshelf_catalog::Arch::Any
-            })
-        })
-        .ok_or("This app has no AppImage for this computer; use the manual install choice")?;
+    let (index, choice) =
+        crate::catalog::find_appimage_choice(&source, crate::catalog::native_arch())
+            .ok_or("This app has no AppImage for this computer; use the manual install choice")?;
     let asset = source
         .assets
         .get(index)
         .and_then(|v| v.as_ref())
         .cloned()
         .ok_or("The catalog has no AppImage for this release; refresh the catalog and try again")?;
-    validate_asset(&source, choice.asset.as_deref(), &asset)?;
+    crate::catalog::validate_asset(&source, choice.asset.as_deref(), &asset)?;
     if cancel.load(Ordering::Acquire) {
         return Err("The download was canceled; the previous version is still available".into());
     }
-    let _permit = shared.transfers.acquire(Some(cancel))?;
-    let _lock = shared.store.acquire_lock()?;
-    let mut current = shared.store.read()?;
     let app_dir = shared.store.ensure_app_dir(id)?;
     let final_path = app_dir.join("app.AppImage");
     let temp_path = app_dir.join(".download.part");
-    let mut temp = OpenOptions::new().write(true).create_new(true).open(&temp_path).map_err(|_| "Oxideshelf could not create a temporary download file; close another launcher and try again")?;
-    let _temp_cleanup = TempCleanup(temp_path.clone());
-    store::set_mode(&temp_path, 0o600)?;
-    let result = download_to_file(shared, agent, &source, &asset, &mut temp, cancel);
-    let (digest, bytes) = match result {
-        Ok(value) => value,
-        Err(error) => {
-            drop(temp);
+    let expected = {
+        let _permit = shared.transfers.acquire(Some(cancel))?;
+        let mut temp = OpenOptions::new().write(true).create_new(true).open(&temp_path).map_err(|_| "Oxideshelf could not create a temporary download file; close another launcher and try again")?;
+        let _temp_cleanup = TempCleanup(temp_path.clone());
+        store::set_mode(&temp_path, 0o600)?;
+        let result = download_to_file(shared, agent, &source, &asset, &mut temp, cancel);
+        let (digest, bytes) = match result {
+            Ok(value) => value,
+            Err(error) => {
+                drop(temp);
+                let _ = fs::remove_file(&temp_path);
+                return Err(error);
+            }
+        };
+        temp.sync_all()
+            .map_err(|_| "Oxideshelf could not finish writing the download")?;
+        drop(temp);
+        if let Err(message) = validate_download_size(bytes, asset.size) {
             let _ = fs::remove_file(&temp_path);
-            return Err(error);
+            return Err(message);
         }
+        let expected = asset.sha256.as_deref().map(str::to_owned);
+        let expected = match expected {
+            Some(value) => value,
+            None => checksum_sha256(shared, &network::agent(), &source, &asset)?.ok_or(
+                "The catalog has no SHA-256 for this file; ask the project to publish one",
+            )?,
+        };
+        if !digest_matches(&digest, &expected) {
+            let _ = fs::remove_file(&temp_path);
+            return Err("The downloaded file did not match the published SHA-256; refresh the catalog and try again".into());
+        }
+        std::mem::forget(_temp_cleanup);
+        expected
     };
-    temp.sync_all()
-        .map_err(|_| "Oxideshelf could not finish writing the download")?;
-    drop(temp);
-    if let Err(message) = validate_download_size(bytes, asset.size) {
-        let _ = fs::remove_file(&temp_path);
-        return Err(message);
-    }
-    let expected = asset.sha256.as_deref().map(str::to_owned);
-    let expected = match expected {
-        Some(value) => value,
-        None => checksum_sha256(shared, &network::agent(), &source, &asset)?
-            .ok_or("The catalog has no SHA-256 for this file; ask the project to publish one")?,
-    };
-    if !digest_matches(&digest, &expected) {
-        let _ = fs::remove_file(&temp_path);
-        return Err("The downloaded file did not match the published SHA-256; refresh the catalog and try again".into());
+    let _temp_cleanup = TempCleanup(temp_path.clone());
+    if cancel.load(Ordering::Acquire) {
+        return Err("The download was canceled; the previous version is still available".into());
     }
     store::set_mode(&temp_path, 0o755)?;
+    let app_icon_bytes: Option<Arc<[u8]>> = source.icon.as_ref().and_then(|picture| {
+        let existing = shared
+            .icons
+            .lock()
+            .ok()
+            .and_then(|icons| icons.get(&id.0).cloned())
+            .filter(|bytes| crate::media::valid_picture(bytes, picture));
+        if existing.is_some() {
+            return existing;
+        }
+        let fetched = crate::media::fetch_icon(
+            &shared.agent,
+            &shared.network,
+            &shared.cache_home,
+            id,
+            picture,
+            &shared.store,
+        )
+        .ok();
+        if let Some(bytes) = &fetched {
+            if let Ok(mut icons) = shared.icons.lock() {
+                icons.insert(id.0.clone(), bytes.clone());
+            }
+        }
+        fetched
+    });
     let version = source
         .version
         .clone()
@@ -596,7 +744,29 @@ fn install(
         signature: source.app.verify.signature.label().to_owned(),
         sha256: expected,
         file: "app.AppImage".into(),
+        name: Some(source.app.name.clone()),
+        replaces: Some(source.app.replaces.clone()),
+        category: Some(source.app.category),
+        summary: Some(source.app.summary.clone()),
+        homepage: source.app.homepage.clone(),
+        license: Some(source.app.license.clone()),
+        icon: app_icon_bytes.as_ref().map(|_| "icon.png".into()),
     };
+    let _global_lock = shared.store.acquire_lock_wait()?;
+    let mut current = shared.store.read()?;
+    let current_old = current.get(&id.0).cloned();
+    if updating && current_old.is_none() {
+        return Err("This app is not managed by Oxideshelf; install it before updating".into());
+    }
+    if !updating && current_old.is_some() {
+        return Err(
+            "This app is already managed by Oxideshelf; use Update to replace its release".into(),
+        );
+    }
+    if let Some(existing) = &current_old {
+        ensure_update_compatible(existing, &source)?;
+    }
+    let before_commit = current.clone();
     let old_path = app_dir.join(".previous.part");
     if match fs::symlink_metadata(&old_path) {
         Ok(_) => true,
@@ -606,6 +776,22 @@ fn install(
         let _ = fs::remove_file(&temp_path);
         return Err("A previous install recovery file needs attention before updating".into());
     }
+    let icon_path = app_dir.join("icon.png");
+    let old_icon = match fs::symlink_metadata(&icon_path) {
+        Ok(meta) if meta.file_type().is_file() => fs::read(&icon_path).ok(),
+        Ok(_) => {
+            let _ = fs::remove_file(&temp_path);
+            return Err(
+                "The app icon path is not a regular file; remove the unexpected link and try again"
+                    .into(),
+            );
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(_) => {
+            let _ = fs::remove_file(&temp_path);
+            return Err("Oxideshelf could not inspect the app icon path".into());
+        }
+    };
     let has_previous = match fs::symlink_metadata(&final_path) {
         Ok(meta) if meta.file_type().is_file() => {
             fs::hard_link(&final_path, &old_path)
@@ -628,6 +814,11 @@ fn install(
         } else {
             let _ = fs::remove_file(&final_path);
         }
+        if let Some(prev_icon) = &old_icon {
+            let _ = store::atomic_write(&icon_path, prev_icon, 0o644);
+        } else {
+            let _ = fs::remove_file(&icon_path);
+        }
         let _ = fs::remove_file(&temp_path);
         let _ = shared.store.write(record_old);
     };
@@ -638,15 +829,33 @@ fn install(
         let _ = fs::remove_file(&temp_path);
         return Err("Oxideshelf could not activate the downloaded app; the previous version is still available".into());
     }
-    let menu_result = process::write_desktop(&shared.data_home, id, &source.app.name, &final_path);
+    let desktop_icon = if let Some(bytes) = &app_icon_bytes {
+        if let Err(error) = store::atomic_write(&icon_path, bytes, 0o644) {
+            rollback(&before_commit);
+            return Err(error);
+        }
+        Some(icon_path.as_path())
+    } else {
+        None
+    };
+    let menu_result = process::write_desktop(
+        &shared.data_home,
+        id,
+        &source.app.name,
+        &final_path,
+        desktop_icon,
+    );
     if let Err(error) = menu_result {
-        rollback(&prior);
+        rollback(&before_commit);
         return Err(error);
     }
     current.insert(id.0.clone(), record.clone());
     if let Err(error) = shared.store.write(&current) {
-        rollback(&prior);
+        rollback(&before_commit);
         return Err(error);
+    }
+    if app_icon_bytes.is_none() && old_icon.is_some() {
+        let _ = fs::remove_file(&icon_path);
     }
     if has_previous {
         let _ = fs::remove_file(old_path);
@@ -655,40 +864,6 @@ fn install(
         *records = current;
     }
     Ok(record)
-}
-
-fn validate_asset(
-    source: &CatalogApp,
-    pattern: Option<&str>,
-    asset: &ReleaseAsset,
-) -> Result<(), String> {
-    if !network::release_url(&asset.url, &source.app.repo) {
-        return Err("The release address does not match the catalog project; refresh the catalog and try again".into());
-    }
-    let re = regex::Regex::new(pattern.ok_or("The catalog has no AppImage filename rule")?)
-        .map_err(|_| "The catalog AppImage filename rule is invalid")?;
-    if !re.is_match(&asset.name) || asset.name.contains(['/', '\\', '\n', '\r']) {
-        return Err(
-            "The release filename does not match the catalog; refresh the catalog and try again"
-                .into(),
-        );
-    }
-    if asset.size == 0 {
-        return Err(
-            "The catalog release size is invalid; refresh the catalog and try again".into(),
-        );
-    }
-    if let Some(hash) = &asset.sha256 {
-        if !valid_digest(hash) {
-            return Err("The catalog SHA-256 is invalid; refresh the catalog and try again".into());
-        }
-    }
-    if let Some(url) = &asset.checksum_url {
-        if !network::release_url(url, &source.app.repo) {
-            return Err("The checksum address does not match the catalog project; refresh the catalog and try again".into());
-        }
-    }
-    Ok(())
 }
 
 fn ensure_update_compatible(record: &InstalledRecord, source: &CatalogApp) -> Result<(), String> {
@@ -840,15 +1015,6 @@ fn valid_digest(s: &str) -> bool {
 fn to_hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
-fn native_arch() -> oxideshelf_catalog::Arch {
-    if cfg!(target_arch = "x86_64") {
-        oxideshelf_catalog::Arch::X86_64
-    } else if cfg!(target_arch = "aarch64") {
-        oxideshelf_catalog::Arch::Aarch64
-    } else {
-        oxideshelf_catalog::Arch::Any
-    }
-}
 
 fn remove(shared: &Shared, id: AppId) {
     if !id.is_valid() {
@@ -867,48 +1033,105 @@ fn remove(shared: &Shared, id: AppId) {
         },
     );
     let result = (|| {
-        let _lock = shared.store.acquire_lock()?;
+        let _app_lock = shared.store.acquire_app_lock(&id)?;
+        let _lock = shared.store.acquire_lock_wait()?;
         let mut records = shared.store.read()?;
         let Some(record) = records.get(&id.0).cloned() else {
             return Err("This app is not managed by Oxideshelf; remove it with the package manager that installed it".to_owned());
         };
-        let file = shared.store.checked_app_file(&id, &record.file)?;
         let folder = shared.store.app_dir(&id)?;
-        let tombstone = folder.join(".remove.part");
-        match fs::symlink_metadata(&tombstone) {
-            Ok(_) => {
-                return Err(
-                    "A previous removal recovery file needs attention before trying again".into(),
-                )
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        let folder_exists = match fs::symlink_metadata(&folder) {
+            Ok(meta) if meta.file_type().is_dir() => true,
+            Ok(_) => return Err("The app folder is not a real directory".into()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
             Err(_) => return Err("Oxideshelf could not inspect its app folder".into()),
+        };
+        let file = folder.join(&record.file);
+        let tombstone = folder.join(".remove.part");
+        let icon_path = record.icon.as_deref().map(|name| folder.join(name));
+        let mut staged_file = false;
+        let mut has_icon_file = false;
+        if folder_exists {
+            match fs::symlink_metadata(&tombstone) {
+                Ok(_) => {
+                    return Err(
+                        "A previous removal recovery file needs attention before trying again"
+                            .into(),
+                    )
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(_) => return Err("Oxideshelf could not inspect its app folder".into()),
+            }
+            match fs::symlink_metadata(&file) {
+                Ok(meta) if meta.file_type().is_file() => {
+                    fs::rename(&file, &tombstone)
+                        .map_err(|_| "Oxideshelf could not stage the app file for removal")?;
+                    staged_file = true;
+                }
+                Ok(_) => return Err("The app file is not a regular file".into()),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(_) => return Err("Oxideshelf could not inspect the app file".into()),
+            }
+            if let Some(icon) = &icon_path {
+                match fs::symlink_metadata(icon) {
+                    Ok(meta) if meta.file_type().is_file() => {
+                        has_icon_file = true;
+                    }
+                    Ok(_) => {
+                        if staged_file {
+                            let _ = fs::rename(&tombstone, &file);
+                        }
+                        return Err("The app icon file is not a regular file".into());
+                    }
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(_) => {
+                        if staged_file {
+                            let _ = fs::rename(&tombstone, &file);
+                        }
+                        return Err("Oxideshelf could not inspect the app icon file".into());
+                    }
+                }
+            }
         }
-        fs::rename(&file, &tombstone)
-            .map_err(|_| "Oxideshelf could not stage the app file for removal")?;
         if let Err(error) = process::remove_desktop(&shared.data_home, &id) {
-            let _ = fs::rename(&tombstone, &file);
+            if staged_file {
+                let _ = fs::rename(&tombstone, &file);
+            }
             return Err(error);
         }
         records.remove(&id.0);
         if let Err(error) = shared.store.write(&records) {
-            let _ = fs::rename(&tombstone, &file);
-            let name = shared
-                .catalog
-                .lock()
-                .ok()
-                .and_then(|catalog| {
-                    catalog
-                        .apps
-                        .iter()
-                        .find(|app| app.app.id == id.0)
-                        .map(|app| app.app.name.clone())
+            if staged_file {
+                let _ = fs::rename(&tombstone, &file);
+            }
+            let name = record
+                .name
+                .clone()
+                .or_else(|| {
+                    shared.catalog.lock().ok().and_then(|catalog| {
+                        catalog
+                            .apps
+                            .iter()
+                            .find(|app| app.app.id == id.0)
+                            .map(|app| app.app.name.clone())
+                    })
                 })
                 .unwrap_or_else(|| id.0.clone());
-            let _ = process::write_desktop(&shared.data_home, &id, &name, &file);
+            let desktop_icon = has_icon_file.then_some(icon_path.as_deref()).flatten();
+            let _ = process::write_desktop(&shared.data_home, &id, &name, &file, desktop_icon);
             return Err(error);
         }
-        let _ = fs::remove_file(&tombstone);
+        if staged_file {
+            let _ = fs::remove_file(&tombstone);
+        }
+        if has_icon_file {
+            if let Some(icon) = &icon_path {
+                let _ = fs::remove_file(icon);
+            }
+        }
+        if folder_exists {
+            let _ = fs::remove_dir(&folder);
+        }
         if let Ok(mut state) = shared.records.lock() {
             *state = records;
         }
@@ -925,7 +1148,20 @@ fn remove(shared: &Shared, id: AppId) {
             );
             publish_catalog(shared);
         }
-        Err(e) => fail(shared, Some(id), e),
+        Err(e) => {
+            fail(shared, Some(id.clone()), e);
+            let state = shared
+                .records
+                .lock()
+                .ok()
+                .and_then(|records| records.get(&id.0).cloned())
+                .map(|r| AppState::Installed {
+                    version: Some(r.version),
+                    found: false,
+                })
+                .unwrap_or(AppState::NotInstalled);
+            notify(shared, Event::State { app: id, state });
+        }
     }
 }
 
@@ -933,6 +1169,14 @@ fn open(shared: &Shared, id: AppId) {
     let result = (|| {
         if !id.is_valid() {
             return Err("The app id is invalid; refresh the catalog and try again".to_owned());
+        }
+        if let Some(record) = shared.store.read()?.get(&id.0).cloned() {
+            let path = shared.store.checked_app_file(&id, &record.file)?;
+            process::open_managed(&path)?;
+            return Ok(AppState::Installed {
+                version: Some(record.version),
+                found: false,
+            });
         }
         let catalog = shared
             .catalog
@@ -943,17 +1187,10 @@ fn open(shared: &Shared, id: AppId) {
             .iter()
             .find(|app| app.app.id == id.0)
             .ok_or("The app is not in the catalog; refresh the catalog and try again")?;
-        if let Some(record) = shared.store.read()?.get(&id.0).cloned() {
-            let path = shared.store.checked_app_file(&id, &record.file)?;
-            process::open_managed(&path)?;
-            Ok(AppState::Installed {
-                version: Some(record.version),
-                found: false,
-            })
-        } else if process::find_external(source, &shared.locations).is_some() {
+        if let Some(version) = process::find_external(source, &shared.locations) {
             process::open_external(source, &shared.locations)?;
             Ok(AppState::Installed {
-                version: process::find_external(source, &shared.locations).flatten(),
+                version,
                 found: true,
             })
         } else {

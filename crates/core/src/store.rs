@@ -2,15 +2,17 @@ use crate::AppId;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs::{self, File, OpenOptions},
     io::Write,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
     thread,
     time::{Duration, Instant},
 };
 
 const MAX_INSTALLED_BYTES: u64 = 1024 * 1024;
+static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -21,6 +23,20 @@ pub(crate) struct InstalledRecord {
     pub signature: String,
     pub sha256: String,
     pub file: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replaces: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<oxideshelf_catalog::Category>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub homepage: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub license: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -79,6 +95,10 @@ impl Store {
         for (id, record) in &manifest.apps {
             if !AppId(id.clone()).is_valid()
                 || record.file != "app.AppImage"
+                || record
+                    .icon
+                    .as_deref()
+                    .is_some_and(|icon| icon != "icon.png")
                 || !valid_digest(&record.sha256)
                 || record.repo.split('/').count() != 2
             {
@@ -98,6 +118,7 @@ impl Store {
         let path = self.manifest_path();
         atomic_write(&path, &bytes, 0o600)
     }
+    #[cfg(test)]
     pub fn acquire_lock(&self) -> Result<FileLock, String> {
         ensure_dir(&self.base)?;
         let path = self.base.join("launcher.lock");
@@ -162,27 +183,80 @@ impl Store {
             "Oxideshelf could not lock an app folder",
         )
     }
-    pub fn recover(&self) -> Result<(), String> {
-        let _lock = self.acquire_lock()?;
-        let records = self.read()?;
-        for (id, record) in &records {
+    pub fn recover(&self) -> Result<Vec<(AppId, String)>, String> {
+        let candidates = {
+            let _lock = self.acquire_lock_wait()?;
+            let records = self.read()?;
+            let mut ids: BTreeSet<String> = records.keys().cloned().collect();
+            let apps = self.apps_dir();
+            match fs::symlink_metadata(&apps) {
+                Ok(meta) if meta.file_type().is_dir() => {
+                    let entries = fs::read_dir(&apps)
+                        .map_err(|_| "Oxideshelf could not inspect app folders")?;
+                    for entry in entries {
+                        let entry =
+                            entry.map_err(|_| "Oxideshelf could not inspect an app folder")?;
+                        let Some(id) = entry.file_name().to_str().map(str::to_owned) else {
+                            continue;
+                        };
+                        if AppId(id.clone()).is_valid() {
+                            ids.insert(id);
+                        }
+                    }
+                }
+                Ok(_) => return Err("The apps folder is not a real directory".into()),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(_) => return Err("Oxideshelf could not inspect the apps folder".into()),
+            }
+            ids
+        };
+        let mut failures = Vec::new();
+        for id in candidates {
             let app_id = AppId(id.clone());
-            let folder = self.app_dir(&app_id)?;
-            let folder_meta = match fs::symlink_metadata(&folder) {
-                Ok(meta) if meta.file_type().is_dir() => meta,
-                Ok(_) => return Err("An app folder is not a real directory".into()),
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
-                Err(_) => return Err("Oxideshelf could not inspect an app folder".into()),
+            let _app_lock = match self.try_acquire_app_lock(&app_id) {
+                Ok(Some(lock)) => lock,
+                Ok(None) => continue,
+                Err(error) => {
+                    failures.push((app_id, error));
+                    continue;
+                }
             };
-            let _ = folder_meta;
+            let _global_lock = match self.acquire_lock_wait() {
+                Ok(lock) => lock,
+                Err(error) => {
+                    failures.push((app_id, error));
+                    continue;
+                }
+            };
+            let records = self.read()?;
+            if let Err(error) = self.recover_app(&app_id, records.get(&id)) {
+                failures.push((app_id, error));
+            }
+        }
+        Ok(failures)
+    }
+    fn recover_app(&self, app_id: &AppId, record: Option<&InstalledRecord>) -> Result<(), String> {
+        let folder = self.app_dir(app_id)?;
+        match fs::symlink_metadata(&folder) {
+            Ok(meta) if meta.file_type().is_dir() => {}
+            Ok(_) => {
+                if record.is_some() {
+                    return Err("An app folder is not a real directory".into());
+                }
+                return Ok(());
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(_) => return Err("Oxideshelf could not inspect an app folder".into()),
+        }
+        let download = folder.join(".download.part");
+        if regular_file(&download)? {
+            fs::remove_file(&download)
+                .map_err(|_| "Oxideshelf could not clear an interrupted download")?;
+        }
+        if let Some(record) = record {
             let current = folder.join("app.AppImage");
             let previous = folder.join(".previous.part");
             let removing = folder.join(".remove.part");
-            let download = folder.join(".download.part");
-            if regular_file(&download)? {
-                fs::remove_file(&download)
-                    .map_err(|_| "Oxideshelf could not clear an interrupted download")?;
-            }
             if regular_file(&previous)? {
                 let expected = record.sha256.as_str();
                 let current_hash = file_hash(&current)?;
@@ -209,47 +283,13 @@ impl Store {
                     return Err("The app removal was interrupted and the file does not match the installed record".into());
                 }
             }
-        }
-        self.clear_committed_removals(&records)?;
-        Ok(())
-    }
-    fn clear_committed_removals(
-        &self,
-        records: &BTreeMap<String, InstalledRecord>,
-    ) -> Result<(), String> {
-        let apps = self.apps_dir();
-        let meta = match fs::symlink_metadata(&apps) {
-            Ok(meta) if meta.file_type().is_dir() => meta,
-            Ok(_) => return Err("The apps folder is not a real directory".into()),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-            Err(_) => return Err("Oxideshelf could not inspect the apps folder".into()),
-        };
-        let _ = meta;
-        let entries = fs::read_dir(apps).map_err(|_| "Oxideshelf could not inspect app folders")?;
-        for entry in entries {
-            let entry = entry.map_err(|_| "Oxideshelf could not inspect an app folder")?;
-            let Some(id) = entry.file_name().to_str().map(str::to_owned) else {
-                continue;
-            };
-            if !AppId(id.clone()).is_valid() || records.contains_key(&id) {
-                continue;
-            }
-            let folder = entry.path();
-            let meta = fs::symlink_metadata(&folder)
-                .map_err(|_| "Oxideshelf could not inspect an app folder")?;
-            if !meta.file_type().is_dir() {
-                continue;
-            }
-            let download = folder.join(".download.part");
-            if regular_file(&download)? {
-                fs::remove_file(download)
-                    .map_err(|_| "Oxideshelf could not clear an interrupted download")?;
-            }
+        } else {
             let tombstone = folder.join(".remove.part");
             if regular_file(&tombstone)? {
-                fs::remove_file(tombstone)
+                fs::remove_file(&tombstone)
                     .map_err(|_| "Oxideshelf could not clear a completed removal")?;
             }
+            let _ = fs::remove_dir(&folder);
         }
         Ok(())
     }
@@ -427,7 +467,8 @@ pub(crate) fn atomic_write(path: &Path, bytes: &[u8], mode: u32) -> Result<(), S
         .file_name()
         .and_then(|v| v.to_str())
         .ok_or("A launcher file path is invalid")?;
-    let temp = path.with_file_name(format!(".{name}.tmp-{}", std::process::id()));
+    let seq = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
+    let temp = path.with_file_name(format!(".{name}.tmp-{}-{seq}", std::process::id()));
     let mut file = OpenOptions::new()
         .write(true)
         .create_new(true)
