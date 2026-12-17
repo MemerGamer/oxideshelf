@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Oxideshelf
+GenericName=App Launcher
+Comment=Browse and manage Rust alternatives to Microsoft apps on Linux
+Exec=oxideshelf
+Icon=io.github.memergamer.oxideshelf
+Terminal=false
+Categories=Utility;
+Keywords=rust;microsoft;catalog;launcher;appimage;
+StartupNotify=true
+StartupWMClass=io.github.memergamer.oxideshelf
