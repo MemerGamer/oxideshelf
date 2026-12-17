@@ -1039,18 +1039,7 @@ fn draw_app_card(
         Vec2::new(btn_w, btn_h),
     );
 
-    // Interact with the action button FIRST so clicks on it do not fall through to the card
-    let btn_resp = draw_action_button(
-        ui,
-        ui.make_persistent_id(("card_action", row_idx, &item.entry.app.id)),
-        btn_rect,
-        &action,
-        &action_label,
-        &item.entry.app.name,
-        p,
-    );
-
-    // Card click target covers everything except the action button
+    // Card click target covers the whole card
     let card_resp = ui.interact(
         rect,
         ui.make_persistent_id(("card_body", row_idx, &item.entry.app.id)),
@@ -1070,6 +1059,17 @@ fn draw_app_card(
             ),
         )
     });
+
+    // The widget that comes later gets the click, so the button must follow the card.
+    let btn_resp = draw_action_button(
+        ui,
+        ui.make_persistent_id(("card_action", row_idx, &item.entry.app.id)),
+        btn_rect,
+        &action,
+        &action_label,
+        &item.entry.app.name,
+        p,
+    );
 
     let pointer_on_btn = btn_resp.hovered() || btn_resp.is_pointer_button_down_on();
     let card_hovered = card_resp.hovered() && !pointer_on_btn;
@@ -1672,21 +1672,76 @@ fn draw_details(
 
             ui.add_space(SPACE_XS);
 
-            // Prominent main action button (full width)
-            let btn_w = ui.available_width();
-            let (btn_rect, _) = ui.allocate_exact_size(Vec2::new(btn_w, 38.0), Sense::hover());
-            let btn_resp = draw_action_button(
-                ui,
-                ui.make_persistent_id(("detail_action", &app.id)),
-                btn_rect,
-                &action,
-                &action_label,
-                &app.name,
-                p,
-            );
-            paint_action_button_visuals(ui, btn_rect, &btn_resp, &action, &action_label, p);
-            if btn_resp.clicked() {
-                model.trigger_primary_action(entry_idx);
+            // Prominent main action button (plus Open button alongside Update when an update is available)
+            let avail_w = ui.available_width();
+            if matches!(item.entry.state, AppState::UpdateAvailable { .. }) {
+                let open_w = 92.0_f32;
+                let update_w = (avail_w - open_w - SPACE_SM).max(120.0);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = SPACE_SM;
+                    let (btn_rect, _) =
+                        ui.allocate_exact_size(Vec2::new(update_w, 38.0), Sense::hover());
+                    let btn_resp = draw_action_button(
+                        ui,
+                        ui.make_persistent_id(("detail_action", &app.id)),
+                        btn_rect,
+                        &action,
+                        &action_label,
+                        &app.name,
+                        p,
+                    );
+                    paint_action_button_visuals(
+                        ui,
+                        btn_rect,
+                        &btn_resp,
+                        &action,
+                        &action_label,
+                        p,
+                    );
+                    if btn_resp.clicked() {
+                        model.trigger_primary_action(entry_idx);
+                    }
+
+                    let (open_rect, _) =
+                        ui.allocate_exact_size(Vec2::new(open_w, 38.0), Sense::hover());
+                    let open_action = PrimaryAction::Open;
+                    let open_resp = draw_action_button(
+                        ui,
+                        ui.make_persistent_id(("detail_open", &app.id)),
+                        open_rect,
+                        &open_action,
+                        "Open",
+                        &app.name,
+                        p,
+                    );
+                    paint_action_button_visuals(
+                        ui,
+                        open_rect,
+                        &open_resp,
+                        &open_action,
+                        "Open",
+                        p,
+                    );
+                    if open_resp.clicked() {
+                        model.trigger_open(app_id.clone());
+                    }
+                });
+            } else {
+                let (btn_rect, _) =
+                    ui.allocate_exact_size(Vec2::new(avail_w, 38.0), Sense::hover());
+                let btn_resp = draw_action_button(
+                    ui,
+                    ui.make_persistent_id(("detail_action", &app.id)),
+                    btn_rect,
+                    &action,
+                    &action_label,
+                    &app.name,
+                    p,
+                );
+                paint_action_button_visuals(ui, btn_rect, &btn_resp, &action, &action_label, p);
+                if btn_resp.clicked() {
+                    model.trigger_primary_action(entry_idx);
+                }
             }
 
             // State-specific helper subtitle

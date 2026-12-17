@@ -901,3 +901,165 @@ fn real_core_initial_snapshot_includes_all_app_icons() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn canceled_download_shows_no_error_and_failed_action_persists() {
+    let mut model = AppModel::new(sample_snapshot(), Some(ThemeMode::Light));
+    let app = AppId("docwrite".into());
+
+    // Simulate a download started and canceled by the user
+    model.apply_events(vec![crate::engine::Event::State {
+        app: app.clone(),
+        state: AppState::Downloading {
+            done: 500,
+            total: 1000,
+        },
+    }]);
+    let idx = model
+        .entries
+        .iter()
+        .position(|e| e.entry.app.id == "docwrite")
+        .expect("docwrite index");
+    model.trigger_primary_action(idx);
+    let cmds = model.drain_commands();
+    assert!(cmds
+        .iter()
+        .any(|c| matches!(c, Command::Cancel { app: a } if a == &app)));
+
+    // Engine sends State first, then Failed("The download was canceled...")
+    model.apply_events(vec![
+        crate::engine::Event::State {
+            app: app.clone(),
+            state: AppState::NotInstalled,
+        },
+        crate::engine::Event::Failed {
+            app: Some(app.clone()),
+            message: "The download was canceled; the previous version is still available.".into(),
+        },
+    ]);
+    assert!(
+        !model.app_errors.contains_key(&app),
+        "canceled download must not show an error"
+    );
+
+    // Real failure (State first, then Failed) must stay visible until next action
+    model.apply_events(vec![
+        crate::engine::Event::State {
+            app: app.clone(),
+            state: AppState::NotInstalled,
+        },
+        crate::engine::Event::Failed {
+            app: Some(app.clone()),
+            message: "The network request failed.".into(),
+        },
+    ]);
+    assert_eq!(
+        model.app_errors.get(&app).map(String::as_str),
+        Some("The network request failed.")
+    );
+}
+
+#[test]
+fn offline_banner_persists_across_local_catalog_snapshots_until_refresh_succeeds() {
+    let snap = sample_snapshot();
+    let mut model = AppModel::new(snap.clone(), Some(ThemeMode::Light));
+
+    model.mark_refresh_started();
+    model.apply_events(vec![crate::engine::Event::Offline]);
+    assert!(model.offline);
+
+    // A local catalog snapshot (e.g. after install/remove, same generated_at, no refresh) keeps offline=true
+    model.apply_events(vec![crate::engine::Event::Catalog(snap.clone())]);
+    assert!(model.offline);
+
+    // An actual refresh clears offline=false
+    model.trigger_refresh();
+    model.apply_events(vec![crate::engine::Event::Catalog(snap)]);
+    assert!(!model.offline);
+}
+
+#[test]
+fn a_startup_error_stays_visible_when_the_first_list_arrives() {
+    let snap = sample_snapshot();
+    let mut model = AppModel::new(snap.clone(), Some(ThemeMode::Light));
+    model.apply_events(vec![
+        crate::engine::Event::Failed {
+            app: None,
+            message: "The installed-app record is damaged.".into(),
+        },
+        crate::engine::Event::Catalog(snap),
+    ]);
+    assert_eq!(
+        model.global_error.as_deref(),
+        Some("The installed-app record is damaged.")
+    );
+}
+
+#[test]
+fn clicking_a_card_button_installs_and_clicking_the_card_opens_details() {
+    let ctx = egui::Context::default();
+    fonts::install_fonts(&ctx);
+    let icons = IconAtlas::default();
+    let mut gallery = ScreenshotGallery::Idle;
+    let mut model = AppModel::new(sample_snapshot(), Some(ThemeMode::Light));
+    let mut pass = |model: &mut AppModel, events: Vec<Event>| {
+        let mut report = LayoutReport::default();
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1040.0, 700.0))),
+            events,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            draw_app(
+                ui,
+                model,
+                &icons,
+                &mut gallery,
+                ThemeMode::Light,
+                Some(&mut report),
+            );
+        });
+        out.textures_delta.clear();
+        report
+    };
+    let mut click = |model: &mut AppModel, pos: Pos2| {
+        pass(model, vec![Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            pass(
+                model,
+                vec![Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                }],
+            );
+        }
+        pass(model, Vec::new())
+    };
+    let report = click(&mut model, Pos2::new(1.0, 1.0));
+    let action = |model: &AppModel, i: usize| {
+        PrimaryAction::for_entry(&model.entries[model.visible_entries[i]].entry)
+    };
+    let i = (0..report.button_rects.len())
+        .find(|&i| action(&model, i) == PrimaryAction::Install)
+        .expect("a visible app that can be installed");
+    let expected = model.entries[model.visible_entries[i]].entry.app.id.clone();
+
+    click(&mut model, report.button_rects[i].center());
+    assert!(
+        model.selected_id.is_none(),
+        "the button must not open details"
+    );
+    let commands = model.drain_commands();
+    assert!(
+        matches!(commands.as_slice(), [Command::Install { app }] if app.0 == expected),
+        "{commands:?}"
+    );
+
+    click(
+        &mut model,
+        report.card_rects[i].left_center() + Vec2::new(150.0, 0.0),
+    );
+    assert_eq!(model.selected_id, Some(AppId(expected)));
+}

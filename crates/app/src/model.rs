@@ -4,7 +4,7 @@ use crate::{
 };
 use oxideshelf_catalog::{Arch, Category, Install, InstallKind, OtherArch, System};
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, HashSet},
     sync::Arc,
 };
 
@@ -224,8 +224,10 @@ pub struct AppModel {
     pub selected_id: Option<AppId>,
     pub confirm_remove: Option<AppId>,
     pub offline: bool,
+    pub refresh_in_flight: bool,
     pub global_error: Option<String>,
     pub app_errors: HashMap<AppId, String>,
+    canceled_apps: HashSet<AppId>,
     pub copied_command: Option<String>,
     pub theme_override: Option<ThemeMode>,
     pub focus_search_requested: bool,
@@ -253,8 +255,10 @@ impl AppModel {
             selected_id: None,
             confirm_remove: None,
             offline: false,
+            refresh_in_flight: false,
             global_error: None,
             app_errors: HashMap::new(),
+            canceled_apps: HashSet::new(),
             copied_command: None,
             theme_override,
             focus_search_requested: false,
@@ -276,9 +280,12 @@ impl AppModel {
             .into_iter()
             .map(PreparedEntry::from_entry)
             .collect();
-        self.offline = false;
         self.recompute_counts();
         self.rebuild_rows();
+    }
+
+    pub fn mark_refresh_started(&mut self) {
+        self.refresh_in_flight = true;
     }
 
     pub fn apply_events(&mut self, events: Vec<Event>) -> bool {
@@ -296,13 +303,19 @@ impl AppModel {
                                 .push((AppId(entry.app.id.clone()), Arc::clone(icon)));
                         }
                     }
+                    let newer_catalog = !snapshot.generated_at.is_empty()
+                        && snapshot.generated_at != self.generated_at;
+                    if self.refresh_in_flight || newer_catalog {
+                        self.offline = false;
+                        self.refresh_in_flight = false;
+                    }
                     self.apply_snapshot(snapshot);
-                    self.global_error = None;
                     need_counts = false;
                     need_rows = false;
                 }
                 Event::Offline => {
                     self.offline = true;
+                    self.refresh_in_flight = false;
                 }
                 Event::State { app, state } => {
                     if let Some(item) = self.entries.iter_mut().find(|e| e.entry.app.id == app.0) {
@@ -319,7 +332,11 @@ impl AppModel {
                 }
                 Event::Failed { app, message } => match app {
                     Some(id) => {
-                        self.app_errors.insert(id, message);
+                        let was_canceled = self.canceled_apps.remove(&id)
+                            || message.to_lowercase().contains("canceled");
+                        if !was_canceled {
+                            self.app_errors.insert(id, message);
+                        }
                     }
                     None => {
                         self.global_error = Some(message);
@@ -396,10 +413,12 @@ impl AppModel {
         let action = PrimaryAction::for_entry(&item.entry);
         match action {
             PrimaryAction::Install => {
+                self.canceled_apps.remove(&app_id);
                 self.app_errors.remove(&app_id);
                 self.pending_commands.push(Command::Install { app: app_id });
             }
             PrimaryAction::Update => {
+                self.canceled_apps.remove(&app_id);
                 self.app_errors.remove(&app_id);
                 self.pending_commands.push(Command::Update { app: app_id });
             }
@@ -410,14 +429,22 @@ impl AppModel {
                 self.select_app(Some(app_id));
             }
             PrimaryAction::CancelDownload { .. } => {
+                self.canceled_apps.insert(app_id.clone());
+                self.app_errors.remove(&app_id);
                 self.pending_commands.push(Command::Cancel { app: app_id });
             }
             PrimaryAction::Checking | PrimaryAction::Removing | PrimaryAction::Unavailable => {}
         }
     }
 
+    pub fn trigger_open(&mut self, app_id: AppId) {
+        self.app_errors.remove(&app_id);
+        self.pending_commands.push(Command::Open { app: app_id });
+    }
+
     pub fn trigger_refresh(&mut self) {
         self.global_error = None;
+        self.refresh_in_flight = true;
         self.pending_commands.push(Command::Refresh);
     }
 
