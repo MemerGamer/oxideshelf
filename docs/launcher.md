@@ -1,0 +1,145 @@
+# The launcher
+
+A small desktop app for Linux that shows the catalog and installs, updates, opens and removes the listed apps. Version 1 does that and nothing more.
+
+## Budgets
+
+Speed is the main feature. These are limits, checked before every release on the release build.
+
+| What | Limit |
+|---|---|
+| Process start to first complete frame, files already in the disk cache | 150 ms |
+| Reading and preparing the catalog | 5 ms |
+| Filtering the list on a key press | 1 ms |
+| Drawing a frame while scrolling or typing | 4 ms of CPU time |
+| CPU use when nothing happens | 0 %, no repaint timer |
+| Memory with the list open | 120 MB |
+| Stripped executable | 10 MB |
+
+How to stay inside them:
+
+- The first frame never waits for the network, for a subprocess or for a lock. The app opens with the cached catalog, or with the snapshot built into the executable.
+- Network, hashing, file work and subprocesses run on worker threads. The UI thread only draws and receives events.
+- `oxideshelf --bench-startup` prints the time to the first complete frame and exits.
+
+## Parts
+
+| Crate | Job |
+|---|---|
+| `crates/catalog` | Catalog types and validation. No network. |
+| `crates/core` (`oxideshelf-core`) | Catalog refresh, installed apps, downloads, checks, install, update, remove, open. No UI code. |
+| `crates/app` (`oxideshelf`) | The window: egui with eframe and its `glow` renderer. No network or file work. |
+
+The window talks to the core only through this interface:
+
+```rust
+/// Starts the workers. Returns at once. `wake` is called after each event, from any thread.
+pub fn start(paths: Paths, wake: Box<dyn Fn() + Send + Sync>) -> Engine;
+
+impl Engine {
+    /// State known right now: the cached or built-in catalog and the installed apps.
+    pub fn initial(&self) -> Snapshot;
+    /// Never blocks.
+    pub fn send(&self, command: Command);
+    /// Events since the last call. Never blocks.
+    pub fn poll(&self) -> Vec<Event>;
+}
+
+pub enum Command {
+    Refresh,
+    Install { app: AppId },
+    Update { app: AppId },
+    Cancel { app: AppId },
+    Remove { app: AppId },
+    Open { app: AppId },
+    OpenUrl { url: String },
+}
+
+pub enum Event {
+    Catalog(Snapshot),
+    Offline,
+    State { app: AppId, state: AppState },
+    Failed { app: Option<AppId>, message: String },
+}
+
+pub struct Snapshot {
+    pub entries: Vec<Entry>,
+    pub generated_at: String,
+}
+
+pub struct Entry {
+    pub app: oxideshelf_catalog::App,
+    pub version: Option<String>,
+    pub released: Option<String>,
+    pub stars: Option<u64>,
+    pub problems: Vec<String>,
+    pub offer: Offer,
+    pub state: AppState,
+}
+
+/// What the launcher can do for this app on this computer.
+pub enum Offer {
+    /// The launcher installs it itself.
+    Managed { version: String, size: u64 },
+    /// The launcher shows commands or pages, and the person installs it.
+    Manual { choices: Vec<ManualChoice> },
+    /// No build for this processor.
+    Unavailable,
+}
+
+pub struct ManualChoice {
+    pub label: String,
+    pub command: Option<String>,
+    pub url: String,
+}
+
+pub enum AppState {
+    NotInstalled,
+    /// `found`: installed another way (a system package or Flatpak). The launcher can open it, but does not change it.
+    Installed { version: Option<String>, found: bool },
+    UpdateAvailable { installed: String, available: String },
+    Downloading { done: u64, total: u64 },
+    Checking,
+    Removing,
+}
+```
+
+## Installing
+
+Version 1 manages **AppImage** files for the person's own account. It never asks for root. Apps without an AppImage get a manual choice: the AUR command, the Flatpak page or the release page.
+
+- App files: `$XDG_DATA_HOME/oxideshelf/apps/<id>/`, with the record of what was installed in `installed.json` beside them.
+- Menu entries: `$XDG_DATA_HOME/applications/oxideshelf-<id>.desktop`, written by the launcher with its own icon. The launcher does not unpack or run an app to get its icon.
+- Cache: `$XDG_CACHE_HOME/oxideshelf/`.
+
+### Rules that must hold
+
+1. The catalog comes from `https://memergamer.github.io/oxideshelf/catalog.json` only, at most 4 MB, with a supported `schema_version`, and every entry passes the same validation as in `crates/catalog`. A bad download never replaces a good cache.
+2. A download address must be `https://github.com/<repo of that entry>/releases/download/...`. Redirects may only go to `github.com` or `*.githubusercontent.com`, over HTTPS.
+3. The SHA-256 in the catalog must match the file. Without a SHA-256 the app is not installed, and the window says why.
+4. The file goes to a temporary name in the same folder, is checked, made executable, and only then renamed into place. An interrupted install or update leaves the old version working.
+5. The size limit of a download is the size in the catalog.
+6. Names used in paths come from the validated `id` only. Text from the catalog that goes into a `.desktop` file is escaped. Nothing is passed through a shell.
+7. Removing deletes only files listed in `installed.json` under the launcher's own folder, plus its own menu entry. It keeps the app's documents and settings, and says so.
+8. An update that has a different signature type or repository than the installed version is not installed; the window explains it.
+9. Opening starts the app detached from the launcher, with a clean environment for AppImage variables. If FUSE is missing, use `APPIMAGE_EXTRACT_AND_RUN=1`.
+10. Only one launcher changes files at a time (a lock file in the data folder).
+
+The window never calls an app safe. It says what was checked: "Matches the file published on GitHub".
+
+## Look and feel
+
+- One window, 1040 x 700 at first, usable from 480 px wide. The position and size are remembered.
+- Left: categories plus Installed and Updates, with counts. Right: search on top, then the shelf of apps grouped by the Microsoft app they replace. In a narrow window the categories become a row above the list.
+- A card: letter tile, name, what it replaces, one sentence, status, and **one** main button that fits the state (Install, Update, Open, How to install). Progress is drawn inside that button.
+- Choosing a card opens the details beside the list, not in a dialog: status and reason, caveats, account need, licence, version and date, size, what is checked, links, remove.
+- Typing anywhere starts a search. `Ctrl+F` search, `Esc` clears or closes, arrows move, `Enter` opens the details, `Ctrl+R` refreshes, `Ctrl+Q` quits.
+- Calm colours: warm paper and dark slate as the two themes, one oxide accent. It follows the system theme. Status never relies on colour alone. Text contrast is at least 4.5:1.
+- Motion only where it explains something, at most 120 ms, and none when the system asks for reduced motion.
+- A letter tile stands for every app. No logos of Microsoft or of the listed projects.
+- Errors are one plain sentence saying what happened and what to do. No dialogs for things that can be undone; removing asks once.
+- Screen readers: every control has a name (AccessKit stays on).
+
+## Not in version 1
+
+Accounts, telemetry, background service, tray icon, plugins, ratings, installing system packages, other systems than Linux, updating itself.
