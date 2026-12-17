@@ -291,7 +291,7 @@ impl Catalog {
     }
 }
 
-fn parse_picture(value: &Value, screenshot: bool) -> Result<Picture, ()> {
+pub(crate) fn parse_picture(value: &Value, screenshot: bool) -> Result<Picture, ()> {
     let path = value
         .get("path")
         .and_then(Value::as_str)
@@ -406,5 +406,5 @@ fn manual_choices(source: &CatalogApp) -> Vec<ManualChoice> {
 pub(crate) fn fixture_json() -> Vec<u8> {
     let app = include_str!("../../../fixtures/catalog/sample.toml");
     let app: App = toml::from_str(app).unwrap();
-    serde_json::to_vec(&serde_json::json!({"schema_version":1,"generated_at":"2026-12-17T00:00:00Z","apps":[{"catalog":app,"live":{"version":"v1","released":"2026-12-17T00:00:00Z","stars":1,"installs":[{"name":"sample.AppImage","url":"https://github.com/example/sample/releases/download/v1/sample.AppImage","size":8,"sha256":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","checksum":null}],"problems":[]}}]})).unwrap()
+    serde_json::to_vec(&serde_json::json!({"schema_version":1,"generated_at":"2026-12-17T00:00:00Z","apps":[{"catalog":app,"live":{"version":"v1","released":"2026-12-17T00:00:00Z","stars":1,"installs":[{"name":"sample-1.AppImage","url":"https://github.com/example/sample/releases/download/v1/sample-1.AppImage","size":3,"sha256":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","checksum":null}],"problems":[]}}]})).unwrap()
 }
