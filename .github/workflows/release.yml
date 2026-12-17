@@ -76,6 +76,7 @@ jobs:
           cargo build --locked --release -p oxideshelf
           ls -lh target/release/oxideshelf
           ldd target/release/oxideshelf
+          python3 packaging/licenses.py THIRD-PARTY-LICENSES.txt
 
       - name: Package tarball
         run: |
@@ -93,6 +94,7 @@ jobs:
           install -Dm644 data/icons/hicolor/scalable/apps/io.github.memergamer.oxideshelf.svg \
             "$STAGE/share/icons/hicolor/scalable/apps/io.github.memergamer.oxideshelf.svg"
           install -Dm644 LICENSE "$STAGE/LICENSE"
+          install -Dm644 THIRD-PARTY-LICENSES.txt "$STAGE/THIRD-PARTY-LICENSES.txt"
           tar --sort=name --owner=0 --group=0 --numeric-owner \
             -C stage -czf "dist/oxideshelf-${VERSION}-x86_64.tar.gz" "oxideshelf-${VERSION}-x86_64"
 
@@ -111,6 +113,7 @@ jobs:
           install -Dm644 data/icons/hicolor/scalable/apps/io.github.memergamer.oxideshelf.svg \
             "$DEB_ROOT/usr/share/icons/hicolor/scalable/apps/io.github.memergamer.oxideshelf.svg"
           install -Dm644 LICENSE "$DEB_ROOT/usr/share/doc/oxideshelf/copyright"
+          install -Dm644 THIRD-PARTY-LICENSES.txt "$DEB_ROOT/usr/share/doc/oxideshelf/THIRD-PARTY-LICENSES.txt"
 
           mkdir -p debian
           printf '%s\n' \
@@ -176,6 +179,7 @@ jobs:
             AppDir/io.github.memergamer.oxideshelf.png
           ln -s io.github.memergamer.oxideshelf.png AppDir/.DirIcon
           install -Dm644 LICENSE AppDir/usr/share/licenses/oxideshelf/LICENSE
+          install -Dm644 THIRD-PARTY-LICENSES.txt AppDir/usr/share/licenses/oxideshelf/THIRD-PARTY-LICENSES.txt
 
           printf '%s\n' \
             '#!/bin/sh' \
