@@ -44,7 +44,12 @@ fn run() -> Result<(), String> {
     };
     engine.send(command);
     let until = Instant::now() + Duration::from_secs(60 * 60);
+    let mut finished: Option<Instant> = None;
     while Instant::now() < until {
+        // A failure message follows the state, so wait a moment before reporting success.
+        if finished.is_some_and(|at| at.elapsed() > Duration::from_millis(300)) {
+            return Ok(());
+        }
         for event in engine.poll() {
             match event {
                 Event::Failed {
@@ -58,7 +63,7 @@ fn run() -> Result<(), String> {
                         oxideshelf_core::AppState::Installed { .. }
                             | oxideshelf_core::AppState::NotInstalled
                     ) {
-                        return Ok(());
+                        finished = Some(Instant::now());
                     }
                 }
                 _ => {}
