@@ -1,0 +1,50 @@
+id = "drivedeck"
+name = "DriveDeck"
+replaces = ["Microsoft OneDrive", "Microsoft SharePoint"]
+category = "files"
+summary = "Rust and Slint desktop GUI and tray icon for OneDrive and SharePoint on Linux."
+repo = "sweatshopking/DriveDeck"
+license = "GPL-3.0-or-later"
+status = "usable"
+status_reason = "Post-1.0 v1.7.6 ships multi-arch Linux packages for daily OneDrive and SharePoint syncing without alpha warnings."
+account = "required"
+caveats = [
+  "Unofficial GUI frontend that requires the external abraunegg/onedrive sync client (v2.5+) and systemd.",
+  "Requires a Microsoft OneDrive or Microsoft 365 account.",
+]
+checked = 2026-12-17
+
+[verify]
+checksums = "SHA256SUMS.txt"
+signature = "none"
+signature_note = ""
+
+[[install]]
+kind = "appimage"
+arch = "x86_64"
+asset = '^DriveDeck-[0-9.]+-x86_64\.AppImage$'
+
+[[install]]
+kind = "appimage"
+arch = "aarch64"
+asset = '^DriveDeck-[0-9.]+-aarch64\.AppImage$'
+
+[[install]]
+kind = "deb"
+arch = "x86_64"
+asset = '^drivedeck_[0-9.]+_amd64\.deb$'
+
+[[install]]
+kind = "deb"
+arch = "aarch64"
+asset = '^drivedeck_[0-9.]+_arm64\.deb$'
+
+[[install]]
+kind = "rpm"
+arch = "x86_64"
+asset = '^drivedeck-[0-9.]+-1\.x86_64\.rpm$'
+
+[[install]]
+kind = "rpm"
+arch = "aarch64"
+asset = '^drivedeck-[0-9.]+-1\.aarch64\.rpm$'

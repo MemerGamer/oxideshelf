@@ -1,0 +1,71 @@
+id = "mailcraft"
+name = "MailCraft (ZIDAN44)"
+replaces = ["Microsoft Outlook"]
+category = "mail"
+summary = "Local-first Outlook-style mail, calendar, and contacts client in Rust."
+repo = "ZIDAN44/mailcraft"
+homepage = "https://mailcraft.dev"
+license = "MIT OR Apache-2.0"
+status = "early"
+status_reason = "Pre-1.0 v0.46.0 ships regular Linux releases with offline mail and PST support while tracking remaining gaps in docs/gaps.md."
+account = "optional"
+caveats = [
+  "Pre-1.0 software with feature gaps documented in docs/gaps.md.",
+  "Unofficial Microsoft Graph and Exchange client; Microsoft service behavior can change.",
+]
+checked = 2026-12-17
+
+[verify]
+checksums = "SHA256SUMS.txt"
+signature = "minisign"
+signature_note = "Minisign signature SHA256SUMS.txt.minisig over SHA256SUMS.txt; public key embedded in crates/net/src/updates/signed.rs."
+
+[[install]]
+kind = "appimage"
+arch = "x86_64"
+asset = '^mailcraft-[0-9.]+-linux-x86_64\.AppImage$'
+
+[[install]]
+kind = "appimage"
+arch = "aarch64"
+asset = '^mailcraft-[0-9.]+-linux-aarch64\.AppImage$'
+
+[[install]]
+kind = "flatpak-bundle"
+arch = "x86_64"
+asset = '^mailcraft-[0-9.]+-linux-x86_64\.flatpak$'
+
+[[install]]
+kind = "flatpak-bundle"
+arch = "aarch64"
+asset = '^mailcraft-[0-9.]+-linux-aarch64\.flatpak$'
+
+[[install]]
+kind = "deb"
+arch = "x86_64"
+asset = '^mailcraft-[0-9.]+-linux-x86_64\.deb$'
+
+[[install]]
+kind = "deb"
+arch = "aarch64"
+asset = '^mailcraft-[0-9.]+-linux-aarch64\.deb$'
+
+[[install]]
+kind = "rpm"
+arch = "x86_64"
+asset = '^mailcraft-[0-9.]+-linux-x86_64\.rpm$'
+
+[[install]]
+kind = "rpm"
+arch = "aarch64"
+asset = '^mailcraft-[0-9.]+-linux-aarch64\.rpm$'
+
+[[install]]
+kind = "tarball"
+arch = "x86_64"
+asset = '^mailcraft-[0-9.]+-linux-x86_64\.tar\.gz$'
+
+[[install]]
+kind = "tarball"
+arch = "aarch64"
+asset = '^mailcraft-[0-9.]+-linux-aarch64\.tar\.gz$'

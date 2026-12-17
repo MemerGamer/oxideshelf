@@ -1,0 +1,49 @@
+id = "archtoys"
+name = "Archtoys"
+replaces = ["Microsoft PowerToys"]
+category = "system"
+summary = "PowerToys-inspired desktop utility suite in Rust and Slint for Linux Wayland and X11."
+repo = "Mujtaba1i/Archtoys"
+license = "MIT"
+status = "usable"
+status_reason = "Post-1.0 v1.0.2 releases ship tested Linux packages across X11, KDE Plasma, and GNOME without alpha warnings."
+account = "none"
+caveats = [
+  "Covers a subset of PowerToys modules (Color Picker, Text Extractor, Screen Ruler, Awake, FancyZones).",
+]
+checked = 2026-12-17
+
+[verify]
+checksums = "SHA256SUMS"
+signature = "none"
+signature_note = ""
+
+[[install]]
+kind = "appimage"
+arch = "x86_64"
+asset = '^Archtoys-[0-9.]+-x86_64\.AppImage$'
+
+[[install]]
+kind = "deb"
+arch = "x86_64"
+asset = '^archtoys_[0-9.]+_amd64\.deb$'
+
+[[install]]
+kind = "rpm"
+arch = "x86_64"
+asset = '^fedora-45-x86_64-archtoys-[0-9.]+-1\.fc45\.x86_64\.rpm$'
+
+[[install]]
+kind = "tarball"
+arch = "x86_64"
+asset = '^archtoys-linux-x86_64\.tar\.gz$'
+
+[[install]]
+kind = "aur"
+arch = "x86_64"
+package = "archtoys-bin"
+
+[[install]]
+kind = "aur"
+arch = "x86_64"
+package = "archtoys"

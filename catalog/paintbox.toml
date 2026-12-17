@@ -1,0 +1,44 @@
+id = "paintbox"
+name = "Paintbox"
+replaces = ["Microsoft Paint"]
+category = "system"
+summary = "Linux raster paint app in Rust and egui styled after Windows 11, 10, and 7 Paint."
+repo = "addition-official/paintbox"
+license = "MIT"
+status = "early"
+status_reason = "Pre-1.0 v0.5.2 ships Linux packages for all major distributions while remaining under pre-1.0 development."
+account = "none"
+caveats = [
+  "Pre-1.0 software; prebuilt Linux packages target x86_64 only.",
+]
+checked = 2026-12-17
+
+[verify]
+checksums = "SHA256SUMS"
+signature = "none"
+signature_note = ""
+
+[[install]]
+kind = "appimage"
+arch = "x86_64"
+asset = '^paintbox-[0-9.]+-x86_64\.AppImage$'
+
+[[install]]
+kind = "flatpak-bundle"
+arch = "x86_64"
+asset = '^paintbox-[0-9.]+-x86_64\.flatpak$'
+
+[[install]]
+kind = "deb"
+arch = "x86_64"
+asset = '^paintbox_[0-9.]+-1_amd64\.deb$'
+
+[[install]]
+kind = "rpm"
+arch = "x86_64"
+asset = '^paintbox-[0-9.]+-1\.x86_64\.rpm$'
+
+[[install]]
+kind = "tarball"
+arch = "x86_64"
+asset = '^paintbox-[0-9.]+-x86_64\.tar\.gz$'

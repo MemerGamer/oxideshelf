@@ -1,0 +1,90 @@
+id = "wordcraft"
+name = "WordCraft"
+replaces = ["Microsoft Word"]
+category = "office"
+summary = "Word processor in Rust with .docx support and a ribbon interface."
+repo = "storytold/wordcraft"
+homepage = "https://getartcraft.com/apps/wordcraft"
+license = "MIT OR Apache-2.0"
+status = "early"
+status_reason = "The README explicitly states WordCraft is in alpha at v0.21.0, covering about 63% of everyday essentials."
+account = "none"
+caveats = [
+  "Alpha software: some Microsoft Word layout and compatibility features remain incomplete.",
+]
+checked = 2026-12-17
+
+[verify]
+checksums = "SHA256SUMS.txt"
+signature = "gpg"
+signature_note = "Detached GPG signature SHA256SUMS.txt.asc; public key attached to each release as release-signing-key.asc."
+
+[[install]]
+kind = "appimage"
+arch = "x86_64"
+asset = '^wordcraft-[0-9.]+-linux-x86_64\.AppImage$'
+
+[[install]]
+kind = "appimage"
+arch = "aarch64"
+asset = '^wordcraft-[0-9.]+-linux-aarch64\.AppImage$'
+
+[[install]]
+kind = "flatpak-bundle"
+arch = "x86_64"
+asset = '^wordcraft-[0-9.]+-linux-x86_64\.flatpak$'
+
+[[install]]
+kind = "flatpak-bundle"
+arch = "aarch64"
+asset = '^wordcraft-[0-9.]+-linux-aarch64\.flatpak$'
+
+[[install]]
+kind = "deb"
+arch = "x86_64"
+asset = '^wordcraft-[0-9.]+-linux-x86_64\.deb$'
+
+[[install]]
+kind = "deb"
+arch = "aarch64"
+asset = '^wordcraft-[0-9.]+-linux-aarch64\.deb$'
+
+[[install]]
+kind = "rpm"
+arch = "x86_64"
+asset = '^wordcraft-[0-9.]+-linux-x86_64\.rpm$'
+
+[[install]]
+kind = "rpm"
+arch = "aarch64"
+asset = '^wordcraft-[0-9.]+-linux-aarch64\.rpm$'
+
+[[install]]
+kind = "arch-package"
+arch = "x86_64"
+asset = '^wordcraft-[0-9.]+-linux-x86_64\.pkg\.tar\.zst$'
+
+[[install]]
+kind = "arch-package"
+arch = "aarch64"
+asset = '^wordcraft-[0-9.]+-linux-aarch64\.pkg\.tar\.zst$'
+
+[[install]]
+kind = "tarball"
+arch = "x86_64"
+asset = '^wordcraft-[0-9.]+-linux-x86_64\.tar\.gz$'
+
+[[install]]
+kind = "tarball"
+arch = "aarch64"
+asset = '^wordcraft-[0-9.]+-linux-aarch64\.tar\.gz$'
+
+[[install]]
+kind = "aur"
+arch = "any"
+package = "wordcraft-bin"
+
+[[install]]
+kind = "aur"
+arch = "any"
+package = "wordcraft"

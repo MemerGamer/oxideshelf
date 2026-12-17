@@ -1,0 +1,41 @@
+id = "drivecraft"
+name = "DriveCraft"
+replaces = ["Microsoft OneDrive"]
+category = "files"
+summary = "Rust desktop tray app built on rclone to replace OneDrive and other cloud sync clients."
+repo = "fballiano/drivecraft"
+homepage = "https://drivecraft.fabrizioballiano.com/"
+license = "MIT OR Apache-2.0"
+status = "early"
+status_reason = "Pre-1.0 v0.25.0 provides selective rclone folder sync and conflict handling while lacking Personal Vault and file badges."
+account = "required"
+caveats = [
+  "Requires a cloud storage account and relies on rclone for synchronization.",
+  "OneDrive Personal Vault does not sync, and file-manager status badges are not planned.",
+  "No release checksums or signatures are published with v0.25.0.",
+]
+checked = 2026-12-17
+
+[verify]
+signature = "none"
+signature_note = ""
+
+[[install]]
+kind = "appimage"
+arch = "x86_64"
+asset = '^DriveCraft-[0-9.]+-x86_64\.AppImage$'
+
+[[install]]
+kind = "appimage"
+arch = "aarch64"
+asset = '^DriveCraft-[0-9.]+-aarch64\.AppImage$'
+
+[[install]]
+kind = "tarball"
+arch = "x86_64"
+asset = '^DriveCraft-[0-9.]+-linux-x64\.tar\.gz$'
+
+[[install]]
+kind = "tarball"
+arch = "aarch64"
+asset = '^DriveCraft-[0-9.]+-linux-arm64\.tar\.gz$'

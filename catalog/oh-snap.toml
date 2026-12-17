@@ -1,0 +1,30 @@
+id = "oh-snap"
+name = "oh-snap"
+replaces = ["Snipping Tool"]
+category = "system"
+summary = "Lightweight screen snipping tool written in Rust for Windows, macOS, and Linux."
+repo = "anxuanng/oh-snap"
+homepage = "https://ohsnap.codepawl.com"
+license = "MIT"
+status = "early"
+status_reason = "The README states at v0.15.4 that the Linux and macOS versions are new and less tested than Windows."
+account = "none"
+caveats = [
+  "Linux support is newer and less tested than Windows; window-capture mode works on X11 only, not Wayland.",
+]
+checked = 2026-12-17
+
+[verify]
+checksums = "SHA256SUMS.txt"
+signature = "none"
+signature_note = ""
+
+[[install]]
+kind = "tarball"
+arch = "x86_64"
+asset = '^oh-snap-linux-x86_64\.tar\.gz$'
+
+[[install]]
+kind = "tarball"
+arch = "aarch64"
+asset = '^oh-snap-linux-aarch64\.tar\.gz$'

@@ -1,0 +1,56 @@
+id = "rusty-teams"
+name = "Rusty Teams"
+replaces = ["Microsoft Teams"]
+category = "chat"
+summary = "Native Microsoft Teams desktop client built with Rust and GPUI."
+repo = "danieldaeschle/rusty-teams"
+homepage = "http://rusty-teams.app/"
+license = "MIT"
+status = "early"
+status_reason = "Releases at v0.10.1 cover chats, channels, and calendar, while the README marks calls and meetings as unstable."
+account = "required"
+caveats = [
+  "Unofficial: uses Microsoft Teams web APIs and a hidden browser sign-in session, which can break if Teams changes.",
+  "Requires a Microsoft work, school, or personal Teams account.",
+  "Calls and meetings are marked unstable in the README with potential dropped audio, video, or crashes.",
+]
+checked = 2026-12-17
+
+[verify]
+signature = "other"
+signature_note = "Ed25519 .sig covers the standalone linux-amd64 binary against RELEASE_PUBLIC_KEY; release workflow also requests GitHub build provenance attestations."
+
+[[install]]
+kind = "appimage"
+arch = "x86_64"
+asset = '^rusty-teams-[0-9.]+-linux-x86_64\.AppImage$'
+
+[[install]]
+kind = "flatpak-bundle"
+arch = "x86_64"
+asset = '^rusty-teams-[0-9.]+-linux-x86_64\.flatpak$'
+
+[[install]]
+kind = "deb"
+arch = "x86_64"
+asset = '^rusty-teams-[0-9.]+-linux-x86_64\.deb$'
+
+[[install]]
+kind = "rpm"
+arch = "x86_64"
+asset = '^rusty-teams-[0-9.]+-linux-x86_64\.rpm$'
+
+[[install]]
+kind = "arch-package"
+arch = "x86_64"
+asset = '^rusty-teams-[0-9.]+-linux-x86_64\.pkg\.tar\.zst$'
+
+[[install]]
+kind = "tarball"
+arch = "x86_64"
+asset = '^rusty-teams-[0-9.]+-linux-amd64\.tar\.gz$'
+
+[[install]]
+kind = "aur"
+arch = "x86_64"
+package = "rusty-teams-bin"

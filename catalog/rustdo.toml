@@ -1,0 +1,59 @@
+id = "rustdo"
+name = "RustDo"
+replaces = ["Microsoft To Do"]
+category = "office"
+summary = "Local-first task and sticky-notes app in Rust modeled on Microsoft To Do."
+repo = "metman2013/RustDo"
+license = "MIT"
+status = "early"
+status_reason = "Pre-1.0 v0.6.9 supports local task lists and Microsoft To Do import, with device-to-device sync not yet available."
+account = "none"
+caveats = [
+  "No sync between devices yet; Microsoft To Do integration is one-way import.",
+  "No release checksums or signatures are published with v0.6.9.",
+]
+checked = 2026-12-17
+
+[verify]
+signature = "none"
+signature_note = ""
+
+[[install]]
+kind = "appimage"
+arch = "x86_64"
+asset = '^RustDo-[0-9.]+-x86_64\.AppImage$'
+
+[[install]]
+kind = "appimage"
+arch = "aarch64"
+asset = '^RustDo-[0-9.]+-aarch64\.AppImage$'
+
+[[install]]
+kind = "deb"
+arch = "x86_64"
+asset = '^rustdo_[0-9.]+-1_amd64\.deb$'
+
+[[install]]
+kind = "deb"
+arch = "aarch64"
+asset = '^rustdo_[0-9.]+-1_arm64\.deb$'
+
+[[install]]
+kind = "rpm"
+arch = "x86_64"
+asset = '^rustdo-[0-9.]+-1\.x86_64\.rpm$'
+
+[[install]]
+kind = "rpm"
+arch = "aarch64"
+asset = '^rustdo-[0-9.]+-1\.aarch64\.rpm$'
+
+[[install]]
+kind = "tarball"
+arch = "x86_64"
+asset = '^RustDo-[0-9.]+-linux-x86_64\.tar\.gz$'
+
+[[install]]
+kind = "tarball"
+arch = "aarch64"
+asset = '^RustDo-[0-9.]+-linux-aarch64\.tar\.gz$'

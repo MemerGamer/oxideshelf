@@ -1,0 +1,81 @@
+id = "ucslabs-mailcraft"
+name = "MailCraft (UCSLabs)"
+replaces = ["Microsoft Outlook"]
+category = "mail"
+summary = "Mail, calendar, contacts, and tasks client in Rust for Microsoft 365, Outlook.com, and IMAP."
+repo = "UCSLabs/mailcraft"
+homepage = "https://mailcraft.work"
+license = "MIT OR Apache-2.0"
+status = "early"
+status_reason = "The repository description and v0.18.0 release notes describe MailCraft as a public beta."
+account = "optional"
+caveats = [
+  "Public beta: CalDAV and CardDAV support is read-only preview.",
+  "Unofficial Microsoft Graph and Exchange client; some newer personal Outlook.com accounts cannot send over SMTP if disabled by Microsoft.",
+]
+checked = 2026-12-17
+
+[verify]
+checksums = "SHA256SUMS.txt"
+signature = "other"
+signature_note = "Raw Ed25519 signature SHA256SUMS.txt.sig over SHA256SUMS.txt; public key compiled into the binary for update checks."
+
+[[install]]
+kind = "appimage"
+arch = "x86_64"
+asset = '^mailcraft-[0-9.]+-linux-x86_64\.AppImage$'
+
+[[install]]
+kind = "appimage"
+arch = "aarch64"
+asset = '^mailcraft-[0-9.]+-linux-aarch64\.AppImage$'
+
+[[install]]
+kind = "flatpak-bundle"
+arch = "x86_64"
+asset = '^mailcraft-[0-9.]+-linux-x86_64\.flatpak$'
+
+[[install]]
+kind = "flatpak-bundle"
+arch = "aarch64"
+asset = '^mailcraft-[0-9.]+-linux-aarch64\.flatpak$'
+
+[[install]]
+kind = "deb"
+arch = "x86_64"
+asset = '^mailcraft-[0-9.]+-linux-x86_64\.deb$'
+
+[[install]]
+kind = "deb"
+arch = "aarch64"
+asset = '^mailcraft-[0-9.]+-linux-aarch64\.deb$'
+
+[[install]]
+kind = "rpm"
+arch = "x86_64"
+asset = '^mailcraft-[0-9.]+-linux-x86_64\.rpm$'
+
+[[install]]
+kind = "rpm"
+arch = "aarch64"
+asset = '^mailcraft-[0-9.]+-linux-aarch64\.rpm$'
+
+[[install]]
+kind = "tarball"
+arch = "x86_64"
+asset = '^mailcraft-[0-9.]+-linux-x86_64\.tar\.gz$'
+
+[[install]]
+kind = "tarball"
+arch = "aarch64"
+asset = '^mailcraft-[0-9.]+-linux-aarch64\.tar\.gz$'
+
+[[install]]
+kind = "aur"
+arch = "any"
+package = "mailcraft-bin"
+
+[[install]]
+kind = "aur"
+arch = "any"
+package = "mailcraft"

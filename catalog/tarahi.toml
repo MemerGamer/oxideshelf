@@ -1,0 +1,69 @@
+id = "tarahi"
+name = "Tarahi"
+replaces = ["Microsoft Visio"]
+category = "office"
+summary = "Visio-style diagram editor in Rust that reads and writes .vsdx files."
+repo = "baradhili/Tarahi"
+license = "MIT OR Apache-2.0"
+status = "early"
+status_reason = "The README describes v0.2.23 as sort of usable while Visio macro support and add-in hosting remain planned."
+account = "none"
+caveats = [
+  "Pre-1.0 software: Visio macros and COM add-in hosting are not yet implemented.",
+]
+checked = 2026-12-17
+
+[verify]
+checksums = "SHA256SUMS.txt"
+signature = "none"
+signature_note = ""
+
+[[install]]
+kind = "appimage"
+arch = "x86_64"
+asset = '^tarahi-[0-9.]+-linux-x86_64\.AppImage$'
+
+[[install]]
+kind = "appimage"
+arch = "aarch64"
+asset = '^tarahi-[0-9.]+-linux-aarch64\.AppImage$'
+
+[[install]]
+kind = "deb"
+arch = "x86_64"
+asset = '^tarahi-[0-9.]+-linux-x86_64\.deb$'
+
+[[install]]
+kind = "deb"
+arch = "aarch64"
+asset = '^tarahi-[0-9.]+-linux-aarch64\.deb$'
+
+[[install]]
+kind = "rpm"
+arch = "x86_64"
+asset = '^tarahi-[0-9.]+-linux-x86_64\.rpm$'
+
+[[install]]
+kind = "rpm"
+arch = "aarch64"
+asset = '^tarahi-[0-9.]+-linux-aarch64\.rpm$'
+
+[[install]]
+kind = "arch-package"
+arch = "x86_64"
+asset = '^tarahi-[0-9.]+-linux-x86_64\.pkg\.tar\.zst$'
+
+[[install]]
+kind = "arch-package"
+arch = "aarch64"
+asset = '^tarahi-[0-9.]+-linux-aarch64\.pkg\.tar\.zst$'
+
+[[install]]
+kind = "tarball"
+arch = "x86_64"
+asset = '^tarahi-[0-9.]+-linux-x86_64\.tar\.gz$'
+
+[[install]]
+kind = "tarball"
+arch = "aarch64"
+asset = '^tarahi-[0-9.]+-linux-aarch64\.tar\.gz$'

@@ -1,0 +1,35 @@
+id = "nexus-launcher"
+name = "Nexus Launcher"
+replaces = ["Xbox", "Microsoft Store"]
+category = "gaming"
+summary = "Rust and Slint launcher for downloading and running supported Microsoft Store PC games on Linux."
+repo = "domsvoboda/nexus-launcher"
+license = "MIT"
+status = "early"
+status_reason = "SECURITY.md describes Nexus Launcher as an early compatibility project at v0.6.2 with title-dependent game support."
+account = "required"
+caveats = [
+  "Unofficial Microsoft Store and Xbox client built on Xodus; game compatibility depends on managed Proton/Wine runtimes.",
+  "Requires a Microsoft account that owns or subscribes to supported PC games.",
+  "Publishes a SHA-512 checksum file (.sha512sum) rather than SHA-256 checksums.",
+]
+checked = 2026-12-17
+
+[verify]
+signature = "none"
+signature_note = ""
+
+[[install]]
+kind = "appimage"
+arch = "x86_64"
+asset = '^Nexus-x86_64\.AppImage$'
+
+[[install]]
+kind = "aur"
+arch = "x86_64"
+package = "nexus-launcher-bin"
+
+[[install]]
+kind = "aur"
+arch = "x86_64"
+package = "nexus-launcher"

@@ -1,0 +1,30 @@
+id = "phone-link"
+name = "Phone Link for Linux"
+replaces = ["Microsoft Phone Link"]
+category = "system"
+summary = "Unofficial Rust and Qt/QML Linux client connecting to Android via Microsoft Link to Windows."
+repo = "nnnlog/phone-link"
+license = "MIT"
+status = "early"
+status_reason = "Pre-1.0 v0.6.0 states in gui/linux/README.md that Linux support is tested only on KDE Plasma with Ubuntu 26.10."
+account = "required"
+caveats = [
+  "Unofficial: connects through Microsoft's Link to Windows Android app and requires a Microsoft account.",
+  "Linux UI is tested only on KDE Plasma with Ubuntu 26.10 and lacks speaker-call echo cancellation.",
+  "No release checksums or signatures are published with v0.6.0.",
+]
+checked = 2026-12-17
+
+[verify]
+signature = "none"
+signature_note = ""
+
+[[install]]
+kind = "deb"
+arch = "x86_64"
+asset = '^phonelink_[0-9.]+-1_amd64\.deb$'
+
+[[install]]
+kind = "rpm"
+arch = "x86_64"
+asset = '^phonelink-[0-9.]+-1\.x86_64\.rpm$'
