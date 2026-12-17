@@ -40,6 +40,26 @@ kind = "tarball"
 arch = "aarch64"
 asset = '^DriveCraft-[0-9.]+-linux-arm64\.tar\.gz$'
 
+[[other_systems]]
+system = "macos"
+arch = "aarch64"
+asset = '^DriveCraft-[0-9.]+-macos-arm64\.zip$'
+
+[[other_systems]]
+system = "macos"
+arch = "x86_64"
+asset = '^DriveCraft-[0-9.]+-macos-x64\.zip$'
+
+[[other_systems]]
+system = "windows"
+arch = "x86_64"
+asset = '^DriveCraft-[0-9.]+-windows-x64-setup\.exe$'
+
+[[other_systems]]
+system = "windows"
+arch = "aarch64"
+asset = '^DriveCraft-[0-9.]+-windows-arm64-setup\.exe$'
+
 [media]
 commit = "ffa97f2cd8d219d437d82797c4b29136abd574e8"
 icon = "docs/icon.png"

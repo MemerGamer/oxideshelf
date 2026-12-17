@@ -29,6 +29,16 @@ kind = "tarball"
 arch = "x86_64"
 asset = '^datacraft-[0-9.]+-x86_64-unknown-linux-gnu\.tar\.gz$'
 
+[[other_systems]]
+system = "macos"
+arch = "aarch64"
+asset = '^datacraft-[0-9.]+-aarch64-apple-darwin\.tar\.gz$'
+
+[[other_systems]]
+system = "windows"
+arch = "x86_64"
+asset = '^datacraft-[0-9.]+-setup\.exe$'
+
 [media]
 commit = "06f993f1e5e1a4321e374311c0fcf6386447bbed"
 icon = "assets/app-icon/datacraft-256.png"

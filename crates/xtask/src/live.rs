@@ -1,4 +1,4 @@
-use oxideshelf_catalog::{parse, App, InstallKind};
+use oxideshelf_catalog::{parse, App, InstallKind, OtherSystem};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs, path::Path, time::Duration};
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
@@ -15,6 +15,8 @@ pub struct AppFacts {
     pub released: Option<String>,
     pub last_commit: Option<String>,
     pub installs: Vec<Option<AssetFact>>,
+    #[serde(default)]
+    pub other_systems: Vec<Option<OtherAssetFact>>,
     #[serde(default)]
     pub checksum_file: Option<ChecksumFact>,
     pub problems: Vec<String>,
@@ -55,6 +57,14 @@ pub struct AssetFact {
     pub sha256: Option<String>,
     #[serde(default)]
     pub checksum: Option<ChecksumFact>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct OtherAssetFact {
+    pub name: String,
+    pub url: String,
+    pub size: u64,
+    #[serde(default)]
+    pub sha256: Option<String>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ChecksumFact {
@@ -180,9 +190,58 @@ pub fn run(dir: &Path) -> Result<(), String> {
     println!("{n} catalog entries need a check");
     Ok(())
 }
+fn release_asset_fields(
+    asset: &serde_json::Value,
+    repo: &str,
+) -> Result<(String, String, u64, Option<String>), String> {
+    let name = asset["name"].as_str().unwrap_or("").to_string();
+    let url = asset["browser_download_url"]
+        .as_str()
+        .unwrap_or("")
+        .to_string();
+    if !url.starts_with(&format!("https://github.com/{repo}/releases/download/")) {
+        return Err(format!(
+            "Asset URL for {name} is outside the expected GitHub release path"
+        ));
+    }
+    Ok((
+        name,
+        url,
+        asset["size"].as_u64().unwrap_or(0),
+        parse_sha256_digest(asset["digest"].as_str()),
+    ))
+}
+
+pub fn check_other_systems(
+    other_systems: &[OtherSystem],
+    assets: &[serde_json::Value],
+    repo: &str,
+    problems: &mut Vec<String>,
+) -> Vec<Option<OtherAssetFact>> {
+    let mut out = vec![None; other_systems.len()];
+    for (n, o) in other_systems.iter().enumerate() {
+        match match_assets(assets, &o.asset) {
+            Ok(x) => match release_asset_fields(x, repo) {
+                Ok((name, url, size, sha256)) => {
+                    out[n] = Some(OtherAssetFact {
+                        name,
+                        url,
+                        size,
+                        sha256,
+                    });
+                }
+                Err(msg) => problems.push(msg),
+            },
+            Err(e) => problems.push(format!("Other system choice {}: {e}", n + 1)),
+        }
+    }
+    out
+}
+
 fn check(a: &App, token: Option<&str>) -> AppFacts {
     let mut f = AppFacts {
         installs: vec![None; a.install.len()],
+        other_systems: vec![None; a.other_systems.len()],
         ..Default::default()
     };
     let base = format!("https://api.github.com/repos/{}", a.repo);
@@ -257,15 +316,8 @@ fn check(a: &App, token: Option<&str>) -> AppFacts {
             _ => {
                 if let Some(pattern) = &i.asset {
                     match match_assets(&assets, pattern) {
-                        Ok(x) => {
-                            let name = x["name"].as_str().unwrap_or("").to_string();
-                            let url = x["browser_download_url"].as_str().unwrap_or("").to_string();
-                            if !url.starts_with(&format!(
-                                "https://github.com/{}/releases/download/",
-                                a.repo
-                            )) {
-                                f.problems.push(format!("Asset URL for {name} is outside the expected GitHub release path"));
-                            } else {
+                        Ok(x) => match release_asset_fields(x, &a.repo) {
+                            Ok((name, url, size, sha256)) => {
                                 let checksum = [("sha256", ".sha256"), ("sha512", ".sha512sum")]
                                     .iter()
                                     .find_map(|(algorithm, suffix)| {
@@ -297,18 +349,20 @@ fn check(a: &App, token: Option<&str>) -> AppFacts {
                                 f.installs[n] = Some(AssetFact {
                                     name,
                                     url,
-                                    size: x["size"].as_u64().unwrap_or(0),
-                                    sha256: parse_sha256_digest(x["digest"].as_str()),
+                                    size,
+                                    sha256,
                                     checksum,
                                 });
                             }
-                        }
+                            Err(msg) => f.problems.push(msg),
+                        },
                         Err(e) => f.problems.push(format!("Install choice {}: {e}", n + 1)),
                     }
                 }
             }
         }
     }
+    f.other_systems = check_other_systems(&a.other_systems, &assets, &a.repo, &mut f.problems);
     if let Some(sum) = &a.verify.checksums {
         if let Some(asset) = assets.iter().find(|x| x["name"].as_str() == Some(sum)) {
             let url = asset["browser_download_url"].as_str().unwrap_or("");
@@ -386,5 +440,74 @@ mod tests {
         assert!(parse_sha256_digest(None).is_none());
         assert!(parse_sha256_digest(Some("sha256:AA")).is_none());
         assert!(parse_sha256_digest(Some("sha512:abcd")).is_none());
+    }
+    #[test]
+    fn checks_other_systems_preserving_order_and_reporting_problems() {
+        use oxideshelf_catalog::{OtherArch, System};
+        let specs = vec![
+            OtherSystem {
+                system: System::Macos,
+                arch: OtherArch::Universal,
+                asset: "^app-1\\.0\\.dmg$".into(),
+            },
+            OtherSystem {
+                system: System::Windows,
+                arch: OtherArch::X86_64,
+                asset: "^missing\\.msi$".into(),
+            },
+            OtherSystem {
+                system: System::Windows,
+                arch: OtherArch::Aarch64,
+                asset: "^app-1\\.0-arm64\\.(msi|zip)$".into(),
+            },
+            OtherSystem {
+                system: System::Macos,
+                arch: OtherArch::Aarch64,
+                asset: "^app-1\\.0-bad\\.dmg$".into(),
+            },
+        ];
+        let digest = format!("sha256:{}", "b".repeat(64));
+        let assets = vec![
+            serde_json::json!({
+                "name": "app-1.0.dmg",
+                "browser_download_url": "https://github.com/owner/app/releases/download/v1.0/app-1.0.dmg",
+                "size": 100,
+                "digest": digest,
+            }),
+            serde_json::json!({
+                "name": "app-1.0-arm64.msi",
+                "browser_download_url": "https://github.com/owner/app/releases/download/v1.0/app-1.0-arm64.msi",
+                "size": 200,
+            }),
+            serde_json::json!({
+                "name": "app-1.0-arm64.zip",
+                "browser_download_url": "https://github.com/owner/app/releases/download/v1.0/app-1.0-arm64.zip",
+                "size": 300,
+            }),
+            serde_json::json!({
+                "name": "app-1.0-bad.dmg",
+                "browser_download_url": "https://evil.example/app-1.0-bad.dmg",
+                "size": 400,
+            }),
+        ];
+        let mut problems = Vec::new();
+        let facts = check_other_systems(&specs, &assets, "owner/app", &mut problems);
+        assert_eq!(facts.len(), 4);
+        assert_eq!(
+            facts[0].as_ref().unwrap(),
+            &OtherAssetFact {
+                name: "app-1.0.dmg".into(),
+                url: "https://github.com/owner/app/releases/download/v1.0/app-1.0.dmg".into(),
+                size: 100,
+                sha256: Some("b".repeat(64)),
+            }
+        );
+        assert!(facts[1].is_none());
+        assert!(facts[2].is_none());
+        assert!(facts[3].is_none());
+        assert_eq!(problems.len(), 3);
+        assert!(problems[0].contains("Other system choice 2"));
+        assert!(problems[1].contains("Other system choice 3"));
+        assert!(problems[2].contains("outside the expected GitHub release path"));
     }
 }

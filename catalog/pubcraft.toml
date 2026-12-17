@@ -79,6 +79,21 @@ kind = "tarball"
 arch = "aarch64"
 asset = '^pubcraft-[0-9.]+-linux-aarch64\.tar\.gz$'
 
+[[other_systems]]
+system = "macos"
+arch = "aarch64"
+asset = '^pubcraft-[0-9.]+-macos-aarch64\.dmg$'
+
+[[other_systems]]
+system = "macos"
+arch = "x86_64"
+asset = '^pubcraft-[0-9.]+-macos-x86_64\.dmg$'
+
+[[other_systems]]
+system = "windows"
+arch = "x86_64"
+asset = '^pubcraft-[0-9.]+-windows-x64\.msi$'
+
 [media]
 commit = "20dd8e3c0963746309fa33a65c7c1e7894623692"
 icon = "assets/app-icon/pubcraft-256.png"

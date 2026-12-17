@@ -33,6 +33,11 @@ kind = "tarball"
 arch = "x86_64"
 asset = '^kritzel-linux-x64\.tar\.gz$'
 
+[[other_systems]]
+system = "windows"
+arch = "x86_64"
+asset = '^Kritzel-Setup\.exe$'
+
 [media]
 commit = "386cd2fff53bf988920ebabb27fd22e848c940a3"
 icon = "kritzel-desktop/assets/icon.png"

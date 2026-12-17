@@ -32,6 +32,10 @@
 | `install.arch` | string enum | `x86_64`, `aarch64`, or `any`. |
 | `install.asset` | string or null | Anchored regular expression matching a release asset; absent for repository package choices. |
 | `install.package` | string or null | AUR package name or Flathub app ID; absent for release assets. |
+| `catalog.other_systems` | array of objects | Optional macOS and Windows download entries in catalog order (empty when absent). |
+| `other_systems.system` | string enum | `macos` or `windows`. |
+| `other_systems.arch` | string enum | `universal`, `aarch64`, or `x86_64`. |
+| `other_systems.asset` | string | Anchored regular expression matching a release asset. |
 | `live.stars` | integer or null | Current GitHub star count. |
 | `live.version` | string or null | Latest stable GitHub release tag. |
 | `live.released` | string or null | RFC 3339 release timestamp. |
@@ -42,6 +46,11 @@
 | `live.installs[].size` | integer | Asset size in bytes. |
 | `live.installs[].sha256` | string or null | 64 lowercase hexadecimal digits from GitHub's SHA-256 digest, or null if absent or malformed. |
 | `live.installs[].checksum` | object or null | Matching `.sha256` or `.sha512sum` sidecar, when present. Its `name` and `url` are strings; `algorithm` is `sha256` or `sha512`. |
+| `live.other_systems` | array | Live facts aligned by index with `catalog.other_systems`. Missing or unavailable entries are `null`. |
+| `live.other_systems[].name` | string | Matched release asset filename. |
+| `live.other_systems[].url` | string | Download URL under `https://github.com/<owner>/<repo>/releases/download/`. |
+| `live.other_systems[].size` | integer | Asset size in bytes. |
+| `live.other_systems[].sha256` | string or null | 64 lowercase hexadecimal digits from GitHub's SHA-256 digest, or null if absent or malformed. |
 | `live.checksum_file` | object or null | Release checksum asset named by `catalog.verify.checksums`, when it was found. Fields are `name`, `url`, and `algorithm` (strings). |
 | `live.problems` | array of strings | Checks needing attention for this app. Facts successfully read remain available when this array is non-empty. |
 
@@ -70,6 +79,9 @@
         "verify": {"checksums": null, "signature": "none", "signature_note": ""},
         "install": [
           {"kind": "appimage", "arch": "x86_64", "asset": "^sample-[0-9.]+\\.AppImage$", "package": null}
+        ],
+        "other_systems": [
+          {"system": "macos", "arch": "universal", "asset": "^sample-[0-9.]+-macos-universal\\.dmg$"}
         ]
       },
       "live": {
@@ -79,6 +91,9 @@
         "last_commit": "2026-12-17T09:00:00Z",
         "installs": [
           {"name": "sample-1.2.0.AppImage", "url": "https://github.com/example/sample/releases/download/v1.2.0/sample-1.2.0.AppImage", "size": 123456, "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "checksum": null}
+        ],
+        "other_systems": [
+          {"name": "sample-1.2.0-macos-universal.dmg", "url": "https://github.com/example/sample/releases/download/v1.2.0/sample-1.2.0-macos-universal.dmg", "size": 234567, "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
         ],
         "checksum_file": null,
         "problems": []

@@ -55,6 +55,21 @@ kind = "aur"
 arch = "x86_64"
 package = "rusty-teams-bin"
 
+[[other_systems]]
+system = "macos"
+arch = "aarch64"
+asset = '^rusty-teams-[0-9.]+-macos-arm64\.zip$'
+
+[[other_systems]]
+system = "windows"
+arch = "x86_64"
+asset = '^rusty-teams-[0-9.]+-windows-amd64\.exe$'
+
+[[other_systems]]
+system = "windows"
+arch = "aarch64"
+asset = '^rusty-teams-[0-9.]+-windows-arm64\.exe$'
+
 [media]
 commit = "537b07dc673ccecd18548e3d819544d9193e1d38"
 icon = "packaging/linux/hicolor/256x256/apps/rusty-teams.png"

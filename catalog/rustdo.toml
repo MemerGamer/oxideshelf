@@ -58,6 +58,11 @@ kind = "tarball"
 arch = "aarch64"
 asset = '^RustDo-[0-9.]+-linux-aarch64\.tar\.gz$'
 
+[[other_systems]]
+system = "windows"
+arch = "x86_64"
+asset = '^RustDo-[0-9.]+-setup\.exe$'
+
 [media]
 commit = "cec7e5719eeed7730927dc42d471d117262a47d3"
 icon = "assets/rustdo.png"

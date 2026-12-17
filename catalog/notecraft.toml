@@ -85,6 +85,21 @@ kind = "aur"
 arch = "any"
 package = "notecraft-bin"
 
+[[other_systems]]
+system = "macos"
+arch = "aarch64"
+asset = '^NoteCraft-[0-9.]+-macos-aarch64\.dmg$'
+
+[[other_systems]]
+system = "macos"
+arch = "x86_64"
+asset = '^NoteCraft-[0-9.]+-macos-x86_64\.dmg$'
+
+[[other_systems]]
+system = "windows"
+arch = "x86_64"
+asset = '^notecraft-[0-9.]+-windows-x64\.msi$'
+
 [media]
 commit = "85c9a40b492082f47edea4d1e1a78200446ae90a"
 icon = "assets/brand/notecraft-256.png"

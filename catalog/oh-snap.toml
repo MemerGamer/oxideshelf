@@ -29,6 +29,16 @@ kind = "tarball"
 arch = "aarch64"
 asset = '^oh-snap-linux-aarch64\.tar\.gz$'
 
+[[other_systems]]
+system = "macos"
+arch = "universal"
+asset = '^oh-snap-macos\.dmg$'
+
+[[other_systems]]
+system = "windows"
+arch = "x86_64"
+asset = '^oh-snap\.exe$'
+
 [media]
 commit = "cebc141274574c70e2e4cddfa149d408a23f0c74"
 icon = "assets/oh-snap.png"

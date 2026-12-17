@@ -408,6 +408,54 @@ input[type="search"] {
   color: var(--accent-ink);
 }
 
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.75rem;
+  align-items: start;
+  padding-top: 0.15rem;
+}
+
+.filter-group {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.filter-label {
+  font-size: 0.82rem;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.filter-btn {
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  min-height: 2.05rem;
+  padding: 0.24rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.filter-btn:hover {
+  border-color: var(--accent);
+}
+
+.filter-btn[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
 .shelf-group + .shelf-group {
   margin-top: 2.5rem;
 }
@@ -562,6 +610,12 @@ input[type="search"] {
 .card-summary {
   margin: 0;
   font-size: 0.93rem;
+  color: var(--muted);
+}
+
+.card-systems {
+  margin: 0;
+  font-size: 0.82rem;
   color: var(--muted);
 }
 
@@ -897,6 +951,46 @@ input[type="search"] {
   margin-top: 0.4rem;
 }
 
+/* Works on */
+.works-list {
+  margin: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.works-row {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: 0.2rem 0.9rem;
+  align-items: baseline;
+}
+
+.works-row dt {
+  font-size: 0.84rem;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+.works-row dd {
+  margin: 0;
+  font-size: 0.94rem;
+  overflow-wrap: anywhere;
+}
+
+.works-arches {
+  color: var(--muted);
+}
+
+.works-link {
+  font-weight: 550;
+}
+
+@media (max-width: 480px) {
+  .works-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Install list */
 .install-list {
   list-style: none;
@@ -1131,10 +1225,11 @@ code.verify-cmd {
 @media (prefers-reduced-motion: no-preference) {
   .card,
   .cat-btn,
+  .filter-btn,
   .gh-btn,
   .star-btn,
   .btn {
-    transition: border-color 110ms ease, background-color 110ms ease;
+    transition: border-color 110ms ease, background-color 110ms ease, color 110ms ease;
   }
 }
 

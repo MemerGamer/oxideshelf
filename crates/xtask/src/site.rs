@@ -1,6 +1,9 @@
-use crate::live::{checksum_algorithm, AppFacts, LiveFacts};
+use crate::live::{checksum_algorithm, AppFacts, LiveFacts, OtherAssetFact};
 use crate::media::{copy_entry_to_dist, entry_matches, AppMediaCache, MediaManifest};
-use oxideshelf_catalog::{read_dir, App, Arch, Category, Install, InstallKind, Signature, Status};
+use oxideshelf_catalog::{
+    read_dir, App, Arch, Category, Install, InstallKind, OtherArch, OtherSystem, Signature, Status,
+    System,
+};
 use std::{collections::HashSet, fs, path::Path};
 
 const CSS: &str = include_str!("../../../site/assets/site.css");
@@ -368,6 +371,190 @@ fn recommended_install_index(installs: &[Install]) -> usize {
         .unwrap_or(0)
 }
 
+fn live_release_checked(f: Option<&AppFacts>) -> bool {
+    f.is_some_and(|facts| facts.version.is_some())
+}
+
+fn working_installs<'a>(a: &'a App, f: Option<&AppFacts>) -> Vec<&'a Install> {
+    let checked = live_release_checked(f);
+    a.install
+        .iter()
+        .enumerate()
+        .filter(|(n, i)| {
+            if !checked || matches!(i.kind, InstallKind::Aur | InstallKind::Flathub) {
+                true
+            } else {
+                f.and_then(|facts| facts.installs.get(*n))
+                    .and_then(|opt| opt.as_ref())
+                    .is_some()
+            }
+        })
+        .map(|(_, i)| i)
+        .collect()
+}
+
+fn working_other_systems<'a>(
+    a: &'a App,
+    f: Option<&'a AppFacts>,
+) -> Vec<(&'a OtherSystem, Option<&'a OtherAssetFact>)> {
+    let checked = live_release_checked(f);
+    a.other_systems
+        .iter()
+        .enumerate()
+        .filter_map(|(n, o)| {
+            let asset = f
+                .and_then(|facts| facts.other_systems.get(n))
+                .and_then(|opt| opt.as_ref());
+            if !checked || asset.is_some() {
+                Some((o, asset))
+            } else {
+                None
+            }
+        })
+        .collect()
+}
+
+fn linux_format_order(kind: InstallKind) -> (usize, &'static str, &'static str) {
+    match kind {
+        InstallKind::Appimage => (0, "AppImage", "appimage"),
+        InstallKind::FlatpakBundle | InstallKind::Flathub => (1, "Flatpak", "flatpak"),
+        InstallKind::ArchPackage | InstallKind::Aur => (2, "Arch", "arch"),
+        InstallKind::Deb => (3, "deb", "deb"),
+        InstallKind::Rpm => (4, "rpm", "rpm"),
+        InstallKind::Tarball => (5, "tarball", "tarball"),
+    }
+}
+
+fn linux_formats_and_arches(
+    installs: &[&Install],
+) -> (Vec<&'static str>, Vec<&'static str>, Vec<&'static str>) {
+    let mut seen_formats = [false; 6];
+    let mut has_x86_64 = false;
+    let mut has_aarch64 = false;
+    for i in installs {
+        let (idx, _, _) = linux_format_order(i.kind);
+        seen_formats[idx] = true;
+        match i.arch {
+            Arch::X86_64 => has_x86_64 = true,
+            Arch::Aarch64 => has_aarch64 = true,
+            Arch::Any => {}
+        }
+    }
+    let all = [
+        ("AppImage", "appimage"),
+        ("Flatpak", "flatpak"),
+        ("Arch", "arch"),
+        ("deb", "deb"),
+        ("rpm", "rpm"),
+        ("tarball", "tarball"),
+    ];
+    let mut labels = Vec::new();
+    let mut slugs = Vec::new();
+    for (idx, (label, slug)) in all.into_iter().enumerate() {
+        if seen_formats[idx] {
+            labels.push(label);
+            if slug != "tarball" {
+                slugs.push(slug);
+            }
+        }
+    }
+    let mut arches = Vec::new();
+    if has_x86_64 {
+        arches.push("x86_64");
+    }
+    if has_aarch64 {
+        arches.push("ARM64");
+    }
+    (labels, slugs, arches)
+}
+
+fn other_arch_rank(system: System, arch: OtherArch) -> u8 {
+    match (system, arch) {
+        (System::Macos, OtherArch::Universal) => 0,
+        (System::Macos, OtherArch::Aarch64) => 1,
+        (System::Macos, OtherArch::X86_64) => 2,
+        (System::Windows, OtherArch::X86_64) => 0,
+        (System::Windows, OtherArch::Aarch64) => 1,
+        (System::Windows, OtherArch::Universal) => 2,
+    }
+}
+
+fn other_arch_label(system: System, arch: OtherArch) -> &'static str {
+    match (system, arch) {
+        (System::Macos, OtherArch::Universal) => "Universal (Intel and Apple silicon)",
+        (System::Macos, OtherArch::Aarch64) => "Apple silicon (M chips)",
+        (System::Macos, OtherArch::X86_64) => "Intel",
+        (System::Windows, OtherArch::X86_64) => "x64",
+        (System::Windows, OtherArch::Aarch64) => "ARM64",
+        (System::Windows, OtherArch::Universal) => "Universal",
+    }
+}
+
+fn render_works_on(a: &App, f: &AppFacts) -> String {
+    let installs = working_installs(a, Some(f));
+    let (formats, _, arches) = linux_formats_and_arches(&installs);
+    let others = working_other_systems(a, Some(f));
+    let fallback_url = format!("https://github.com/{}/releases/latest", a.repo);
+
+    let mut rows = Vec::new();
+    if !formats.is_empty() || !arches.is_empty() {
+        let content = match (formats.is_empty(), arches.is_empty()) {
+            (false, false) => format!(
+                "<span>{}</span><span class=\"works-sep\" aria-hidden=\"true\"> · </span><span class=\"works-arches\">{}</span>",
+                e(&formats.join(", ")),
+                e(&arches.join(", "))
+            ),
+            (false, true) => format!("<span>{}</span>", e(&formats.join(", "))),
+            (true, false) => format!("<span class=\"works-arches\">{}</span>", e(&arches.join(", "))),
+            (true, true) => String::new(),
+        };
+        rows.push(format!(
+            "<div class=\"works-row\"><dt>Linux</dt><dd>{content}</dd></div>"
+        ));
+    }
+
+    for system in [System::Macos, System::Windows] {
+        let mut items: Vec<_> = others
+            .iter()
+            .filter(|(o, _)| o.system == system)
+            .copied()
+            .collect();
+        if items.is_empty() {
+            continue;
+        }
+        items.sort_by_key(|(o, _)| other_arch_rank(system, o.arch));
+        let links: Vec<String> = items
+            .into_iter()
+            .map(|(o, asset)| {
+                let url = asset.map(|x| x.url.as_str()).unwrap_or(&fallback_url);
+                let label = other_arch_label(system, o.arch);
+                format!(
+                    "<a class=\"works-link\" href=\"{}\">{}</a>",
+                    e(url),
+                    e(label)
+                )
+            })
+            .collect();
+        rows.push(format!(
+            "<div class=\"works-row\"><dt>{}</dt><dd>{}</dd></div>",
+            e(system.label()),
+            links.join(", ")
+        ));
+    }
+
+    if rows.is_empty() {
+        return String::new();
+    }
+
+    format!(
+        "<section class=\"panel works-on\" aria-labelledby=\"works-on-heading\">\
+           <h2 id=\"works-on-heading\">Works on</h2>\
+           <dl class=\"works-list\">{}</dl>\
+         </section>",
+        rows.join("")
+    )
+}
+
 fn page(a: &App, f: &AppFacts, media: Option<&AppMediaCache>) -> String {
     let owner = repo_owner(&a.repo);
     let icon_html = app_icon_html(a, media, 64, true);
@@ -474,6 +661,8 @@ fn page(a: &App, f: &AppFacts, media: Option<&AppMediaCache>) -> String {
         .map(|u| format!("<li><a href=\"{}\">Project homepage</a></li>", e(u)))
         .unwrap_or_default();
 
+    let page_works_on = render_works_on(a, f);
+
     let body = format!(
         "<main id=\"main\" class=\"wrap\">\
          <p class=\"crumb\"><a href=\"/oxideshelf/\">&larr; All apps</a></p>\
@@ -500,6 +689,7 @@ fn page(a: &App, f: &AppFacts, media: Option<&AppMediaCache>) -> String {
                <p class=\"status-reason\"><span class=\"badge {}\">{}</span> {}</p>\
                {}\
              </section>\
+             {}\
              <section id=\"install\" class=\"panel\">\
                <h2>Install</h2>\
                <ul class=\"install-list\">{}</ul>\
@@ -539,6 +729,7 @@ fn page(a: &App, f: &AppFacts, media: Option<&AppMediaCache>) -> String {
         a.status.label(),
         e(&a.status_reason),
         caveats_html,
+        page_works_on,
         rec_row,
         other_details,
         e(owner),
@@ -561,12 +752,28 @@ fn page(a: &App, f: &AppFacts, media: Option<&AppMediaCache>) -> String {
     )
 }
 
-fn render_card(a: &App, media: Option<&AppMediaCache>, lazy: bool) -> String {
+fn render_card(a: &App, f: Option<&AppFacts>, media: Option<&AppMediaCache>, lazy: bool) -> String {
     let owner = repo_owner(&a.repo);
     let cat_slug = category_slug(a.category);
     let replaces = a.replaces.join(", ");
     let repo_href = format!("https://github.com/{}", a.repo);
     let loading_attr = if lazy { " loading=\"lazy\"" } else { "" };
+
+    let installs = working_installs(a, f);
+    let (_, linux_pkg_slugs, _) = linux_formats_and_arches(&installs);
+    let others = working_other_systems(a, f);
+    let has_macos = others.iter().any(|(o, _)| o.system == System::Macos);
+    let has_windows = others.iter().any(|(o, _)| o.system == System::Windows);
+    let mut system_labels = vec!["Linux"];
+    let mut system_slugs = vec!["linux"];
+    if has_macos {
+        system_labels.push("macOS");
+        system_slugs.push("macos");
+    }
+    if has_windows {
+        system_labels.push("Windows");
+        system_slugs.push("windows");
+    }
 
     let visual = if let Some(shot) = media.and_then(|m| m.site_screenshots.first()) {
         format!(
@@ -617,7 +824,7 @@ fn render_card(a: &App, media: Option<&AppMediaCache>, lazy: bool) -> String {
     );
 
     format!(
-        "<article class=\"card\" data-app=\"{}\" data-category=\"{}\" data-search=\"{}\">\
+        "<article class=\"card\" data-app=\"{}\" data-category=\"{}\" data-systems=\"{}\" data-linux-packages=\"{}\" data-search=\"{}\">\
            {}\
            <div class=\"card-body\">\
              <div class=\"card-head\">\
@@ -628,6 +835,7 @@ fn render_card(a: &App, media: Option<&AppMediaCache>, lazy: bool) -> String {
                </div>\
              </div>\
              <p class=\"card-summary\">{}</p>\
+             <p class=\"card-systems\">{}</p>\
              <div class=\"card-foot\">\
                <span class=\"badge {}\">{}</span>\
                <a class=\"gh-btn\" href=\"{}\" aria-label=\"View {} on GitHub\">{}<span>GitHub</span></a>\
@@ -636,6 +844,8 @@ fn render_card(a: &App, media: Option<&AppMediaCache>, lazy: bool) -> String {
          </article>",
         e(&a.id),
         cat_slug,
+        system_slugs.join(" "),
+        linux_pkg_slugs.join(" "),
         e(&search_blob),
         visual,
         card_icon,
@@ -643,6 +853,7 @@ fn render_card(a: &App, media: Option<&AppMediaCache>, lazy: bool) -> String {
         e(&a.name),
         e(&replaces),
         e(&a.summary),
+        e(&system_labels.join(" · ")),
         status_class(a.status),
         a.status.label(),
         e(&repo_href),
@@ -669,7 +880,7 @@ fn render_index(apps: &[App], live: &LiveFacts, media_map: &MediaManifest) -> St
         let mut cards = String::new();
         for a in &popular {
             let lazy = card_idx >= 3;
-            cards.push_str(&render_card(a, media_for(a), lazy));
+            cards.push_str(&render_card(a, live.apps.get(&a.id), media_for(a), lazy));
             card_idx += 1;
         }
         groups_html.push_str(&format!(
@@ -703,7 +914,7 @@ fn render_index(apps: &[App], live: &LiveFacts, media_map: &MediaManifest) -> St
         let mut cards = String::new();
         for a in rest {
             let lazy = card_idx >= 3;
-            cards.push_str(&render_card(a, media_for(a), lazy));
+            cards.push_str(&render_card(a, live.apps.get(&a.id), media_for(a), lazy));
             card_idx += 1;
         }
         let slug = category_slug(c);
@@ -750,8 +961,29 @@ fn render_index(apps: &[App], live: &LiveFacts, media_map: &MediaManifest) -> St
                </div>\
              </div>\
              <div class=\"cat-bar\" role=\"group\" aria-label=\"Category\">{}</div>\
+             <div class=\"filter-row\">\
+               <div class=\"filter-group\">\
+                 <span class=\"filter-label\" id=\"filter-system-label\">System</span>\
+                 <div class=\"filter-bar\" role=\"group\" aria-labelledby=\"filter-system-label\">\
+                   <button type=\"button\" class=\"filter-btn\" data-system=\"\" aria-pressed=\"true\">All</button>\
+                   <button type=\"button\" class=\"filter-btn\" data-system=\"macos\" aria-pressed=\"false\">macOS</button>\
+                   <button type=\"button\" class=\"filter-btn\" data-system=\"windows\" aria-pressed=\"false\">Windows</button>\
+                 </div>\
+               </div>\
+               <div class=\"filter-group\">\
+                 <span class=\"filter-label\" id=\"filter-package-label\">Linux package</span>\
+                 <div class=\"filter-bar\" role=\"group\" aria-labelledby=\"filter-package-label\">\
+                   <button type=\"button\" class=\"filter-btn\" data-package=\"\" aria-pressed=\"true\">Any</button>\
+                   <button type=\"button\" class=\"filter-btn\" data-package=\"appimage\" aria-pressed=\"false\">AppImage</button>\
+                   <button type=\"button\" class=\"filter-btn\" data-package=\"flatpak\" aria-pressed=\"false\">Flatpak</button>\
+                   <button type=\"button\" class=\"filter-btn\" data-package=\"arch\" aria-pressed=\"false\">Arch</button>\
+                   <button type=\"button\" class=\"filter-btn\" data-package=\"deb\" aria-pressed=\"false\">deb</button>\
+                   <button type=\"button\" class=\"filter-btn\" data-package=\"rpm\" aria-pressed=\"false\">rpm</button>\
+                 </div>\
+               </div>\
+             </div>\
            </section>\
-           <p id=\"nothing\" class=\"nothing\" hidden>Nothing found. Try another search or category.</p>\
+           <p id=\"nothing\" class=\"nothing\" hidden>Nothing found. Try another search or filter.</p>\
            <div id=\"flat-results\" class=\"grid\" hidden></div>\
            <div id=\"catalog\">{groups_html}</div>\
          </main>",
@@ -804,6 +1036,7 @@ pub fn run(dir: &Path) -> Result<(), String> {
     for a in &apps {
         let mut f = live.apps.get(&a.id).cloned().unwrap_or_default();
         f.installs.resize(a.install.len(), None);
+        f.other_systems.resize(a.other_systems.len(), None);
         let m = staged_media.apps.get(&a.id);
         fs::write(root.join(format!("apps/{}.html", a.id)), page(a, &f, m))
             .map_err(|e| e.to_string())?;
@@ -815,24 +1048,41 @@ pub fn run(dir: &Path) -> Result<(), String> {
     )
     .map_err(|e| e.to_string())?;
 
-    let rows = apps
-        .iter()
-        .map(|a| {
-            let mut f = live.apps.get(&a.id).cloned().unwrap_or_default();
-            f.installs.resize(a.install.len(), None);
-            if let Some(entry) = staged_media.apps.get(&a.id) {
-                f.media = Some(entry.live.clone());
-            }
-            serde_json::json!({"catalog":a,"live":f})
-        })
-        .collect::<Vec<_>>();
-    let export = serde_json::json!({"schema_version":1,"generated_at":if live.generated_at.is_empty(){chrono::Utc::now().to_rfc3339()}else{live.generated_at},"apps":rows});
+    let export = build_catalog_export(&apps, &live, &staged_media);
     fs::write(
         root.join("catalog.json"),
         serde_json::to_vec_pretty(&export).map_err(|e| e.to_string())?,
     )
     .map_err(|e| e.to_string())?;
     Ok(())
+}
+
+fn build_catalog_export(
+    apps: &[App],
+    live: &LiveFacts,
+    staged_media: &MediaManifest,
+) -> serde_json::Value {
+    let rows = apps
+        .iter()
+        .map(|a| {
+            let mut f = live.apps.get(&a.id).cloned().unwrap_or_default();
+            f.installs.resize(a.install.len(), None);
+            f.other_systems.resize(a.other_systems.len(), None);
+            if let Some(entry) = staged_media.apps.get(&a.id) {
+                f.media = Some(entry.live.clone());
+            }
+            serde_json::json!({"catalog": a, "live": f})
+        })
+        .collect::<Vec<_>>();
+    serde_json::json!({
+        "schema_version": 1,
+        "generated_at": if live.generated_at.is_empty() {
+            chrono::Utc::now().to_rfc3339()
+        } else {
+            live.generated_at.clone()
+        },
+        "apps": rows
+    })
 }
 
 #[cfg(test)]
@@ -982,5 +1232,128 @@ mod tests {
         let mc2 = apps.iter().find(|a| a.id == "ucslabs-mailcraft").unwrap();
         assert!(page(mc1, &AppFacts::default(), None).contains("<h1>MailCraft (ZIDAN44)</h1>"));
         assert!(page(mc2, &AppFacts::default(), None).contains("<h1>MailCraft (UCSLabs)</h1>"));
+    }
+
+    #[test]
+    fn app_page_works_on_appears_above_install_with_exact_formats_and_links() {
+        let apps = read_dir(Path::new("../../catalog")).unwrap();
+        let wc = apps.iter().find(|a| a.id == "wordcraft").unwrap();
+        let mut facts = AppFacts {
+            version: Some("v0.21.0".into()),
+            installs: vec![Some(crate::live::AssetFact {
+                name: "wordcraft-0.21.0-linux-x86_64.AppImage".into(),
+                url: "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-x86_64.AppImage".into(),
+                size: 161_446_392,
+                sha256: None,
+                checksum: None,
+            })],
+            other_systems: vec![
+                Some(OtherAssetFact {
+                    name: "wordcraft-0.21.0-macos-universal.dmg".into(),
+                    url: "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-macos-universal.dmg".into(),
+                    size: 352_929_542,
+                    sha256: None,
+                }),
+                Some(OtherAssetFact {
+                    name: "wordcraft-0.21.0-windows-x64.msi".into(),
+                    url: "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-windows-x64.msi".into(),
+                    size: 136_224_768,
+                    sha256: None,
+                }),
+                None, // Simulate missing Windows ARM64 file in live check
+            ],
+            ..Default::default()
+        };
+        facts.installs.resize(
+            wc.install.len(),
+            Some(crate::live::AssetFact {
+                name: "pkg".into(),
+                url: "https://github.com/storytold/wordcraft/releases/download/v0.21.0/pkg".into(),
+                size: 1,
+                sha256: None,
+                checksum: None,
+            }),
+        );
+
+        let html = page(wc, &facts, None);
+        let works_pos = html
+            .find("<h2 id=\"works-on-heading\">Works on</h2>")
+            .unwrap();
+        let install_pos = html.find("<section id=\"install\"").unwrap();
+        assert!(works_pos < install_pos);
+        assert!(html.contains("AppImage, Flatpak, Arch, deb, rpm, tarball"));
+        assert!(html.contains("x86_64, ARM64"));
+        assert!(html.contains("href=\"https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-macos-universal.dmg\">Universal (Intel and Apple silicon)</a>"));
+        assert!(html.contains("href=\"https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-windows-x64.msi\">x64</a>"));
+        // Missing live ARM64 asset must not be claimed
+        assert!(!html.contains(">ARM64</a>"));
+
+        // Linux-only app must not show macOS or Windows in Works on
+        let archtoys = apps.iter().find(|a| a.id == "archtoys").unwrap();
+        let at_html = page(archtoys, &AppFacts::default(), None);
+        assert!(at_html.contains("AppImage, Arch, deb, rpm, tarball"));
+        assert!(!at_html.contains("<dt>macOS</dt>"));
+        assert!(!at_html.contains("<dt>Windows</dt>"));
+
+        // Separate Apple silicon + Intel app shows both labels
+        let nc = apps.iter().find(|a| a.id == "notecraft").unwrap();
+        let nc_html = page(nc, &AppFacts::default(), None);
+        assert!(nc_html.contains("Apple silicon (M chips)</a>, <a class=\"works-link\" href=\"https://github.com/AlienTechSoftware/notecraft/releases/latest\">Intel</a>"));
+    }
+
+    #[test]
+    fn index_renders_card_systems_and_filter_controls() {
+        let apps = read_dir(Path::new("../../catalog")).unwrap();
+        let html = render_index(&apps, &LiveFacts::default(), &MediaManifest::default());
+        assert!(html.contains("<p class=\"card-systems\">Linux · macOS · Windows</p>"));
+        assert!(html.contains("<p class=\"card-systems\">Linux</p>"));
+        assert!(html.contains("data-systems=\"linux macos windows\""));
+        assert!(html.contains("data-linux-packages=\"appimage flatpak arch deb rpm\""));
+        assert!(html.contains("data-system=\"macos\""));
+        assert!(html.contains("data-system=\"windows\""));
+        assert!(html.contains("data-package=\"appimage\""));
+        assert!(html.contains("data-package=\"flatpak\""));
+        assert!(html.contains("data-package=\"arch\""));
+        assert!(html.contains("data-package=\"deb\""));
+        assert!(html.contains("data-package=\"rpm\""));
+        assert!(!html.contains("<select"));
+    }
+
+    #[test]
+    fn catalog_json_export_aligns_other_systems_and_keeps_schema_version_one() {
+        let apps = read_dir(Path::new("../../catalog")).unwrap();
+        let wc = apps.iter().find(|a| a.id == "wordcraft").unwrap();
+        let mut live = LiveFacts {
+            generated_at: "2026-12-17T12:00:00Z".into(),
+            ..Default::default()
+        };
+        live.apps.insert(
+            "wordcraft".into(),
+            AppFacts {
+                other_systems: vec![Some(OtherAssetFact {
+                    name: "wordcraft-0.21.0-macos-universal.dmg".into(),
+                    url: "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-macos-universal.dmg".into(),
+                    size: 123,
+                    sha256: Some("c".repeat(64)),
+                })],
+                ..Default::default()
+            },
+        );
+        let export =
+            build_catalog_export(std::slice::from_ref(wc), &live, &MediaManifest::default());
+        assert_eq!(export["schema_version"], 1);
+        let entry = &export["apps"][0];
+        assert_eq!(
+            entry["catalog"]["other_systems"].as_array().unwrap().len(),
+            wc.other_systems.len()
+        );
+        let live_other = entry["live"]["other_systems"].as_array().unwrap();
+        assert_eq!(live_other.len(), wc.other_systems.len());
+        assert_eq!(
+            live_other[0]["name"],
+            "wordcraft-0.21.0-macos-universal.dmg"
+        );
+        assert!(live_other[1].is_null());
+        assert!(live_other[2].is_null());
     }
 }

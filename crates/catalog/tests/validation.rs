@@ -1,6 +1,6 @@
 use oxideshelf_catalog::{
     parse, validate, Account, Arch, Category, Install, InstallKind, Media, MediaScreenshot,
-    Signature, Status,
+    OtherArch, OtherSystem, Signature, Status, System,
 };
 use std::path::Path;
 fn sample() -> oxideshelf_catalog::App {
@@ -205,4 +205,63 @@ fn validates_optional_media_table() {
     let p = d.path().join("sample.toml");
     std::fs::write(&p, raw).unwrap();
     assert!(parse(&p).is_err());
+}
+
+#[test]
+fn validates_optional_other_systems_table() {
+    let mut a = sample();
+    assert!(a.other_systems.is_empty());
+
+    a.other_systems = vec![
+        OtherSystem {
+            system: System::Macos,
+            arch: OtherArch::Universal,
+            asset: "^sample-[0-9.]+-macos-universal\\.dmg$".into(),
+        },
+        OtherSystem {
+            system: System::Windows,
+            arch: OtherArch::X86_64,
+            asset: "^sample-[0-9.]+-windows-x64\\.msi$".into(),
+        },
+        OtherSystem {
+            system: System::Windows,
+            arch: OtherArch::Aarch64,
+            asset: "^sample-[0-9.]+-windows-arm64\\.msi$".into(),
+        },
+    ];
+    assert!(validate(&a, "sample").is_ok());
+
+    // Duplicate system + arch rejected
+    let mut b = a.clone();
+    b.other_systems.push(OtherSystem {
+        system: System::Macos,
+        arch: OtherArch::Universal,
+        asset: "^sample-[0-9.]+-macos\\.zip$".into(),
+    });
+    assert!(validate(&b, "sample").is_err());
+
+    // Unanchored or invalid regex rejected
+    for bad_asset in ["sample\\.dmg$", "^sample\\.dmg", "^[unclosed$"] {
+        let mut b = a.clone();
+        b.other_systems[0].asset = bad_asset.into();
+        assert!(validate(&b, "sample").is_err(), "{bad_asset}");
+    }
+
+    // Install arch must still reject "universal"; other_systems rejects invalid system/arch and unknown fields
+    let base = std::fs::read_to_string("../../fixtures/catalog/sample.toml").unwrap();
+    let bad_install_universal = base.replace("arch = \"x86_64\"", "arch = \"universal\"");
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("sample.toml");
+    std::fs::write(&p, bad_install_universal).unwrap();
+    assert!(parse(&p).is_err());
+
+    for bad_toml in [
+        "\n[[other_systems]]\nsystem = \"linux\"\narch = \"x86_64\"\nasset = '^a$'\n",
+        "\n[[other_systems]]\nsystem = \"macos\"\narch = \"any\"\nasset = '^a$'\n",
+        "\n[[other_systems]]\nsystem = \"macos\"\narch = \"universal\"\nasset = '^a$'\nextra = 1\n",
+    ] {
+        let raw = format!("{base}{bad_toml}");
+        std::fs::write(&p, raw).unwrap();
+        assert!(parse(&p).is_err(), "accepted {bad_toml}");
+    }
 }
