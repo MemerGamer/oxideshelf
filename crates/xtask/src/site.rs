@@ -614,7 +614,7 @@ mod tests {
         let html = page(&a, &facts);
         assert!(html.contains("&lt;script&gt; &quot;shelf&quot;"));
         assert!(!html.contains("<script> \"shelf\""));
-        assert!(html.contains("sha256sum --check SHA256SUMS.txt"));
+        assert!(html.contains("sha256sum --check --ignore-missing SHA256SUMS.txt"));
         assert!(html.contains("GPG signature"));
         assert!(html.contains("sample-1.0.AppImage"));
         assert!(html.contains("154 MB"));
