@@ -1,51 +1,49 @@
 use oxideshelf_catalog::App;
 use serde::{Deserialize, Serialize};
-use std::{path::PathBuf, sync::mpsc};
+use std::{path::PathBuf, sync::Arc};
+
+mod catalog;
+mod engine;
+mod media;
+mod network;
+mod process;
+mod store;
+
+pub use engine::start;
 
 /// A validated catalog identifier.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct AppId(pub String);
+impl AppId {
+    pub fn is_valid(&self) -> bool {
+        !self.0.is_empty()
+            && self.0.len() <= 100
+            && self
+                .0
+                .bytes()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+    }
+}
 
-/// Files owned by the launcher.
+/// XDG base directories. The core adds `oxideshelf` below each directory.
 #[derive(Debug, Clone)]
 pub struct Paths {
     pub data_dir: PathBuf,
     pub cache_dir: PathBuf,
 }
 
-/// Starts the workers. Returns at once. `wake` is called after each event, from any thread.
-pub fn start(_paths: Paths, _wake: Box<dyn Fn() + Send + Sync>) -> Engine {
-    let (commands, _receiver) = mpsc::channel();
-    let (_events, event_receiver) = mpsc::channel();
-    Engine {
-        commands,
-        events: event_receiver,
-        initial: Snapshot {
-            entries: Vec::new(),
-            generated_at: String::new(),
-        },
-    }
+/// A checked PNG supplied by the catalog.
+#[derive(Debug, Clone)]
+pub struct Screenshot {
+    pub png: Arc<[u8]>,
+    pub alt: String,
 }
 
 pub struct Engine {
-    commands: mpsc::Sender<Command>,
-    events: mpsc::Receiver<Event>,
-    initial: Snapshot,
-}
-impl Engine {
-    /// State known right now: the cached or built-in catalog and the installed apps.
-    pub fn initial(&self) -> Snapshot {
-        self.initial.clone()
-    }
-    /// Never blocks.
-    pub fn send(&self, command: Command) {
-        let _ = self.commands.send(command);
-    }
-    /// Events since the last call. Never blocks.
-    pub fn poll(&self) -> Vec<Event> {
-        self.events.try_iter().collect()
-    }
+    pub(crate) commands: std::sync::mpsc::Sender<Command>,
+    pub(crate) events: std::sync::Mutex<std::sync::mpsc::Receiver<Event>>,
+    pub(crate) initial: Snapshot,
 }
 
 #[derive(Debug, Clone)]
@@ -57,6 +55,7 @@ pub enum Command {
     Remove { app: AppId },
     Open { app: AppId },
     OpenUrl { url: String },
+    LoadScreenshots { app: AppId },
 }
 
 #[derive(Debug, Clone)]
@@ -65,17 +64,20 @@ pub enum Event {
     Offline,
     State { app: AppId, state: AppState },
     Failed { app: Option<AppId>, message: String },
+    Icons(Vec<(AppId, Arc<[u8]>)>),
+    Screenshots { app: AppId, images: Vec<Screenshot> },
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone)]
 pub struct Snapshot {
     pub entries: Vec<Entry>,
     pub generated_at: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone)]
 pub struct Entry {
     pub app: App,
+    pub icon: Option<Arc<[u8]>>,
     pub version: Option<String>,
     pub released: Option<String>,
     pub stars: Option<u64>,
@@ -85,7 +87,7 @@ pub struct Entry {
 }
 
 /// What the launcher can do for this app on this computer.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone)]
 pub enum Offer {
     /// The launcher installs it itself.
     Managed { version: String, size: u64 },
@@ -95,14 +97,14 @@ pub enum Offer {
     Unavailable,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone)]
 pub struct ManualChoice {
     pub label: String,
     pub command: Option<String>,
     pub url: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone)]
 pub enum AppState {
     NotInstalled,
     /// `found`: installed another way (a system package or Flatpak). The launcher can open it, but does not change it.
