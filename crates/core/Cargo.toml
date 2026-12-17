@@ -1,0 +1,14 @@
+[package]
+name = "oxideshelf-core"
+version = "0.1.0"
+edition.workspace = true
+license = "MIT"
+
+[dependencies]
+oxideshelf-catalog = { path = "../catalog" }
+serde.workspace = true
+serde_json.workspace = true
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+
+[dev-dependencies]
+tempfile = "3"
