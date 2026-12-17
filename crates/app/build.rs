@@ -127,6 +127,35 @@ fn main() {
             let _ = writeln!(out, "                }},");
         }
         let _ = writeln!(out, "            ],");
+        match &app.media {
+            Some(m) => {
+                let _ = writeln!(out, "            media: Some(oxideshelf_catalog::Media {{");
+                let _ = writeln!(out, "                commit: {:?}.into(),", m.commit);
+                match &m.icon {
+                    Some(ic) => {
+                        let _ = writeln!(out, "                icon: Some({ic:?}.into()),");
+                    }
+                    None => {
+                        let _ = writeln!(out, "                icon: None,");
+                    }
+                }
+                let _ = writeln!(out, "                screenshots: vec![");
+                for s in &m.screenshots {
+                    let _ = writeln!(
+                        out,
+                        "                    oxideshelf_catalog::MediaScreenshot {{"
+                    );
+                    let _ = writeln!(out, "                        path: {:?}.into(),", s.path);
+                    let _ = writeln!(out, "                        alt: {:?}.into(),", s.alt);
+                    let _ = writeln!(out, "                    }},");
+                }
+                let _ = writeln!(out, "                ],");
+                let _ = writeln!(out, "            }}),");
+            }
+            None => {
+                let _ = writeln!(out, "            media: None,");
+            }
+        }
         let _ = writeln!(out, "        }},");
     }
     out.push_str("    ]\n}\n");

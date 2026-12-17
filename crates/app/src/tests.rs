@@ -45,6 +45,7 @@ fn sample_app(
             asset: Some(format!("^{id}-[0-9.]+\\.AppImage$")),
             package: None,
         }],
+        media: None,
     }
 }
 

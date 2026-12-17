@@ -4,32 +4,13 @@ use std::{path::PathBuf, sync::Arc};
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct AppId(pub String);
 
-/// Files owned by the launcher.
+/// XDG base directories. The core adds `oxideshelf` below each directory.
 #[derive(Debug, Clone)]
 pub struct Paths {
+    #[allow(dead_code)] // Used by oxideshelf-core
     pub data_dir: PathBuf,
-    #[allow(dead_code)] // Read by oxideshelf-core once connected
+    #[allow(dead_code)] // Used by oxideshelf-core
     pub cache_dir: PathBuf,
-}
-
-impl Paths {
-    pub fn from_env() -> Self {
-        let home = std::env::var_os("HOME")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from("."));
-        let data_home = std::env::var_os("XDG_DATA_HOME")
-            .filter(|v| !v.is_empty())
-            .map(PathBuf::from)
-            .unwrap_or_else(|| home.join(".local/share"));
-        let cache_home = std::env::var_os("XDG_CACHE_HOME")
-            .filter(|v| !v.is_empty())
-            .map(PathBuf::from)
-            .unwrap_or_else(|| home.join(".cache"));
-        Self {
-            data_dir: data_home.join("oxideshelf"),
-            cache_dir: cache_home.join("oxideshelf"),
-        }
-    }
 }
 
 #[derive(Debug, Clone)]
@@ -97,12 +78,12 @@ pub struct Snapshot {
 #[derive(Debug, Clone)]
 pub struct Entry {
     pub app: oxideshelf_catalog::App,
+    /// PNG, 96 x 96. Built in or cached, so it is there for the first frame.
+    pub icon: Option<Arc<[u8]>>,
     pub version: Option<String>,
     pub released: Option<String>,
     pub stars: Option<u64>,
     pub problems: Vec<String>,
-    /// PNG, 96 x 96. Built in or cached, so it is there for the first frame.
-    pub icon: Option<Arc<[u8]>>,
     pub offer: Offer,
     pub state: AppState,
 }
@@ -129,7 +110,7 @@ pub struct ManualChoice {
     pub url: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 #[allow(dead_code)] // Constructed by oxideshelf-core and demo mode
 pub enum AppState {
     NotInstalled,

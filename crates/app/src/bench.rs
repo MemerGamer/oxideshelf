@@ -1,5 +1,5 @@
 use crate::{
-    engine::{Paths, Snapshot},
+    engine::Snapshot,
     fonts,
     media::{IconAtlas, ScreenshotGallery},
     model::AppModel,
@@ -125,7 +125,7 @@ pub fn run_frame_benchmark(snapshot: Snapshot, theme: ThemeMode) -> FrameBenchRe
 }
 
 pub fn run_bench_frames_cli(demo: bool, theme: ThemeMode) {
-    let paths = Paths::from_env();
+    let paths = crate::xdg_paths();
     let wake = Box::new(|| {});
     #[cfg(feature = "demo")]
     let engine = if demo {

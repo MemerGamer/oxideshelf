@@ -17,7 +17,25 @@ use crate::{
     ui::{active_theme, draw_app, handle_keyboard},
 };
 use egui::{ViewportBuilder, ViewportCommand};
-use std::{env, process, sync::Arc, time::Instant};
+use std::{env, path::PathBuf, process, sync::Arc, time::Instant};
+
+pub(crate) fn xdg_paths() -> Paths {
+    let home = env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."));
+    let data_dir = env::var_os("XDG_DATA_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(".local/share"));
+    let cache_dir = env::var_os("XDG_CACHE_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home.join(".cache"));
+    Paths {
+        data_dir,
+        cache_dir,
+    }
+}
 
 struct CliOptions {
     bench_startup: bool,
@@ -364,8 +382,8 @@ fn main() {
         return;
     }
 
-    let paths = Paths::from_env();
-    let persistence_path = paths.data_dir.join("window.ron");
+    let paths = xdg_paths();
+    let persistence_path = paths.data_dir.join("oxideshelf").join("window.ron");
 
     let custom_size = opts.width != 1040.0 || opts.height != 700.0;
     let viewport = ViewportBuilder::default()
