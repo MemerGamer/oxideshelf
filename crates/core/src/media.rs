@@ -12,7 +12,7 @@ pub(crate) const MAX_SCREENSHOT_CACHE: u64 = 100 * 1024 * 1024;
 pub(crate) fn load_icons(cache_home: &Path, catalog: &Catalog) -> BTreeMap<String, Arc<[u8]>> {
     let embedded = parse_embedded(include_bytes!("../assets/icons.bin"));
     let mut result = BTreeMap::new();
-    let cache_dir = cache_home.join("oxideshelf/icons");
+    let cache_dir = cache_home.join(crate::platform::DIR_NAME).join("icons");
     for app in &catalog.apps {
         let Some(picture) = &app.icon else { continue };
         let path = cache_dir.join(format!("{}.png", app.app.id));
@@ -125,7 +125,7 @@ pub(crate) fn fetch_icon(
     store: &Store,
 ) -> Result<Arc<[u8]>, String> {
     let bytes = fetch_picture(agent, config, picture, 64 * 1024)?;
-    let dir = cache_home.join("oxideshelf/icons");
+    let dir = cache_home.join(crate::platform::DIR_NAME).join("icons");
     if let Ok(_lock) = store.acquire_lock_wait() {
         store::ensure_dir(&dir)?;
         store::atomic_write(&dir.join(format!("{}.png", id.0)), &bytes, 0o600)?;
@@ -147,7 +147,9 @@ pub(crate) fn screenshots(
             Some("The app is not in the catalog; refresh the catalog and try again".into()),
         );
     };
-    let dir = cache_home.join("oxideshelf/screenshots");
+    let dir = cache_home
+        .join(crate::platform::DIR_NAME)
+        .join("screenshots");
     let mut images = Vec::new();
     let mut error = None;
     for (index, picture) in app.screenshots.iter().enumerate() {

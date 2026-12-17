@@ -53,3 +53,18 @@ jobs:
           cargo run -p xtask -- site
         env:
           OXIDESHELF_CATALOG_DIR: fixtures/catalog
+  other-systems:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: stable
+          components: clippy
+      - run: cargo clippy -p oxideshelf-catalog -p oxideshelf-core -p oxideshelf --all-targets -- -D warnings
+      - run: cargo test -p oxideshelf-catalog -p oxideshelf-core -p oxideshelf

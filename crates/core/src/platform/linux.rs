@@ -1,16 +1,42 @@
+use super::{reap, spawn_detached};
 #[cfg(test)]
 use crate::store::Store;
 use crate::{
     catalog::CatalogApp,
     store::{atomic_write, ensure_dir},
-    AppId,
+    AppId, Paths,
 };
 use std::{
-    fs,
+    env, fs,
     path::{Path, PathBuf},
-    process::{Child, Command, Stdio},
-    thread,
+    process::{Command, Stdio},
 };
+
+pub(crate) const SYSTEM: Option<oxideshelf_catalog::System> = None;
+pub(crate) const DIR_NAME: &str = "oxideshelf";
+
+/// The XDG base directories. A path that is not absolute is ignored, as the specification says.
+pub(crate) fn default_paths() -> Paths {
+    let get = |name| env::var_os(name).map(PathBuf::from);
+    paths_from(get("HOME"), get("XDG_DATA_HOME"), get("XDG_CACHE_HOME"))
+}
+fn paths_from(
+    home: Option<PathBuf>,
+    data_home: Option<PathBuf>,
+    cache_home: Option<PathBuf>,
+) -> Paths {
+    let home = home.unwrap_or_else(|| PathBuf::from("."));
+    let absolute = |path: Option<PathBuf>| path.filter(|path| path.is_absolute());
+    Paths {
+        data_dir: absolute(data_home).unwrap_or_else(|| home.join(".local/share")),
+        cache_dir: absolute(cache_home).unwrap_or_else(|| home.join(".cache")),
+    }
+}
+
+pub(crate) fn open_url(url: &str) -> Result<(), String> {
+    spawn_detached(Command::new("xdg-open").arg(url))
+        .map_err(|_| "The project link could not be opened; install xdg-open and try again".into())
+}
 
 #[derive(Clone)]
 pub(crate) struct SystemLocations {
@@ -20,7 +46,7 @@ pub(crate) struct SystemLocations {
     pub flatpak_roots: Vec<PathBuf>,
 }
 impl SystemLocations {
-    pub fn from_xdg(data_home: &Path) -> Self {
+    pub fn for_data_dir(data_home: &Path) -> Self {
         Self {
             data_home: data_home.to_owned(),
             pacman_db: PathBuf::from("/var/lib/pacman/local"),
@@ -130,7 +156,7 @@ pub(crate) fn write_desktop(
         ensure_dir(&icon_dir)?;
         atomic_write(
             &icon_dir.join("oxideshelf.svg"),
-            include_bytes!("../assets/launcher.svg"),
+            include_bytes!("../../assets/launcher.svg"),
             0o644,
         )?;
         "oxideshelf".to_owned()
@@ -194,7 +220,6 @@ pub(crate) fn open_managed(path: &Path) -> Result<(), String> {
     clean_env(&mut cmd);
     // AppImageLauncher would offer to move the file out of the app's folder.
     cmd.env("APPIMAGELAUNCHER_DISABLE", "1");
-    #[cfg(unix)]
     unsafe {
         use std::os::unix::process::CommandExt;
         cmd.pre_exec(|| {
@@ -365,11 +390,6 @@ fn fuse_available() -> bool {
     };
     unsafe { libc::access(path.as_ptr(), libc::R_OK | libc::W_OK) == 0 }
 }
-fn reap(mut child: Child) {
-    thread::spawn(move || {
-        let _ = child.wait();
-    });
-}
 
 #[cfg(test)]
 pub(crate) fn remove_installed_file(
@@ -385,5 +405,25 @@ pub(crate) fn remove_installed_file(
         Ok(_) => Err("The app file is not a regular file".into()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(_) => Err("Oxideshelf could not inspect the app file".into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn xdg_folders_win_when_they_are_absolute_and_home_is_the_fallback() {
+        let home = Some(PathBuf::from("/home/sam"));
+        let set = paths_from(home.clone(), Some("/data".into()), Some("/cache".into()));
+        assert_eq!(set.data_root(), Path::new("/data/oxideshelf"));
+        assert_eq!(set.cache_dir, Path::new("/cache"));
+        let relative = paths_from(home.clone(), Some("data".into()), Some("".into()));
+        assert_eq!(relative.data_dir, Path::new("/home/sam/.local/share"));
+        assert_eq!(relative.cache_dir, Path::new("/home/sam/.cache"));
+        assert_eq!(
+            paths_from(home, None, None).apps_dir(),
+            Path::new("/home/sam/.local/share/oxideshelf/apps")
+        );
     }
 }

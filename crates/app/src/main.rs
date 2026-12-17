@@ -20,21 +20,7 @@ use egui::{ViewportBuilder, ViewportCommand};
 use std::{env, ffi::OsStr, path::PathBuf, process, sync::Arc, time::Instant};
 
 pub(crate) fn xdg_paths() -> Paths {
-    let home = env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."));
-    // The XDG specification says that a path that is not absolute must be ignored.
-    let xdg = |name| {
-        env::var_os(name)
-            .map(PathBuf::from)
-            .filter(|path| path.is_absolute())
-    };
-    let data_dir = xdg("XDG_DATA_HOME").unwrap_or_else(|| home.join(".local/share"));
-    let cache_dir = xdg("XDG_CACHE_HOME").unwrap_or_else(|| home.join(".cache"));
-    Paths {
-        data_dir,
-        cache_dir,
-    }
+    oxideshelf_core::default_paths()
 }
 
 struct CliOptions {
@@ -549,8 +535,7 @@ fn main() {
     let paths = xdg_paths();
     let custom_size = opts.width != 1040.0 || opts.height != 700.0;
     let persist_geometry = !opts.bench_startup && !custom_size;
-    let geometry_path =
-        persist_geometry.then(|| paths.data_dir.join("oxideshelf").join("window.txt"));
+    let geometry_path = persist_geometry.then(|| paths.data_root().join("window.txt"));
     let theme_path = theme_preference_path();
     let saved_theme = if opts.theme.is_some() {
         None

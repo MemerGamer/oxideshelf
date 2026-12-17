@@ -1,4 +1,7 @@
-use crate::AppId;
+use crate::{
+    platform::{lock_file, FileLock, DIR_NAME},
+    AppId,
+};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
@@ -7,8 +10,7 @@ use std::{
     io::Write,
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
-    thread,
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 const MAX_INSTALLED_BYTES: u64 = 1024 * 1024;
@@ -60,7 +62,7 @@ pub(crate) struct Store {
 impl Store {
     pub fn new(xdg_data: &Path) -> Self {
         Self {
-            base: xdg_data.join("oxideshelf"),
+            base: xdg_data.join(DIR_NAME),
         }
     }
     pub fn apps_dir(&self) -> PathBuf {
@@ -330,75 +332,6 @@ impl Store {
     }
 }
 
-fn lock_file(
-    path: PathBuf,
-    wait: Duration,
-    not_regular: &'static str,
-    open_error: &'static str,
-    inspect_error: &'static str,
-    lock_error: &'static str,
-) -> Result<Option<FileLock>, String> {
-    #[cfg(unix)]
-    {
-        use std::os::fd::AsRawFd;
-        use std::os::unix::fs::OpenOptionsExt;
-        let mut options = OpenOptions::new();
-        options
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .mode(0o600)
-            .custom_flags(libc::O_CLOEXEC | libc::O_NOFOLLOW);
-        let file = options.open(&path).map_err(|_| open_error)?;
-        let meta = file.metadata().map_err(|_| inspect_error)?;
-        if !meta.file_type().is_file() {
-            return Err(not_regular.into());
-        }
-        let started = Instant::now();
-        loop {
-            let result = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
-            if result == 0 {
-                return Ok(Some(FileLock {
-                    path,
-                    _file: file,
-                    remove_on_drop: false,
-                }));
-            }
-            if std::io::Error::last_os_error().kind() != std::io::ErrorKind::WouldBlock {
-                return Err(lock_error.into());
-            }
-            let elapsed = started.elapsed();
-            if elapsed >= wait {
-                return Ok(None);
-            }
-            thread::sleep((wait - elapsed).min(Duration::from_millis(25)));
-        }
-    }
-    #[cfg(not(unix))]
-    {
-        let started = Instant::now();
-        loop {
-            match OpenOptions::new().write(true).create_new(true).open(&path) {
-                Ok(file) => {
-                    return Ok(Some(FileLock {
-                        path,
-                        _file: file,
-                        remove_on_drop: true,
-                    }))
-                }
-                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-                    let elapsed = started.elapsed();
-                    if elapsed >= wait {
-                        return Ok(None);
-                    }
-                    thread::sleep((wait - elapsed).min(Duration::from_millis(25)));
-                }
-                Err(_) => return Err(open_error.into()),
-            }
-        }
-    }
-}
-
 fn regular_file(path: &Path) -> Result<bool, String> {
     match fs::symlink_metadata(path) {
         Ok(meta) if meta.file_type().is_file() => Ok(true),
@@ -426,24 +359,6 @@ fn file_hash(path: &Path) -> Result<Option<String>, String> {
     Ok(Some(
         hash.finalize().iter().map(|b| format!("{b:02x}")).collect(),
     ))
-}
-
-pub(crate) struct FileLock {
-    path: PathBuf,
-    _file: File,
-    remove_on_drop: bool,
-}
-impl Drop for FileLock {
-    fn drop(&mut self) {
-        #[cfg(unix)]
-        {
-            use std::os::fd::AsRawFd;
-            let _ = unsafe { libc::flock(self._file.as_raw_fd(), libc::LOCK_UN) };
-        }
-        if self.remove_on_drop {
-            let _ = fs::remove_file(&self.path);
-        }
-    }
 }
 
 pub(crate) fn ensure_dir(path: &Path) -> Result<(), String> {
