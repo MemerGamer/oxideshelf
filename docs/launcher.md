@@ -148,8 +148,19 @@ Version 1 manages **AppImage** files for the person's own account. It never asks
 9. Opening starts the app detached from the launcher, with a clean environment for AppImage variables. If FUSE is missing, use `APPIMAGE_EXTRACT_AND_RUN=1`.
 10. Pictures come only from `https://memergamer.github.io/oxideshelf/media/`, must match the SHA-256 in the catalog, and are at most 64 KB (icon) or 1 MB (screenshot), and at most 2000 pixels on a side.
 11. Only one launcher changes files at a time (a lock file in the data folder).
+12. The launcher never replaces its own files and never runs a package manager. See "Its own updates".
 
 The window never calls an app safe. It says what was checked: "Matches the file published on GitHub".
+
+## Its own updates
+
+The launcher tells the person when a newer Oxideshelf is out. It does nothing more.
+
+- The newest version comes with the catalog: the optional `launcher` object of `catalog.json` (see `docs/catalog-json.md`). There is no extra request. A catalog without the object means no news, so a new launcher works with an old catalog and an old launcher ignores the object.
+- Versions are compared as semantic versions. A pre-release is only offered to a copy that is itself a pre-release. The same or an older version gives no notice.
+- The notice is one small line above the list: the new version, how to get it, a "Release page" button and "Dismiss". The release page address is built from the version, never taken from the catalog.
+- How to get it depends on how this copy was installed, found without starting any program: the `APPIMAGE` variable (AppImage), `/usr/bin/oxideshelf` with a dpkg record (`.deb`) or the `oxideshelf-bin` folder in pacman's database (AUR), or the folder layout of the release tarball. These are a few file checks, made once and only when a notice is about to be shown. When none fits, the text names both ways.
+- "Dismiss" hides the notice for that version. The version is saved in `update-dismissed.txt`, beside the theme file. A newer version shows the notice again.
 
 ## Look and feel
 
@@ -177,4 +188,4 @@ Unsigned test builds for Apple silicon (`aarch64-apple-darwin`), Intel Mac (`x86
 
 ## Not in version 1
 
-Accounts, telemetry, background service, tray icon, plugins, ratings, installing system packages, other systems than Linux, updating itself.
+Accounts, telemetry, background service, tray icon, plugins, ratings, installing system packages, other systems than Linux, replacing its own files.

@@ -100,6 +100,7 @@ fn sample_app(
 fn sample_snapshot() -> Snapshot {
     Snapshot {
         generated_at: "2026-12-17T12:00:00Z".into(),
+        launcher: None,
         entries: vec![
             Entry {
                 app: sample_app(
@@ -1820,4 +1821,163 @@ fn failed_full_screenshot_decode_clears_loading_state() {
     gallery.set_full_decoded(&ctx, &app, idx, image);
     assert!(!gallery.is_loading_full());
     assert!(!gallery.has_full_texture());
+}
+
+fn snapshot_naming(version: Option<&str>) -> Snapshot {
+    let mut snapshot = sample_snapshot();
+    snapshot.launcher = version.and_then(oxideshelf_core::LauncherRelease::new);
+    snapshot
+}
+
+fn model_running(version: &'static str, news: Option<&str>) -> AppModel {
+    let mut model = AppModel::new(snapshot_naming(None), Some(ThemeMode::Light));
+    model.running_version = version;
+    model.apply_events(vec![crate::engine::Event::Catalog(snapshot_naming(news))]);
+    model
+}
+
+#[test]
+fn notice_shows_for_a_newer_release_and_names_its_page() {
+    let model = model_running("0.1.0", Some("0.1.1"));
+    let notice = model.update_notice.as_ref().expect("a notice");
+    assert_eq!(notice.version, "0.1.1");
+    assert_eq!(
+        notice.url,
+        "https://github.com/MemerGamer/oxideshelf/releases/tag/v0.1.1"
+    );
+}
+
+#[test]
+fn notice_is_absent_for_the_same_older_or_unknown_version() {
+    assert!(model_running("0.1.1", Some("0.1.1"))
+        .update_notice
+        .is_none());
+    assert!(model_running("0.2.0", Some("0.1.1"))
+        .update_notice
+        .is_none());
+    // An older catalog has no news at all.
+    assert!(model_running("0.1.0", None).update_notice.is_none());
+}
+
+#[test]
+fn newer_launcher_with_older_catalog_works_like_before() {
+    let mut model = AppModel::new(snapshot_naming(None), Some(ThemeMode::Light));
+    let apps = model.entries.len();
+    assert!(apps > 0);
+    assert!(model.update_notice.is_none());
+    model.apply_events(vec![crate::engine::Event::Catalog(snapshot_naming(None))]);
+    assert!(model.update_notice.is_none());
+    assert_eq!(model.entries.len(), apps);
+}
+
+#[test]
+fn notice_ignores_pre_releases_unless_this_copy_is_one() {
+    assert!(model_running("0.1.0", Some("0.2.0-rc.1"))
+        .update_notice
+        .is_none());
+    assert!(model_running("0.2.0-rc.1", Some("0.2.0-rc.2"))
+        .update_notice
+        .is_some());
+    assert!(model_running("0.2.0-rc.1", Some("0.2.0"))
+        .update_notice
+        .is_some());
+}
+
+#[test]
+fn notice_follows_the_latest_catalog() {
+    let mut model = model_running("0.1.0", Some("0.1.1"));
+    assert!(model.update_notice.is_some());
+    // A catalog that no longer names a release takes the notice away; one that names a newer one
+    // changes it.
+    model.apply_events(vec![crate::engine::Event::Catalog(snapshot_naming(None))]);
+    assert!(model.update_notice.is_none());
+    model.apply_events(vec![crate::engine::Event::Catalog(snapshot_naming(Some(
+        "0.3.0",
+    )))]);
+    assert_eq!(model.update_notice.as_ref().unwrap().version, "0.3.0");
+}
+
+#[test]
+fn dismissing_hides_the_notice_for_that_version_only() {
+    let mut model = model_running("0.1.0", Some("0.1.1"));
+    assert_eq!(model.take_update_dismissal(), None);
+    model.dismiss_update_notice();
+    assert!(model.update_notice.is_none());
+    assert_eq!(model.take_update_dismissal().as_deref(), Some("0.1.1"));
+    assert_eq!(model.take_update_dismissal(), None, "written once");
+
+    // The same catalog arrives again (a refresh): still dismissed.
+    model.apply_events(vec![crate::engine::Event::Catalog(snapshot_naming(Some(
+        "0.1.1",
+    )))]);
+    assert!(model.update_notice.is_none());
+    // A newer release is news again.
+    model.apply_events(vec![crate::engine::Event::Catalog(snapshot_naming(Some(
+        "0.1.2",
+    )))]);
+    assert_eq!(model.update_notice.as_ref().unwrap().version, "0.1.2");
+}
+
+#[test]
+fn dismissal_from_an_earlier_session_is_respected_from_the_first_frame() {
+    let mut model = AppModel::new(snapshot_naming(Some("0.1.1")), Some(ThemeMode::Light));
+    model.running_version = "0.1.0";
+    model.set_dismissed_update(None);
+    assert!(model.update_notice.is_some());
+    model.set_dismissed_update(Some("0.1.1".into()));
+    assert!(model.update_notice.is_none());
+    model.set_dismissed_update(Some("0.1.0".into()));
+    assert!(model.update_notice.is_some());
+}
+
+#[test]
+fn release_page_goes_through_the_normal_link_command() {
+    let mut model = model_running("0.1.0", Some("0.1.1"));
+    let url = model.update_notice.as_ref().unwrap().url.clone();
+    model.trigger_open_url(url.clone());
+    let commands = model.drain_commands();
+    assert_eq!(commands.len(), 1);
+    assert!(matches!(&commands[0], Command::OpenUrl { url: sent } if *sent == url));
+}
+
+#[test]
+fn notice_is_drawn_inside_the_window_from_480px_up() {
+    let ctx = egui::Context::default();
+    fonts::install_fonts(&ctx);
+    apply_theme(&ctx, ThemeMode::Light, true);
+    let icons = IconAtlas::default();
+    for width in [480.0_f32, 640.0, 1040.0] {
+        let mut tops = Vec::new();
+        for news in [None, Some("0.1.1")] {
+            let mut model = model_running("0.1.0", news);
+            let mut gallery = ScreenshotGallery::Idle;
+            let mut report = LayoutReport::default();
+            for _ in 0..2 {
+                report = LayoutReport::default();
+                let input = RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(width, 700.0))),
+                    ..Default::default()
+                };
+                let mut out = ctx.run_ui(input, |ui| {
+                    draw_app(
+                        ui,
+                        &mut model,
+                        &icons,
+                        &mut gallery,
+                        ThemeMode::Light,
+                        Some(&mut report),
+                    );
+                });
+                out.textures_delta.clear();
+            }
+            for card in &report.card_rects {
+                assert!(card.left() >= -0.5 && card.right() <= width + 0.5);
+            }
+            tops.push(report.card_rects.first().map(|c| c.top()).unwrap());
+        }
+        assert!(
+            tops[1] > tops[0] + 20.0,
+            "the notice takes room above the list at width {width}: {tops:?}"
+        );
+    }
 }

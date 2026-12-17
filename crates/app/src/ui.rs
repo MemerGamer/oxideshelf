@@ -907,6 +907,59 @@ fn draw_banners(ui: &mut Ui, model: &mut AppModel, p: &ThemePalette, h_pad: i8) 
                     });
             });
     }
+
+    draw_update_notice(ui, model, p, h_pad);
+}
+
+/// A new version of Oxideshelf itself. It says what is out and how to get it, and nothing more:
+/// the launcher never replaces its own files.
+fn draw_update_notice(ui: &mut Ui, model: &mut AppModel, p: &ThemePalette, h_pad: i8) {
+    let Some(release) = model.update_notice.clone() else {
+        return;
+    };
+    let way = crate::self_update::install_way();
+    Frame::new()
+        .fill(p.bg)
+        .inner_margin(Margin {
+            left: h_pad,
+            right: h_pad,
+            top: 8,
+            bottom: 0,
+        })
+        .show(ui, |ui| {
+            Frame::new()
+                .fill(p.info_bg)
+                .stroke(Stroke::new(1.0, p.border))
+                .corner_radius(CornerRadius::same(8))
+                .inner_margin(Margin::symmetric(12, 6))
+                .show(ui, |ui| {
+                    ui.set_min_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new(crate::self_update::headline(&release.version))
+                                .font(FontId::new(TEXT_CAPTION, semibold_family()))
+                                .color(p.info_ink),
+                        );
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if small_text_button(ui, "Dismiss", p.info_ink, p.surface_hover)
+                                .clicked()
+                            {
+                                model.dismiss_update_notice();
+                            }
+                            if small_text_button(ui, "Release page", p.info_ink, p.surface_hover)
+                                .clicked()
+                            {
+                                model.trigger_open_url(release.url.clone());
+                            }
+                        });
+                    });
+                    ui.label(
+                        RichText::new(crate::self_update::how_to_get(way))
+                            .font(FontId::new(TEXT_CAPTION, FontFamily::Proportional))
+                            .color(p.info_ink),
+                    );
+                });
+        });
 }
 
 fn draw_updates_bar(

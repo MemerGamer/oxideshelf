@@ -7,6 +7,15 @@ use ureq::{http::Response, Body};
 pub struct LiveFacts {
     pub generated_at: String,
     pub apps: BTreeMap<String, AppFacts>,
+    /// The newest stable release of Oxideshelf itself. Absent when it could not be read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub launcher: Option<LauncherFacts>,
+}
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LauncherFacts {
+    /// Version without the leading `v` of the release tag.
+    pub version: String,
+    pub released: Option<String>,
 }
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -141,12 +150,56 @@ pub fn match_assets<'a>(
     }
 }
 
+/// The repository of Oxideshelf itself.
+const LAUNCHER_REPO: &str = "MemerGamer/oxideshelf";
+
+/// Reads the version of a release that GitHub calls the latest stable one.
+/// A draft or a pre-release is never "latest", and a tag that is not a plain version is refused.
+pub fn launcher_facts(release: &serde_json::Value) -> Result<LauncherFacts, String> {
+    if release["draft"].as_bool().unwrap_or(false)
+        || release["prerelease"].as_bool().unwrap_or(false)
+    {
+        return Err("the latest release is a draft or a pre-release".into());
+    }
+    let tag = release["tag_name"]
+        .as_str()
+        .ok_or("the release has no tag")?;
+    let version = tag.strip_prefix('v').unwrap_or(tag);
+    let parts = version.split('.').collect::<Vec<_>>();
+    let plain = parts.len() == 3
+        && parts.iter().all(|p| {
+            !p.is_empty()
+                && p.len() <= 9
+                && p.bytes().all(|b| b.is_ascii_digit())
+                && (p.len() == 1 || !p.starts_with('0'))
+        });
+    if !plain {
+        return Err(format!("the release tag {tag:?} is not a plain version"));
+    }
+    Ok(LauncherFacts {
+        version: version.to_owned(),
+        released: release["published_at"].as_str().map(str::to_owned),
+    })
+}
+
+fn check_launcher(token: Option<&str>) -> Option<LauncherFacts> {
+    let url = format!("https://api.github.com/repos/{LAUNCHER_REPO}/releases/latest");
+    match json(&url, token).and_then(|v| launcher_facts(&v)) {
+        Ok(facts) => Some(facts),
+        Err(e) => {
+            eprintln!("Newest Oxideshelf release could not be read: {e}");
+            None
+        }
+    }
+}
+
 pub fn run(dir: &Path) -> Result<(), String> {
     let mut result = LiveFacts {
         generated_at: chrono::Utc::now().to_rfc3339(),
         ..Default::default()
     };
     let token = std::env::var("GITHUB_TOKEN").ok();
+    result.launcher = check_launcher(token.as_deref());
     let mut files = fs::read_dir(dir)
         .map_err(|e| e.to_string())?
         .filter_map(Result::ok)
@@ -406,6 +459,7 @@ pub fn parse_sha256_digest(value: Option<&str>) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
     #[test]
     fn asset_count_zero_one_two() {
         let a = vec![
@@ -510,5 +564,40 @@ mod tests {
         assert!(problems[0].contains("Other system choice 2"));
         assert!(problems[1].contains("Other system choice 3"));
         assert!(problems[2].contains("outside the expected GitHub release path"));
+    }
+
+    #[test]
+    fn latest_release_gives_a_version_without_the_v() {
+        let facts = launcher_facts(&json!({
+            "tag_name": "v0.1.1",
+            "published_at": "2026-12-18T00:00:00Z",
+            "draft": false,
+            "prerelease": false
+        }))
+        .unwrap();
+        assert_eq!(facts.version, "0.1.1");
+        assert_eq!(facts.released.as_deref(), Some("2026-12-18T00:00:00Z"));
+        assert_eq!(
+            launcher_facts(&json!({"tag_name": "0.2.0"}))
+                .unwrap()
+                .version,
+            "0.2.0"
+        );
+    }
+
+    #[test]
+    fn drafts_pre_releases_and_odd_tags_are_not_published_as_the_newest_version() {
+        for release in [
+            json!({"tag_name": "v0.2.0", "prerelease": true}),
+            json!({"tag_name": "v0.2.0", "draft": true}),
+            json!({"tag_name": "v0.2.0-rc.1"}),
+            json!({"tag_name": "nightly"}),
+            json!({"tag_name": "v1.2"}),
+            json!({"tag_name": "v01.2.3"}),
+            json!({"tag_name": "v../../1.2.3"}),
+            json!({}),
+        ] {
+            assert!(launcher_facts(&release).is_err(), "{release}");
+        }
     }
 }

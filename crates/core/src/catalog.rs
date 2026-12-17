@@ -45,6 +45,7 @@ pub(crate) struct Picture {
 #[derive(Clone)]
 pub(crate) struct Catalog {
     pub generated_at: String,
+    pub launcher: Option<crate::LauncherRelease>,
     pub apps: Vec<CatalogApp>,
 }
 
@@ -85,7 +86,11 @@ impl Catalog {
         if apps.is_empty() {
             return Err("The catalog has no valid app entries".into());
         }
-        Ok(Self { generated_at, apps })
+        Ok(Self {
+            generated_at,
+            launcher: crate::launcher::from_catalog(&root),
+            apps,
+        })
     }
 
     pub fn snapshot(
@@ -223,6 +228,7 @@ impl Catalog {
         Snapshot {
             entries,
             generated_at: self.generated_at.clone(),
+            launcher: self.launcher.clone(),
         }
     }
 }

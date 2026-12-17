@@ -9,6 +9,9 @@
 | `schema_version` | integer | Export format version; currently `1`. |
 | `generated_at` | string | RFC 3339 timestamp with UTC offset, when this export was built. |
 | `apps` | array of objects | Catalog entries in stable name order. |
+| `launcher` | object, optional | The newest stable release of Oxideshelf itself. Left out when it could not be read, and in catalogs published before this field existed. |
+| `launcher.version` | string | Release version without a leading `v`, for example `0.1.1`. Plain `MAJOR.MINOR.PATCH`. |
+| `launcher.released` | string or null | RFC 3339 timestamp of that release. |
 | `apps[].catalog` | object | Validated catalog record from its TOML file. |
 | `apps[].live` | object | Facts and issues from the latest live check. |
 | `catalog.id` | string | Stable lowercase, hyphenated identifier; also the TOML filename stem. |
