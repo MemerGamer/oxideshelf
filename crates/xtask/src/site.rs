@@ -288,7 +288,7 @@ fn page(a: &App, f: &AppFacts) -> String {
             .map(|c| format!(" (<a href=\"{}\">download {}</a>)", e(&c.url), e(sum)))
             .unwrap_or_default();
         format!(
-            "<p>Release checksums{}:</p><code class=\"cmd verify-cmd\">{}sum --check {}</code>",
+            "<p>Release checksums{}:</p><code class=\"cmd verify-cmd\">{}sum --check --ignore-missing {}</code>",
             link,
             algorithm,
             e(sum)
