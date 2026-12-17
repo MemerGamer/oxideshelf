@@ -76,7 +76,7 @@ pub(crate) fn fetch_icon(
 ) -> Result<Arc<[u8]>, String> {
     let bytes = fetch_picture(agent, config, picture, 64 * 1024)?;
     let dir = cache_home.join("oxideshelf/icons");
-    if let Ok(_lock) = store.acquire_lock() {
+    if let Ok(_lock) = store.acquire_lock_wait() {
         store::ensure_dir(&dir)?;
         store::atomic_write(&dir.join(format!("{}.png", id.0)), &bytes, 0o600)?;
     }
@@ -107,7 +107,7 @@ pub(crate) fn screenshots(
         } else {
             match fetch_picture(agent, config, picture, 1024 * 1024) {
                 Ok(bytes) => {
-                    if let Ok(_lock) = store.acquire_lock() {
+                    if let Ok(_lock) = store.acquire_lock_wait() {
                         if cache_size(&dir).saturating_add(bytes.len() as u64)
                             <= MAX_SCREENSHOT_CACHE
                         {

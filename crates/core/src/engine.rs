@@ -19,6 +19,12 @@ use std::{
     time::{Duration, Instant},
 };
 
+pub(crate) enum DispatchMessage {
+    Command(Command),
+    InstallDone(AppId),
+    Shutdown,
+}
+
 struct Shared {
     store: Store,
     data_home: PathBuf,
@@ -31,6 +37,8 @@ struct Shared {
     records: Mutex<BTreeMap<String, InstalledRecord>>,
     found: Mutex<BTreeMap<String, Option<String>>>,
     transfers: TransferGate,
+    warming_icons: AtomicBool,
+    warm_icons_again: AtomicBool,
     events: mpsc::Sender<Event>,
     wake: Arc<dyn Fn() + Send + Sync>,
 }
@@ -64,10 +72,13 @@ impl TransferGate {
             }
             active = self
                 .changed
-                .wait_timeout(active, Duration::from_millis(20))
-                .map_err(|_| "The network worker is unavailable")?
-                .0;
+                .wait(active)
+                .map_err(|_| "The network worker is unavailable")?;
         }
+    }
+    fn notify_all(&self) {
+        let _guard = self.active.lock();
+        self.changed.notify_all();
     }
 }
 struct TransferPermit<'a> {
@@ -118,11 +129,21 @@ fn start_with_network(
         records: Mutex::new(records),
         found: Mutex::new(BTreeMap::new()),
         transfers: TransferGate::new(),
+        warming_icons: AtomicBool::new(false),
+        warm_icons_again: AtomicBool::new(false),
         events,
         wake: Arc::from(wake),
     });
     let worker_shared = shared.clone();
-    thread::spawn(move || dispatch(worker_shared, receiver, records_result.err()));
+    let worker_commands = commands.clone();
+    thread::spawn(move || {
+        dispatch(
+            worker_shared,
+            receiver,
+            worker_commands,
+            records_result.err(),
+        )
+    });
     Engine {
         commands,
         events: Mutex::new(event_receiver),
@@ -146,7 +167,7 @@ impl Engine {
     }
     /// Never blocks.
     pub fn send(&self, command: Command) {
-        let _ = self.commands.send(command);
+        let _ = self.commands.send(DispatchMessage::Command(command));
     }
     /// Events since the last call. Never blocks.
     pub fn poll(&self) -> Vec<Event> {
@@ -154,6 +175,12 @@ impl Engine {
             .lock()
             .map(|rx| rx.try_iter().collect())
             .unwrap_or_default()
+    }
+}
+
+impl Drop for Engine {
+    fn drop(&mut self) {
+        let _ = self.commands.send(DispatchMessage::Shutdown);
     }
 }
 
@@ -179,12 +206,22 @@ fn sentence(message: &str) -> String {
     }
 }
 
-fn dispatch(shared: Arc<Shared>, receiver: mpsc::Receiver<Command>, startup_error: Option<String>) {
+fn dispatch(
+    shared: Arc<Shared>,
+    receiver: mpsc::Receiver<DispatchMessage>,
+    tx: mpsc::Sender<DispatchMessage>,
+    startup_error: Option<String>,
+) {
     if let Some(error) = startup_error {
         fail(&shared, None, error);
     }
-    if let Err(error) = shared.store.recover() {
-        fail(&shared, None, error);
+    match shared.store.recover() {
+        Ok(failures) => {
+            for (app, error) in failures {
+                fail(&shared, Some(app), error);
+            }
+        }
+        Err(error) => fail(&shared, None, error),
     }
     if let Ok(records) = shared.store.read() {
         if let Ok(mut state) = shared.records.lock() {
@@ -209,12 +246,10 @@ fn dispatch(shared: Arc<Shared>, receiver: mpsc::Receiver<Command>, startup_erro
         *state = found;
     }
     publish_catalog(&shared);
-    warm_icons(&shared);
-    let mut active: HashMap<AppId, (Arc<AtomicBool>, Arc<AtomicBool>, ureq::Agent)> =
-        HashMap::new();
+    spawn_warm_icons(&shared);
+    let mut active: HashMap<AppId, (Arc<AtomicBool>, ureq::Agent)> = HashMap::new();
     let mut pending = VecDeque::new();
     loop {
-        active.retain(|_, (_, done, _)| !done.load(Ordering::Acquire));
         while active.len() < MAX_ACTIVE_DOWNLOADS {
             let Some(command) = pending.pop_front() else {
                 break;
@@ -224,20 +259,37 @@ fn dispatch(shared: Arc<Shared>, receiver: mpsc::Receiver<Command>, startup_erro
                 continue;
             }
             let cancel = Arc::new(AtomicBool::new(false));
-            let done = Arc::new(AtomicBool::new(false));
             let agent = network::download_agent();
-            active.insert(id.clone(), (cancel.clone(), done.clone(), agent.clone()));
+            active.insert(id.clone(), (cancel.clone(), agent.clone()));
             let worker = shared.clone();
+            let done_tx = tx.clone();
             thread::spawn(move || {
+                struct FinishGuard {
+                    id: AppId,
+                    tx: mpsc::Sender<DispatchMessage>,
+                }
+                impl Drop for FinishGuard {
+                    fn drop(&mut self) {
+                        let _ = self.tx.send(DispatchMessage::InstallDone(self.id.clone()));
+                    }
+                }
+                let _finish = FinishGuard {
+                    id: id.clone(),
+                    tx: done_tx,
+                };
                 let updating = matches!(command, Command::Update { .. });
                 run_install(&worker, &id, cancel, updating, agent);
-                done.store(true, Ordering::Release);
             });
         }
-        match receiver.recv_timeout(Duration::from_millis(40)) {
-            Ok(Command::Cancel { app }) => {
-                if let Some((cancel, _, agent)) = active.get(&app) {
+        match receiver.recv() {
+            Ok(DispatchMessage::InstallDone(id)) => {
+                active.remove(&id);
+            }
+            Ok(DispatchMessage::Shutdown) | Err(_) => break,
+            Ok(DispatchMessage::Command(Command::Cancel { app })) => {
+                if let Some((cancel, agent)) = active.get(&app) {
                     cancel.store(true, Ordering::Release);
+                    shared.transfers.notify_all();
                     agent.clone().shutdown();
                 } else if let Some(pos) = pending
                     .iter()
@@ -246,7 +298,9 @@ fn dispatch(shared: Arc<Shared>, receiver: mpsc::Receiver<Command>, startup_erro
                     pending.remove(pos);
                 }
             }
-            Ok(command @ (Command::Install { .. } | Command::Update { .. })) => {
+            Ok(DispatchMessage::Command(
+                command @ (Command::Install { .. } | Command::Update { .. }),
+            )) => {
                 let id = action_id(&command).expect("install action id");
                 if !id.is_valid() {
                     fail(
@@ -268,19 +322,36 @@ fn dispatch(shared: Arc<Shared>, receiver: mpsc::Receiver<Command>, startup_erro
                     pending.push_back(command);
                 }
             }
-            Ok(Command::Refresh) => {
+            Ok(DispatchMessage::Command(Command::Refresh)) => {
                 let worker = shared.clone();
-                thread::spawn(move || refresh(&worker));
+                thread::spawn(move || {
+                    if refresh(&worker) {
+                        spawn_warm_icons(&worker);
+                    }
+                });
             }
-            Ok(Command::Remove { app }) => remove(&shared, app),
-            Ok(Command::Open { app }) => open(&shared, app),
-            Ok(Command::OpenUrl { url }) => open_url(&shared, &url),
-            Ok(Command::LoadScreenshots { app }) => {
+            Ok(DispatchMessage::Command(Command::Remove { app })) => {
+                if active.contains_key(&app)
+                    || pending
+                        .iter()
+                        .any(|cmd| action_id(cmd).as_ref() == Some(&app))
+                {
+                    fail(
+                        &shared,
+                        Some(app),
+                        "This app already has a file operation in progress; wait for it to finish",
+                    );
+                } else {
+                    let worker = shared.clone();
+                    thread::spawn(move || remove(&worker, app));
+                }
+            }
+            Ok(DispatchMessage::Command(Command::Open { app })) => open(&shared, app),
+            Ok(DispatchMessage::Command(Command::OpenUrl { url })) => open_url(&shared, &url),
+            Ok(DispatchMessage::Command(Command::LoadScreenshots { app })) => {
                 let worker = shared.clone();
                 thread::spawn(move || load_screenshots(&worker, app));
             }
-            Err(mpsc::RecvTimeoutError::Disconnected) => break,
-            Err(mpsc::RecvTimeoutError::Timeout) => {}
         }
     }
 }
@@ -308,6 +379,34 @@ fn publish_catalog(shared: &Shared) {
         shared,
         Event::Catalog(catalog.snapshot(&records, &found, &icons)),
     );
+}
+
+fn spawn_warm_icons(shared: &Arc<Shared>) {
+    shared.warm_icons_again.store(true, Ordering::Release);
+    if shared
+        .warming_icons
+        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+        .is_ok()
+    {
+        let worker = shared.clone();
+        thread::spawn(move || loop {
+            worker.warm_icons_again.store(false, Ordering::Release);
+            warm_icons(&worker);
+            if !worker.warm_icons_again.load(Ordering::Acquire) {
+                worker.warming_icons.store(false, Ordering::Release);
+                if !worker.warm_icons_again.load(Ordering::Acquire) {
+                    break;
+                }
+                if worker
+                    .warming_icons
+                    .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        });
+    }
 }
 
 fn warm_icons(shared: &Shared) {
@@ -388,7 +487,7 @@ fn load_screenshots(shared: &Shared, app: AppId) {
     }
 }
 
-fn refresh(shared: &Shared) {
+fn refresh(shared: &Shared) -> bool {
     let result = (|| {
         let bytes = {
             let _permit = shared.transfers.acquire(None)?;
@@ -396,10 +495,12 @@ fn refresh(shared: &Shared) {
             network::read_limited(response.response, MAX_CATALOG_BYTES as u64)?
         };
         let catalog = Catalog::parse(&bytes)?;
-        let _lock = shared.store.acquire_lock()?;
-        let cache_dir = shared.cache_home.join("oxideshelf");
-        store::ensure_dir(&cache_dir)?;
-        store::atomic_write(&cache_dir.join("catalog.json"), &bytes, 0o600)?;
+        {
+            let _lock = shared.store.acquire_lock_wait()?;
+            let cache_dir = shared.cache_home.join("oxideshelf");
+            store::ensure_dir(&cache_dir)?;
+            store::atomic_write(&cache_dir.join("catalog.json"), &bytes, 0o600)?;
+        }
         let mut found = BTreeMap::new();
         for app in &catalog.apps {
             if let Some(version) = process::find_external(app, &shared.locations) {
@@ -425,9 +526,12 @@ fn refresh(shared: &Shared) {
     match result {
         Ok(()) => {
             publish_catalog(shared);
-            warm_icons(shared);
+            true
         }
-        Err(_) => notify(shared, Event::Offline),
+        Err(_) => {
+            notify(shared, Event::Offline);
+            false
+        }
     }
 }
 
@@ -510,6 +614,7 @@ fn install(
     if cancel.load(Ordering::Acquire) {
         return Err("The download was canceled; the previous version is still available".into());
     }
+    let _app_lock = shared.store.acquire_app_lock(id)?;
     let prior = shared.store.read()?;
     let old = prior.get(&id.0).cloned();
     if updating && old.is_none() {
@@ -548,40 +653,47 @@ fn install(
     if cancel.load(Ordering::Acquire) {
         return Err("The download was canceled; the previous version is still available".into());
     }
-    let _permit = shared.transfers.acquire(Some(cancel))?;
-    let _lock = shared.store.acquire_lock()?;
-    let mut current = shared.store.read()?;
     let app_dir = shared.store.ensure_app_dir(id)?;
     let final_path = app_dir.join("app.AppImage");
     let temp_path = app_dir.join(".download.part");
-    let mut temp = OpenOptions::new().write(true).create_new(true).open(&temp_path).map_err(|_| "Oxideshelf could not create a temporary download file; close another launcher and try again")?;
-    let _temp_cleanup = TempCleanup(temp_path.clone());
-    store::set_mode(&temp_path, 0o600)?;
-    let result = download_to_file(shared, agent, &source, &asset, &mut temp, cancel);
-    let (digest, bytes) = match result {
-        Ok(value) => value,
-        Err(error) => {
-            drop(temp);
+    let expected = {
+        let _permit = shared.transfers.acquire(Some(cancel))?;
+        let mut temp = OpenOptions::new().write(true).create_new(true).open(&temp_path).map_err(|_| "Oxideshelf could not create a temporary download file; close another launcher and try again")?;
+        let _temp_cleanup = TempCleanup(temp_path.clone());
+        store::set_mode(&temp_path, 0o600)?;
+        let result = download_to_file(shared, agent, &source, &asset, &mut temp, cancel);
+        let (digest, bytes) = match result {
+            Ok(value) => value,
+            Err(error) => {
+                drop(temp);
+                let _ = fs::remove_file(&temp_path);
+                return Err(error);
+            }
+        };
+        temp.sync_all()
+            .map_err(|_| "Oxideshelf could not finish writing the download")?;
+        drop(temp);
+        if let Err(message) = validate_download_size(bytes, asset.size) {
             let _ = fs::remove_file(&temp_path);
-            return Err(error);
+            return Err(message);
         }
+        let expected = asset.sha256.as_deref().map(str::to_owned);
+        let expected = match expected {
+            Some(value) => value,
+            None => checksum_sha256(shared, &network::agent(), &source, &asset)?.ok_or(
+                "The catalog has no SHA-256 for this file; ask the project to publish one",
+            )?,
+        };
+        if !digest_matches(&digest, &expected) {
+            let _ = fs::remove_file(&temp_path);
+            return Err("The downloaded file did not match the published SHA-256; refresh the catalog and try again".into());
+        }
+        std::mem::forget(_temp_cleanup);
+        expected
     };
-    temp.sync_all()
-        .map_err(|_| "Oxideshelf could not finish writing the download")?;
-    drop(temp);
-    if let Err(message) = validate_download_size(bytes, asset.size) {
-        let _ = fs::remove_file(&temp_path);
-        return Err(message);
-    }
-    let expected = asset.sha256.as_deref().map(str::to_owned);
-    let expected = match expected {
-        Some(value) => value,
-        None => checksum_sha256(shared, &network::agent(), &source, &asset)?
-            .ok_or("The catalog has no SHA-256 for this file; ask the project to publish one")?,
-    };
-    if !digest_matches(&digest, &expected) {
-        let _ = fs::remove_file(&temp_path);
-        return Err("The downloaded file did not match the published SHA-256; refresh the catalog and try again".into());
+    let _temp_cleanup = TempCleanup(temp_path.clone());
+    if cancel.load(Ordering::Acquire) {
+        return Err("The download was canceled; the previous version is still available".into());
     }
     store::set_mode(&temp_path, 0o755)?;
     let version = source
@@ -597,6 +709,21 @@ fn install(
         sha256: expected,
         file: "app.AppImage".into(),
     };
+    let _global_lock = shared.store.acquire_lock_wait()?;
+    let mut current = shared.store.read()?;
+    let current_old = current.get(&id.0).cloned();
+    if updating && current_old.is_none() {
+        return Err("This app is not managed by Oxideshelf; install it before updating".into());
+    }
+    if !updating && current_old.is_some() {
+        return Err(
+            "This app is already managed by Oxideshelf; use Update to replace its release".into(),
+        );
+    }
+    if let Some(existing) = &current_old {
+        ensure_update_compatible(existing, &source)?;
+    }
+    let before_commit = current.clone();
     let old_path = app_dir.join(".previous.part");
     if match fs::symlink_metadata(&old_path) {
         Ok(_) => true,
@@ -640,12 +767,12 @@ fn install(
     }
     let menu_result = process::write_desktop(&shared.data_home, id, &source.app.name, &final_path);
     if let Err(error) = menu_result {
-        rollback(&prior);
+        rollback(&before_commit);
         return Err(error);
     }
     current.insert(id.0.clone(), record.clone());
     if let Err(error) = shared.store.write(&current) {
-        rollback(&prior);
+        rollback(&before_commit);
         return Err(error);
     }
     if has_previous {
@@ -867,7 +994,8 @@ fn remove(shared: &Shared, id: AppId) {
         },
     );
     let result = (|| {
-        let _lock = shared.store.acquire_lock()?;
+        let _app_lock = shared.store.acquire_app_lock(&id)?;
+        let _lock = shared.store.acquire_lock_wait()?;
         let mut records = shared.store.read()?;
         let Some(record) = records.get(&id.0).cloned() else {
             return Err("This app is not managed by Oxideshelf; remove it with the package manager that installed it".to_owned());
@@ -925,7 +1053,20 @@ fn remove(shared: &Shared, id: AppId) {
             );
             publish_catalog(shared);
         }
-        Err(e) => fail(shared, Some(id), e),
+        Err(e) => {
+            fail(shared, Some(id.clone()), e);
+            let state = shared
+                .records
+                .lock()
+                .ok()
+                .and_then(|records| records.get(&id.0).cloned())
+                .map(|r| AppState::Installed {
+                    version: Some(r.version),
+                    found: false,
+                })
+                .unwrap_or(AppState::NotInstalled);
+            notify(shared, Event::State { app: id, state });
+        }
     }
 }
 
@@ -962,7 +1103,20 @@ fn open(shared: &Shared, id: AppId) {
     })();
     match result {
         Ok(state) => notify(shared, Event::State { app: id, state }),
-        Err(e) => fail(shared, Some(id), e),
+        Err(e) => {
+            fail(shared, Some(id.clone()), e);
+            let state = shared
+                .records
+                .lock()
+                .ok()
+                .and_then(|records| records.get(&id.0).cloned())
+                .map(|r| AppState::Installed {
+                    version: Some(r.version),
+                    found: false,
+                })
+                .unwrap_or(AppState::NotInstalled);
+            notify(shared, Event::State { app: id, state });
+        }
     }
 }
 

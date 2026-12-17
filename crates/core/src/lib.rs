@@ -41,7 +41,7 @@ pub struct Screenshot {
 }
 
 pub struct Engine {
-    pub(crate) commands: std::sync::mpsc::Sender<Command>,
+    pub(crate) commands: std::sync::mpsc::Sender<engine::DispatchMessage>,
     pub(crate) events: std::sync::Mutex<std::sync::mpsc::Receiver<Event>>,
     pub(crate) initial: Snapshot,
 }

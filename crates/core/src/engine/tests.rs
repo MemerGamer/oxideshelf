@@ -56,6 +56,8 @@ fn harness(origin: Option<String>) -> Harness {
         records: Mutex::new(BTreeMap::new()),
         found: Mutex::new(BTreeMap::new()),
         transfers: TransferGate::new(),
+        warming_icons: AtomicBool::new(false),
+        warm_icons_again: AtomicBool::new(false),
         events,
         wake: Arc::new(|| {}),
     };
@@ -377,14 +379,14 @@ fn rule_04_crash_recovery_restores_the_installed_file_from_its_backup() {
     let replacement = final_path.with_file_name("replacement.part");
     fs::write(&replacement, b"new file before manifest commit").unwrap();
     fs::rename(&replacement, &final_path).unwrap();
-    h.shared.store.recover().unwrap();
+    assert!(h.shared.store.recover().unwrap().is_empty());
     assert_eq!(fs::read(final_path).unwrap(), b"old app image");
     assert!(!backup.exists());
 
     let removing = h.shared.store.app_dir(&id).unwrap().join(".remove.part");
     let final_path = h.shared.store.app_dir(&id).unwrap().join("app.AppImage");
     fs::rename(&final_path, &removing).unwrap();
-    h.shared.store.recover().unwrap();
+    assert!(h.shared.store.recover().unwrap().is_empty());
     assert_eq!(fs::read(final_path).unwrap(), b"old app image");
     assert!(!removing.exists());
 }
@@ -804,4 +806,604 @@ fn screenshot_cache_size_is_bounded_even_for_nested_files() {
     let file = fs::File::create(nested.join("sparse.png")).unwrap();
     file.set_len(media::MAX_SCREENSHOT_CACHE).unwrap();
     assert_eq!(media::cache_size(temp.path()), media::MAX_SCREENSHOT_CACHE);
+}
+
+fn app_entry_json(id: &str, name: &str, body: &[u8]) -> serde_json::Value {
+    let base: serde_json::Value = serde_json::from_slice(&fixture_json()).unwrap();
+    let mut entry = base["apps"][0].clone();
+    let digest = Sha256::digest(body)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>();
+    entry["catalog"]["id"] = id.into();
+    entry["catalog"]["name"] = name.into();
+    entry["catalog"]["repo"] = format!("example/{id}").into();
+    entry["catalog"]["install"][0]["asset"] = format!("^{id}-[0-9.]+\\.AppImage$").into();
+    entry["live"]["installs"][0]["name"] = format!("{id}-1.AppImage").into();
+    entry["live"]["installs"][0]["url"] =
+        format!("https://github.com/example/{id}/releases/download/v1/{id}-1.AppImage").into();
+    entry["live"]["installs"][0]["size"] = body.len().into();
+    entry["live"]["installs"][0]["sha256"] = digest.into();
+    entry
+}
+
+fn catalog_json_with_apps(generated_at: &str, apps: Vec<serde_json::Value>) -> Vec<u8> {
+    serde_json::to_vec(&serde_json::json!({
+        "schema_version": 1,
+        "generated_at": generated_at,
+        "apps": apps,
+    }))
+    .unwrap()
+}
+
+fn wait_for_event<F>(engine: &Engine, timeout: Duration, mut predicate: F) -> bool
+where
+    F: FnMut(&Event) -> bool,
+{
+    let until = Instant::now() + timeout;
+    while Instant::now() < until {
+        for event in engine.poll() {
+            if predicate(&event) {
+                return true;
+            }
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+    false
+}
+
+#[test]
+fn parallel_installs_both_succeed() {
+    let body_a = b"app-a-payload";
+    let body_b = b"app-b-payload";
+    let catalog_bytes = catalog_json_with_apps(
+        "2030-01-01T00:00:00Z",
+        vec![
+            app_entry_json("app-a", "App A", body_a),
+            app_entry_json("app-b", "App B", body_b),
+        ],
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let barrier = Arc::new(std::sync::Barrier::new(2));
+    let server = thread::spawn(move || {
+        let mut workers = Vec::new();
+        for _ in 0..2 {
+            let (mut stream, _) = listener.accept().unwrap();
+            let barrier = barrier.clone();
+            workers.push(thread::spawn(move || {
+                let mut req = [0u8; 2048];
+                let n = stream.read(&mut req).unwrap();
+                let head = String::from_utf8_lossy(&req[..n]);
+                let body: &[u8] = if head.contains("/app-a-") {
+                    body_a
+                } else {
+                    body_b
+                };
+                // Force both downloads to overlap in flight at the same time.
+                barrier.wait();
+                let resp =
+                    http_response("200 OK", "Content-Type: application/octet-stream\r\n", body);
+                let _ = stream.write_all(&resp);
+                let _ = stream.flush();
+            }));
+        }
+        for w in workers {
+            w.join().unwrap();
+        }
+    });
+
+    let temp = tempfile::tempdir().unwrap();
+    let data = temp.path().join("xdg-data");
+    let cache = temp.path().join("xdg-cache");
+    fs::create_dir_all(cache.join("oxideshelf")).unwrap();
+    fs::write(cache.join("oxideshelf/catalog.json"), catalog_bytes).unwrap();
+    let engine = start_with_test_origin(
+        Paths {
+            data_dir: data.clone(),
+            cache_dir: cache,
+        },
+        Box::new(|| {}),
+        origin,
+    );
+    engine.send(Command::Install {
+        app: AppId("app-a".into()),
+    });
+    engine.send(Command::Install {
+        app: AppId("app-b".into()),
+    });
+
+    let until = Instant::now() + Duration::from_secs(5);
+    let mut done_a = false;
+    let mut done_b = false;
+    while Instant::now() < until && !(done_a && done_b) {
+        for event in engine.poll() {
+            match event {
+                Event::State {
+                    app,
+                    state: AppState::Installed { found: false, .. },
+                } => {
+                    if app.0 == "app-a" {
+                        done_a = true;
+                    } else if app.0 == "app-b" {
+                        done_b = true;
+                    }
+                }
+                Event::Failed { message, .. } => panic!("unexpected failure: {message}"),
+                _ => {}
+            }
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+    assert!(done_a && done_b);
+    let records = Store::new(&data).read().unwrap();
+    assert!(records.contains_key("app-a"));
+    assert!(records.contains_key("app-b"));
+    server.join().unwrap();
+}
+
+#[test]
+fn refresh_and_remove_of_other_app_work_during_download() {
+    let body_a = b"slow-app-a-bytes";
+    let body_b = b"existing-app-b";
+    let initial_catalog = catalog_json_with_apps(
+        "2030-01-01T00:00:00Z",
+        vec![
+            app_entry_json("app-a", "App A", body_a),
+            app_entry_json("app-b", "App B", body_b),
+        ],
+    );
+    let refreshed_catalog = catalog_json_with_apps(
+        "2030-01-02T00:00:00Z",
+        vec![
+            app_entry_json("app-a", "App A", body_a),
+            app_entry_json("app-b", "App B", body_b),
+        ],
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let (dl_started_tx, dl_started_rx) = mpsc::channel();
+    let (release_tx, release_rx) = mpsc::channel();
+    let refreshed_for_server = refreshed_catalog.clone();
+    let server = thread::spawn(move || {
+        let mut workers = Vec::new();
+        let release_rx = Arc::new(Mutex::new(release_rx));
+        for _ in 0..2 {
+            let (mut stream, _) = listener.accept().unwrap();
+            let dl_started_tx = dl_started_tx.clone();
+            let release_rx = release_rx.clone();
+            let refreshed = refreshed_for_server.clone();
+            workers.push(thread::spawn(move || {
+                let mut req = [0u8; 2048];
+                let n = stream.read(&mut req).unwrap();
+                let head = String::from_utf8_lossy(&req[..n]);
+                if head.contains("/catalog.json") {
+                    let resp =
+                        http_response("200 OK", "Content-Type: application/json\r\n", &refreshed);
+                    let _ = stream.write_all(&resp);
+                    let _ = stream.flush();
+                } else {
+                    let header = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        body_a.len()
+                    );
+                    let _ = stream.write_all(header.as_bytes());
+                    let _ = stream.write_all(&body_a[..4]);
+                    let _ = stream.flush();
+                    let _ = dl_started_tx.send(());
+                    let _ = release_rx
+                        .lock()
+                        .unwrap()
+                        .recv_timeout(Duration::from_secs(5));
+                    let _ = stream.write_all(&body_a[4..]);
+                    let _ = stream.flush();
+                }
+            }));
+        }
+        for w in workers {
+            w.join().unwrap();
+        }
+    });
+
+    let temp = tempfile::tempdir().unwrap();
+    let data = temp.path().join("xdg-data");
+    let cache = temp.path().join("xdg-cache");
+    fs::create_dir_all(cache.join("oxideshelf")).unwrap();
+    fs::write(cache.join("oxideshelf/catalog.json"), initial_catalog).unwrap();
+
+    // Seed app-b as already installed.
+    let store = Store::new(&data);
+    let b_dir = store.ensure_app_dir(&AppId("app-b".into())).unwrap();
+    fs::write(b_dir.join("app.AppImage"), body_b).unwrap();
+    let b_hash = Sha256::digest(body_b)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>();
+    let mut records = BTreeMap::new();
+    records.insert(
+        "app-b".into(),
+        InstalledRecord {
+            version: "v1".into(),
+            released: Some("2026-12-17T00:00:00Z".into()),
+            repo: "example/app-b".into(),
+            signature: "GPG".into(),
+            sha256: b_hash,
+            file: "app.AppImage".into(),
+        },
+    );
+    store.write(&records).unwrap();
+
+    let engine = start_with_test_origin(
+        Paths {
+            data_dir: data.clone(),
+            cache_dir: cache,
+        },
+        Box::new(|| {}),
+        origin,
+    );
+    engine.send(Command::Install {
+        app: AppId("app-a".into()),
+    });
+    dl_started_rx.recv_timeout(Duration::from_secs(3)).unwrap();
+
+    // While app-a is actively downloading, refresh and remove app-b.
+    engine.send(Command::Refresh);
+    engine.send(Command::Remove {
+        app: AppId("app-b".into()),
+    });
+
+    let until = Instant::now() + Duration::from_secs(4);
+    let mut saw_refresh = false;
+    let mut saw_removed = false;
+    while Instant::now() < until && !(saw_refresh && saw_removed) {
+        for event in engine.poll() {
+            match event {
+                Event::Catalog(snap) if snap.generated_at == "2030-01-02T00:00:00Z" => {
+                    saw_refresh = true;
+                }
+                Event::State {
+                    app,
+                    state: AppState::NotInstalled,
+                } if app.0 == "app-b" => {
+                    saw_removed = true;
+                }
+                Event::Offline => panic!("refresh should not report Offline during download"),
+                Event::Failed { message, .. } => panic!("unexpected failure: {message}"),
+                _ => {}
+            }
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+    assert!(saw_refresh, "refresh did not complete during download");
+    assert!(
+        saw_removed,
+        "remove of app-b did not complete during download"
+    );
+
+    let _ = release_tx.send(());
+    assert!(wait_for_event(&engine, Duration::from_secs(3), |event| {
+        matches!(
+            event,
+            Event::State {
+                app,
+                state: AppState::Installed { found: false, .. }
+            } if app.0 == "app-a"
+        )
+    }));
+    let records = store.read().unwrap();
+    assert!(records.contains_key("app-a"));
+    assert!(!records.contains_key("app-b"));
+    server.join().unwrap();
+}
+
+#[test]
+fn second_engine_on_same_folder_does_not_disturb_running_download() {
+    let body_a = b"in-flight-download-body";
+    let catalog_bytes = catalog_json_with_apps(
+        "2030-01-01T00:00:00Z",
+        vec![app_entry_json("app-a", "App A", body_a)],
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let (started_tx, started_rx) = mpsc::channel();
+    let (release_tx, release_rx) = mpsc::channel();
+    let server = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut req = [0u8; 2048];
+        let _ = stream.read(&mut req);
+        let header = format!(
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            body_a.len()
+        );
+        let _ = stream.write_all(header.as_bytes());
+        let _ = stream.write_all(&body_a[..6]);
+        let _ = stream.flush();
+        let _ = started_tx.send(());
+        let _ = release_rx.recv_timeout(Duration::from_secs(5));
+        let _ = stream.write_all(&body_a[6..]);
+        let _ = stream.flush();
+    });
+
+    let temp = tempfile::tempdir().unwrap();
+    let data = temp.path().join("xdg-data");
+    let cache = temp.path().join("xdg-cache");
+    fs::create_dir_all(cache.join("oxideshelf")).unwrap();
+    fs::write(cache.join("oxideshelf/catalog.json"), catalog_bytes).unwrap();
+    let paths = Paths {
+        data_dir: data.clone(),
+        cache_dir: cache,
+    };
+
+    let engine1 = start_with_test_origin(paths.clone(), Box::new(|| {}), origin.clone());
+    engine1.send(Command::Install {
+        app: AppId("app-a".into()),
+    });
+    started_rx.recv_timeout(Duration::from_secs(3)).unwrap();
+    let part = Store::new(&data)
+        .app_dir(&AppId("app-a".into()))
+        .unwrap()
+        .join(".download.part");
+    assert!(part.is_file());
+
+    // Start a second engine on the exact same folders; its recover() must skip the locked app.
+    let engine2 = start_with_test_origin(paths, Box::new(|| {}), origin);
+    assert!(wait_for_event(&engine2, Duration::from_secs(3), |event| {
+        if let Event::Failed { message, .. } = event {
+            panic!("second engine failed on startup: {message}");
+        }
+        matches!(event, Event::Catalog(_))
+    }));
+    assert!(
+        part.is_file(),
+        "second engine removed active .download.part"
+    );
+
+    let _ = release_tx.send(());
+    assert!(wait_for_event(&engine1, Duration::from_secs(3), |event| {
+        if let Event::Failed { message, .. } = event {
+            panic!("first engine failed: {message}");
+        }
+        matches!(
+            event,
+            Event::State {
+                app,
+                state: AppState::Installed { found: false, .. }
+            } if app.0 == "app-a"
+        )
+    }));
+    assert_eq!(
+        fs::read(
+            Store::new(&data)
+                .app_dir(&AppId("app-a".into()))
+                .unwrap()
+                .join("app.AppImage")
+        )
+        .unwrap(),
+        body_a
+    );
+    server.join().unwrap();
+}
+
+#[test]
+fn transfer_gate_cancel_wakes_without_polling() {
+    let gate = Arc::new(TransferGate::new());
+    let mut permits = Vec::new();
+    for _ in 0..MAX_ACTIVE_DOWNLOADS {
+        permits.push(gate.acquire(None).unwrap());
+    }
+    let cancel = Arc::new(AtomicBool::new(false));
+    let waiter_gate = gate.clone();
+    let waiter_cancel = cancel.clone();
+    let waiter = thread::spawn(move || waiter_gate.acquire(Some(&waiter_cancel)).err());
+    thread::sleep(Duration::from_millis(20));
+    let started = Instant::now();
+    cancel.store(true, Ordering::Release);
+    gate.notify_all();
+    let err = waiter.join().unwrap().unwrap();
+    assert!(started.elapsed() < Duration::from_millis(100));
+    assert!(err.contains("canceled"));
+    drop(permits);
+}
+
+#[test]
+fn queued_third_install_starts_on_worker_completion_without_polling() {
+    let body_a = b"queued-a";
+    let body_b = b"queued-b";
+    let body_c = b"queued-c";
+    let catalog_bytes = catalog_json_with_apps(
+        "2030-01-01T00:00:00Z",
+        vec![
+            app_entry_json("app-a", "App A", body_a),
+            app_entry_json("app-b", "App B", body_b),
+            app_entry_json("app-c", "App C", body_c),
+        ],
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let mut workers = Vec::new();
+        for _ in 0..3 {
+            let (mut stream, _) = listener.accept().unwrap();
+            workers.push(thread::spawn(move || {
+                let mut req = [0u8; 2048];
+                let n = stream.read(&mut req).unwrap();
+                let head = String::from_utf8_lossy(&req[..n]);
+                let body: &[u8] = if head.contains("/app-a-") {
+                    body_a
+                } else if head.contains("/app-b-") {
+                    body_b
+                } else {
+                    body_c
+                };
+                let resp =
+                    http_response("200 OK", "Content-Type: application/octet-stream\r\n", body);
+                let _ = stream.write_all(&resp);
+                let _ = stream.flush();
+            }));
+        }
+        for w in workers {
+            w.join().unwrap();
+        }
+    });
+
+    let temp = tempfile::tempdir().unwrap();
+    let data = temp.path().join("xdg-data");
+    let cache = temp.path().join("xdg-cache");
+    fs::create_dir_all(cache.join("oxideshelf")).unwrap();
+    fs::write(cache.join("oxideshelf/catalog.json"), catalog_bytes).unwrap();
+    let engine = start_with_test_origin(
+        Paths {
+            data_dir: data.clone(),
+            cache_dir: cache,
+        },
+        Box::new(|| {}),
+        origin,
+    );
+    engine.send(Command::Install {
+        app: AppId("app-a".into()),
+    });
+    engine.send(Command::Install {
+        app: AppId("app-b".into()),
+    });
+    engine.send(Command::Install {
+        app: AppId("app-c".into()),
+    });
+
+    let until = Instant::now() + Duration::from_secs(5);
+    let mut done = std::collections::BTreeSet::new();
+    while Instant::now() < until && done.len() < 3 {
+        for event in engine.poll() {
+            match event {
+                Event::State {
+                    app,
+                    state: AppState::Installed { found: false, .. },
+                } => {
+                    done.insert(app.0);
+                }
+                Event::Failed { message, .. } => panic!("unexpected failure: {message}"),
+                _ => {}
+            }
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(done.len(), 3);
+    server.join().unwrap();
+}
+
+#[test]
+fn open_reacts_immediately_while_icon_warming_hangs() {
+    let png = png_bytes(96, 96);
+    let digest = media::picture_for_test("media/sample/icon.png", &png, 96, 96, "").sha256;
+    let mut value: serde_json::Value = serde_json::from_slice(&fixture_json()).unwrap();
+    value["generated_at"] = "2030-01-01T00:00:00Z".into();
+    value["apps"][0]["live"]["media"] = serde_json::json!({
+        "icon": {
+            "path": "media/sample/icon.png",
+            "sha256": digest,
+            "size": png.len(),
+            "width": 96,
+            "height": 96
+        },
+        "screenshots": []
+    });
+    let catalog_bytes = serde_json::to_vec(&value).unwrap();
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let (accepted_tx, accepted_rx) = mpsc::channel();
+    let (release_tx, release_rx) = mpsc::channel();
+    let server = thread::spawn(move || {
+        let Ok((mut stream, _)) = listener.accept() else {
+            return;
+        };
+        let mut req = [0u8; 2048];
+        let _ = stream.read(&mut req);
+        let _ = accepted_tx.send(());
+        let _ = release_rx.recv_timeout(Duration::from_secs(5));
+    });
+
+    let temp = tempfile::tempdir().unwrap();
+    let data = temp.path().join("xdg-data");
+    let cache = temp.path().join("xdg-cache");
+    fs::create_dir_all(cache.join("oxideshelf")).unwrap();
+    fs::write(cache.join("oxideshelf/catalog.json"), catalog_bytes).unwrap();
+    let engine = start_with_test_origin(
+        Paths {
+            data_dir: data,
+            cache_dir: cache,
+        },
+        Box::new(|| {}),
+        origin,
+    );
+
+    accepted_rx.recv_timeout(Duration::from_secs(3)).unwrap();
+    let started = Instant::now();
+    engine.send(Command::Open {
+        app: AppId("sample".into()),
+    });
+    assert!(wait_for_event(
+        &engine,
+        Duration::from_millis(250),
+        |event| { matches!(event, Event::Failed { app: Some(app), .. } if app.0 == "sample") }
+    ));
+    assert!(
+        started.elapsed() < Duration::from_millis(250),
+        "Open waited {:?}",
+        started.elapsed()
+    );
+    let _ = release_tx.send(());
+    server.join().unwrap();
+}
+
+#[test]
+fn recover_handles_each_app_separately_and_reports_the_damaged_one() {
+    let h = harness(None);
+    let broken_id = AppId("broken-app".into());
+    let healthy_id = AppId("healthy-app".into());
+    let broken_dir = h.shared.store.ensure_app_dir(&broken_id).unwrap();
+    let healthy_dir = h.shared.store.ensure_app_dir(&healthy_id).unwrap();
+
+    fs::write(broken_dir.join("app.AppImage"), b"corrupt current").unwrap();
+    fs::write(broken_dir.join(".previous.part"), b"corrupt backup").unwrap();
+
+    fs::write(healthy_dir.join("app.AppImage"), b"new uncommitted").unwrap();
+    fs::write(healthy_dir.join(".previous.part"), b"good old release").unwrap();
+    let good_hash = Sha256::digest(b"good old release")
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>();
+
+    let mut records = BTreeMap::new();
+    records.insert(
+        broken_id.0.clone(),
+        InstalledRecord {
+            version: "v1".into(),
+            released: None,
+            repo: "example/broken".into(),
+            signature: "GPG".into(),
+            sha256: "a".repeat(64),
+            file: "app.AppImage".into(),
+        },
+    );
+    records.insert(
+        healthy_id.0.clone(),
+        InstalledRecord {
+            version: "v1".into(),
+            released: None,
+            repo: "example/healthy".into(),
+            signature: "GPG".into(),
+            sha256: good_hash,
+            file: "app.AppImage".into(),
+        },
+    );
+    h.shared.store.write(&records).unwrap();
+
+    let failures = h.shared.store.recover().unwrap();
+    assert_eq!(failures.len(), 1);
+    assert_eq!(failures[0].0, broken_id);
+    assert_eq!(
+        fs::read(healthy_dir.join("app.AppImage")).unwrap(),
+        b"good old release"
+    );
+    assert!(!healthy_dir.join(".previous.part").exists());
 }
