@@ -2,6 +2,12 @@
 
 Oxideshelf is a curated list of Rust alternatives to Microsoft apps on Linux. Browse the [catalog](https://memergamer.github.io/oxideshelf/).
 
+## Desktop launcher
+
+The Linux desktop launcher (`crates/app`) browses the catalog offline-first and installs, updates, opens, and removes supported AppImage builds without root access.
+
+![Oxideshelf desktop launcher showing the catalog list and app details](docs/images/launcher-details.png)
+
 ## Add an app
 
 Create `catalog/<id>.toml` using the format in [AGENTS.md](AGENTS.md). Check every field against the project's source and release metadata. Keep descriptions plain and include known limitations. Do not list an app until it meets the inclusion rules.

@@ -1,0 +1,731 @@
+use crate::{
+    engine::{AppId, AppState, Command, Entry, ManualChoice, Offer, Snapshot},
+    fonts,
+    media::{decode_png, IconAtlas, ScreenshotGallery, MAX_ICON_BYTES},
+    model::{AppModel, FilterKind, PrimaryAction, ShelfRow, ALL_CATEGORIES},
+    theme::{apply_theme, category_tile, contrast_ratio, ThemeMode, DARK_PALETTE, LIGHT_PALETTE},
+    ui::{draw_app, handle_keyboard, LayoutReport},
+};
+use chrono::NaiveDate;
+use egui::{Event, Key, Modifiers, Pos2, RawInput, Rect, Vec2};
+use oxideshelf_catalog::{
+    Account, App, Arch, Category, Install, InstallKind, Signature, Status, Verify,
+};
+
+fn sample_app(
+    id: &str,
+    name: &str,
+    replaces: &[&str],
+    category: Category,
+    summary: &str,
+    status: Status,
+) -> App {
+    App {
+        id: id.into(),
+        name: name.into(),
+        replaces: replaces.iter().map(|s| (*s).into()).collect(),
+        category,
+        summary: summary.into(),
+        repo: format!("example/{id}"),
+        homepage: Some(format!("https://example.org/{id}")),
+        license: "MIT".into(),
+        status,
+        status_reason: "Sample status reason for testing.".into(),
+        account: Account::None,
+        caveats: vec!["Sample caveat for testing.".into()],
+        checked: NaiveDate::from_ymd_opt(2026, 12, 17).expect("valid date"),
+        verify: Verify {
+            checksums: Some("SHA256SUMS.txt".into()),
+            signature: Signature::None,
+            signature_note: String::new(),
+        },
+        install: vec![Install {
+            kind: InstallKind::Appimage,
+            arch: Arch::X86_64,
+            asset: Some(format!("^{id}-[0-9.]+\\.AppImage$")),
+            package: None,
+        }],
+    }
+}
+
+fn sample_snapshot() -> Snapshot {
+    Snapshot {
+        generated_at: "2026-12-17T12:00:00Z".into(),
+        entries: vec![
+            Entry {
+                app: sample_app(
+                    "wordcraft",
+                    "WordCraft",
+                    &["Microsoft Word"],
+                    Category::Office,
+                    "Word processor in Rust with docx support.",
+                    Status::Early,
+                ),
+                version: Some("v0.21.0".into()),
+                released: Some("2026-12-10T10:00:00Z".into()),
+                stars: Some(1200),
+                problems: Vec::new(),
+                icon: None,
+                offer: Offer::Managed {
+                    version: "v0.21.0".into(),
+                    size: 48_000_000,
+                },
+                state: AppState::Installed {
+                    version: Some("v0.21.0".into()),
+                    found: false,
+                },
+            },
+            Entry {
+                app: sample_app(
+                    "docwrite",
+                    "DocWrite",
+                    &["Microsoft Word"],
+                    Category::Office,
+                    "Minimal writer for Word documents.",
+                    Status::Usable,
+                ),
+                version: Some("v1.2.0".into()),
+                released: Some("2026-12-01T10:00:00Z".into()),
+                stars: Some(300),
+                problems: Vec::new(),
+                icon: None,
+                offer: Offer::Managed {
+                    version: "v1.2.0".into(),
+                    size: 18_000_000,
+                },
+                state: AppState::NotInstalled,
+            },
+            Entry {
+                app: sample_app(
+                    "rusty-teams",
+                    "Rusty Teams",
+                    &["Microsoft Teams"],
+                    Category::Chat,
+                    "Native desktop client for Teams chat.",
+                    Status::Early,
+                ),
+                version: Some("v0.10.1".into()),
+                released: Some("2026-12-14T10:00:00Z".into()),
+                stars: Some(900),
+                problems: Vec::new(),
+                icon: None,
+                offer: Offer::Managed {
+                    version: "v0.10.1".into(),
+                    size: 62_000_000,
+                },
+                state: AppState::UpdateAvailable {
+                    installed: "v0.9.4".into(),
+                    available: "v0.10.1".into(),
+                },
+            },
+            Entry {
+                app: sample_app(
+                    "gridcraft",
+                    "GridCraft",
+                    &["Microsoft Excel"],
+                    Category::Office,
+                    "Spreadsheet editor with xlsx support.",
+                    Status::Usable,
+                ),
+                version: Some("v0.18.0".into()),
+                released: Some("2026-12-08T10:00:00Z".into()),
+                stars: Some(740),
+                problems: Vec::new(),
+                icon: None,
+                offer: Offer::Managed {
+                    version: "v0.18.0".into(),
+                    size: 41_000_000,
+                },
+                state: AppState::Installed {
+                    version: Some("v0.18.0".into()),
+                    found: true,
+                },
+            },
+            Entry {
+                app: sample_app(
+                    "mailcraft",
+                    "MailCraft",
+                    &["Microsoft Outlook"],
+                    Category::Mail,
+                    "Email client built in Rust.",
+                    Status::Experimental,
+                ),
+                version: Some("v0.5.0".into()),
+                released: None,
+                stars: None,
+                problems: Vec::new(),
+                icon: None,
+                offer: Offer::Manual {
+                    choices: vec![ManualChoice {
+                        label: "AUR".into(),
+                        command: Some("yay -S mailcraft-bin".into()),
+                        url: "https://aur.archlinux.org/packages/mailcraft-bin".into(),
+                    }],
+                },
+                state: AppState::NotInstalled,
+            },
+            Entry {
+                app: sample_app(
+                    "tetheron",
+                    "Tetheron",
+                    &["Microsoft Phone Link"],
+                    Category::System,
+                    "Phone sync utility.",
+                    Status::Experimental,
+                ),
+                version: Some("v0.2.0".into()),
+                released: None,
+                stars: None,
+                problems: Vec::new(),
+                icon: None,
+                offer: Offer::Unavailable,
+                state: AppState::NotInstalled,
+            },
+        ],
+    }
+}
+
+#[test]
+fn filtering_by_search_and_sidebar_filters() {
+    let mut model = AppModel::new(sample_snapshot(), Some(ThemeMode::Light));
+    assert_eq!(model.counts.all, 6);
+    assert_eq!(model.counts.installed, 3); // wordcraft + gridcraft (found) + rusty-teams (update)
+    assert_eq!(model.counts.updates, 1);
+    assert_eq!(model.counts.for_category(Category::Office), 3);
+
+    model.set_filter(FilterKind::Installed);
+    assert_eq!(model.visible_entries.len(), 3);
+
+    model.set_filter(FilterKind::Updates);
+    assert_eq!(model.visible_entries.len(), 1);
+    assert_eq!(
+        model.entries[model.visible_entries[0]].entry.app.id,
+        "rusty-teams"
+    );
+
+    model.set_filter(FilterKind::Category(Category::Office));
+    assert_eq!(model.visible_entries.len(), 3);
+
+    model.set_filter(FilterKind::All);
+    model.set_search("WORD docx".into());
+    assert_eq!(model.visible_entries.len(), 1);
+    assert_eq!(
+        model.entries[model.visible_entries[0]].entry.app.id,
+        "wordcraft"
+    );
+
+    model.set_search("teams".into());
+    assert_eq!(model.visible_entries.len(), 1);
+    assert_eq!(
+        model.entries[model.visible_entries[0]].entry.app.id,
+        "rusty-teams"
+    );
+
+    model.set_search("nonexistent-xyz".into());
+    assert!(model.visible_entries.is_empty());
+    assert!(model.rows.is_empty());
+}
+
+#[test]
+fn grouping_by_replaced_microsoft_product() {
+    let model = AppModel::new(sample_snapshot(), Some(ThemeMode::Light));
+
+    let headers: Vec<(&str, usize)> = model
+        .rows
+        .iter()
+        .filter_map(|r| match r {
+            ShelfRow::GroupHeader { title, count } => Some((title.as_str(), *count)),
+            ShelfRow::AppCard { .. } => None,
+        })
+        .collect();
+
+    assert_eq!(
+        headers,
+        vec![
+            ("Microsoft Excel", 1),
+            ("Microsoft Outlook", 1),
+            ("Microsoft Phone Link", 1),
+            ("Microsoft Teams", 1),
+            ("Microsoft Word", 2),
+        ]
+    );
+
+    // Within Microsoft Word, DocWrite comes alphabetically before WordCraft
+    let word_pos = model
+        .rows
+        .iter()
+        .position(|r| matches!(r, ShelfRow::GroupHeader { title, .. } if title == "Microsoft Word"))
+        .expect("Microsoft Word group");
+    let first_card = match model.rows[word_pos + 1] {
+        ShelfRow::AppCard { entry_idx } => &model.entries[entry_idx].entry.app.id,
+        _ => panic!("expected AppCard"),
+    };
+    let second_card = match model.rows[word_pos + 2] {
+        ShelfRow::AppCard { entry_idx } => &model.entries[entry_idx].entry.app.id,
+        _ => panic!("expected AppCard"),
+    };
+    assert_eq!(first_card, "docwrite");
+    assert_eq!(second_card, "wordcraft");
+}
+
+#[test]
+fn primary_button_matches_every_app_state() {
+    let base_app = sample_app(
+        "demo",
+        "Demo",
+        &["Microsoft Word"],
+        Category::Office,
+        "Demo app.",
+        Status::Usable,
+    );
+    let make = |offer: Offer, state: AppState| Entry {
+        app: base_app.clone(),
+        version: Some("v1.0.0".into()),
+        released: None,
+        stars: None,
+        problems: Vec::new(),
+        icon: None,
+        offer,
+        state,
+    };
+
+    let managed = || Offer::Managed {
+        version: "v1.0.0".into(),
+        size: 10_000_000,
+    };
+    let manual = || Offer::Manual {
+        choices: vec![ManualChoice {
+            label: "AUR".into(),
+            command: Some("yay -S demo".into()),
+            url: "https://example.org".into(),
+        }],
+    };
+
+    let a_install = PrimaryAction::for_entry(&make(managed(), AppState::NotInstalled));
+    assert_eq!(a_install, PrimaryAction::Install);
+    assert_eq!(a_install.label(), "Install");
+    assert!(a_install.is_primary());
+    assert!(a_install.is_enabled());
+
+    let a_manual = PrimaryAction::for_entry(&make(manual(), AppState::NotInstalled));
+    assert_eq!(a_manual, PrimaryAction::HowToInstall);
+    assert_eq!(a_manual.label(), "How to install");
+    assert!(a_manual.is_enabled());
+
+    let a_unavail = PrimaryAction::for_entry(&make(Offer::Unavailable, AppState::NotInstalled));
+    assert_eq!(a_unavail, PrimaryAction::Unavailable);
+    assert_eq!(a_unavail.label(), "No build");
+    assert!(!a_unavail.is_enabled());
+
+    let a_open = PrimaryAction::for_entry(&make(
+        managed(),
+        AppState::Installed {
+            version: Some("v1.0.0".into()),
+            found: false,
+        },
+    ));
+    assert_eq!(a_open, PrimaryAction::Open);
+    assert_eq!(a_open.label(), "Open");
+
+    let a_found = PrimaryAction::for_entry(&make(
+        managed(),
+        AppState::Installed {
+            version: None,
+            found: true,
+        },
+    ));
+    assert_eq!(a_found, PrimaryAction::Open);
+
+    let a_update = PrimaryAction::for_entry(&make(
+        managed(),
+        AppState::UpdateAvailable {
+            installed: "v0.9.0".into(),
+            available: "v1.0.0".into(),
+        },
+    ));
+    assert_eq!(a_update, PrimaryAction::Update);
+    assert_eq!(a_update.label(), "Update");
+    assert!(a_update.is_primary());
+
+    let a_dl = PrimaryAction::for_entry(&make(
+        managed(),
+        AppState::Downloading {
+            done: 500,
+            total: 1000,
+        },
+    ));
+    assert_eq!(a_dl.label(), "50% · Cancel");
+    assert_eq!(a_dl.progress_fraction(), Some(0.5));
+    assert!(a_dl.is_enabled());
+
+    let a_check = PrimaryAction::for_entry(&make(managed(), AppState::Checking));
+    assert_eq!(a_check.label(), "Checking…");
+    assert_eq!(a_check.progress_fraction(), Some(1.0));
+    assert!(!a_check.is_enabled());
+
+    let a_remove = PrimaryAction::for_entry(&make(managed(), AppState::Removing));
+    assert_eq!(a_remove.label(), "Removing…");
+    assert!(!a_remove.is_enabled());
+}
+
+#[test]
+fn keyboard_shortcuts_and_navigation() {
+    let ctx = egui::Context::default();
+    fonts::install_fonts(&ctx);
+    let icons = IconAtlas::default();
+    let mut gallery = ScreenshotGallery::Idle;
+    let mut model = AppModel::new(sample_snapshot(), Some(ThemeMode::Light));
+
+    let run_events = |model: &mut AppModel, gallery: &mut ScreenshotGallery, events: Vec<Event>| {
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1040.0, 700.0))),
+            events,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            handle_keyboard(ui.ctx(), model);
+            draw_app(ui, model, &icons, gallery, ThemeMode::Light, None);
+        });
+        out.textures_delta.clear();
+    };
+
+    // Typing anywhere starts a search
+    run_events(&mut model, &mut gallery, vec![Event::Text("w".into())]);
+    assert_eq!(model.search, "w");
+
+    // Escape clears search first
+    run_events(
+        &mut model,
+        &mut gallery,
+        vec![Event::Key {
+            key: Key::Escape,
+            physical_key: Some(Key::Escape),
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }],
+    );
+    assert!(model.search.is_empty());
+
+    // ArrowDown focuses first item, ArrowDown again moves to second, Enter opens details
+    run_events(
+        &mut model,
+        &mut gallery,
+        vec![Event::Key {
+            key: Key::ArrowDown,
+            physical_key: Some(Key::ArrowDown),
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }],
+    );
+    let first_id = model.focused_id.clone().expect("focused first");
+    run_events(
+        &mut model,
+        &mut gallery,
+        vec![Event::Key {
+            key: Key::ArrowDown,
+            physical_key: Some(Key::ArrowDown),
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }],
+    );
+    let second_id = model.focused_id.clone().expect("focused second");
+    assert_ne!(first_id, second_id);
+
+    run_events(
+        &mut model,
+        &mut gallery,
+        vec![Event::Key {
+            key: Key::Enter,
+            physical_key: Some(Key::Enter),
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }],
+    );
+    assert_eq!(model.selected_id, Some(second_id.clone()));
+    // Opening details requests screenshots for the selected app
+    let open_cmds = model.drain_commands();
+    assert!(open_cmds
+        .iter()
+        .any(|c| matches!(c, Command::LoadScreenshots { app } if app == &second_id)));
+
+    // Escape closes details when search is empty and marks screenshots for release
+    run_events(
+        &mut model,
+        &mut gallery,
+        vec![Event::Key {
+            key: Key::Escape,
+            physical_key: Some(Key::Escape),
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }],
+    );
+    assert!(model.selected_id.is_none());
+    assert!(model.screenshots_cleared);
+
+    // Ctrl+R sends Command::Refresh
+    run_events(
+        &mut model,
+        &mut gallery,
+        vec![Event::Key {
+            key: Key::R,
+            physical_key: Some(Key::R),
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::COMMAND,
+        }],
+    );
+    let cmds = model.drain_commands();
+    assert!(cmds.iter().any(|c| matches!(c, Command::Refresh)));
+
+    // Ctrl+F requests search focus
+    run_events(
+        &mut model,
+        &mut gallery,
+        vec![Event::Key {
+            key: Key::F,
+            physical_key: Some(Key::F),
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::COMMAND,
+        }],
+    );
+    // Focus request is consumed by draw_app on the same frame and focuses search_input
+    assert!(ctx.egui_wants_keyboard_input());
+
+    // Ctrl+Q requests quit
+    run_events(
+        &mut model,
+        &mut gallery,
+        vec![Event::Key {
+            key: Key::Q,
+            physical_key: Some(Key::Q),
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::COMMAND,
+        }],
+    );
+    assert!(model.quit_requested);
+}
+
+#[test]
+fn layout_from_480px_wide_has_no_overlap() {
+    let ctx = egui::Context::default();
+    fonts::install_fonts(&ctx);
+    apply_theme(&ctx, ThemeMode::Light, true);
+    let icons = IconAtlas::default();
+
+    for &(width, with_selection) in &[
+        (480.0_f32, false),
+        (480.0, true),
+        (640.0, false),
+        (640.0, true),
+        (860.0, true),
+        (1040.0, false),
+        (1040.0, true),
+    ] {
+        let mut model = AppModel::new(sample_snapshot(), Some(ThemeMode::Light));
+        let mut gallery = ScreenshotGallery::Idle;
+        if with_selection {
+            let id = AppId("wordcraft".into());
+            model.select_app(Some(id.clone()));
+            gallery.start_loading(id);
+        }
+
+        let viewport = Rect::from_min_size(Pos2::ZERO, Vec2::new(width, 700.0));
+        let mut report = LayoutReport::default();
+
+        // Run two passes so egui settles panel sizes
+        for _ in 0..2 {
+            report = LayoutReport::default();
+            let input = RawInput {
+                screen_rect: Some(viewport),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                draw_app(
+                    ui,
+                    &mut model,
+                    &icons,
+                    &mut gallery,
+                    ThemeMode::Light,
+                    Some(&mut report),
+                );
+            });
+            out.textures_delta.clear();
+        }
+
+        // Check sidebar vs list vs detail panel never overlap
+        if let (Some(sb), Some(list)) = (report.sidebar_rect, report.list_rect) {
+            assert!(
+                sb.right() <= list.left() + 0.5,
+                "sidebar overlaps list at width {width}: {sb:?} vs {list:?}"
+            );
+        }
+        if let (Some(list), Some(det)) = (report.list_rect, report.detail_rect) {
+            assert!(
+                list.right() <= det.left() + 0.5,
+                "list overlaps detail panel at width {width}: {list:?} vs {det:?}"
+            );
+        }
+        if let Some(det) = report.detail_rect {
+            assert!(
+                det.left() >= -0.5 && det.right() <= width + 0.5,
+                "detail panel overflows viewport at width {width}: {det:?}"
+            );
+        }
+
+        // Check visible cards fit inside viewport and never overlap each other
+        for (i, card) in report.card_rects.iter().enumerate() {
+            assert!(
+                card.left() >= -0.5 && card.right() <= width + 0.5,
+                "card {i} overflows width {width}: {card:?}"
+            );
+            let btn = report.button_rects[i];
+            assert!(
+                btn.left() >= card.left() && btn.right() <= card.right(),
+                "action button {i} overflows card at width {width}: btn={btn:?} card={card:?}"
+            );
+            for (j, other) in report.card_rects.iter().enumerate().skip(i + 1) {
+                assert!(
+                    !card.intersects(*other),
+                    "cards {i} and {j} overlap at width {width}: {card:?} vs {other:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn both_themes_meet_wcag_aa_text_contrast() {
+    for (mode, p) in [
+        (ThemeMode::Light, &LIGHT_PALETTE),
+        (ThemeMode::Dark, &DARK_PALETTE),
+    ] {
+        let pairs = [
+            ("ink on bg", p.ink, p.bg),
+            ("ink on sidebar", p.ink, p.sidebar),
+            ("ink on surface", p.ink, p.surface),
+            ("ink on surface_hover", p.ink, p.surface_hover),
+            ("ink on surface_selected", p.ink, p.surface_selected),
+            ("ink on input_bg", p.ink, p.input_bg),
+            ("ink_muted on bg", p.ink_muted, p.bg),
+            ("ink_muted on sidebar", p.ink_muted, p.sidebar),
+            ("ink_muted on surface", p.ink_muted, p.surface),
+            ("ink_muted on surface_hover", p.ink_muted, p.surface_hover),
+            (
+                "ink_muted on surface_selected",
+                p.ink_muted,
+                p.surface_selected,
+            ),
+            ("accent_on on accent", p.accent_on, p.accent),
+            ("accent_on on accent_hover", p.accent_on, p.accent_hover),
+            ("accent_on on accent_pressed", p.accent_on, p.accent_pressed),
+            ("accent_link on surface", p.accent_link, p.surface),
+            ("accent_link on bg", p.accent_link, p.bg),
+            (
+                "accent_soft_ink on accent_soft",
+                p.accent_soft_ink,
+                p.accent_soft,
+            ),
+            (
+                "button_secondary_ink on button_secondary_bg",
+                p.button_secondary_ink,
+                p.button_secondary_bg,
+            ),
+            (
+                "button_secondary_ink on button_secondary_hover",
+                p.button_secondary_ink,
+                p.button_secondary_hover,
+            ),
+            (
+                "button_disabled_ink on button_disabled_bg",
+                p.button_disabled_ink,
+                p.button_disabled_bg,
+            ),
+            (
+                "progress_ink on progress_track",
+                p.progress_ink,
+                p.progress_track,
+            ),
+            (
+                "progress_ink on progress_fill",
+                p.progress_ink,
+                p.progress_fill,
+            ),
+            (
+                "badge_usable_ink on badge_usable_bg",
+                p.badge_usable_ink,
+                p.badge_usable_bg,
+            ),
+            (
+                "badge_early_ink on badge_early_bg",
+                p.badge_early_ink,
+                p.badge_early_bg,
+            ),
+            (
+                "badge_exp_ink on badge_exp_bg",
+                p.badge_exp_ink,
+                p.badge_exp_bg,
+            ),
+            ("info_ink on info_bg", p.info_ink, p.info_bg),
+            ("danger_on on danger", p.danger_on, p.danger),
+            ("danger_ink on danger_soft", p.danger_ink, p.danger_soft),
+        ];
+
+        for (label, fg, bg) in pairs {
+            let ratio = contrast_ratio(fg, bg);
+            assert!(
+                ratio >= 4.5,
+                "{mode:?} theme contrast failed for {label}: {ratio:.2}:1 (minimum 4.5:1)"
+            );
+        }
+
+        for cat in ALL_CATEGORIES {
+            let tile = category_tile(mode, cat);
+            let ratio = contrast_ratio(tile.fg, tile.bg);
+            assert!(
+                ratio >= 4.5,
+                "{mode:?} theme letter tile contrast failed for {cat:?}: {ratio:.2}:1 (minimum 4.5:1)"
+            );
+        }
+    }
+}
+
+#[test]
+fn icon_atlas_decodes_png_and_enforces_limits() {
+    let mut png_bytes = Vec::new();
+    {
+        let mut enc = png::Encoder::new(&mut png_bytes, 4, 4);
+        enc.set_color(png::ColorType::Rgba);
+        enc.set_depth(png::BitDepth::Eight);
+        let mut writer = enc.write_header().expect("png header");
+        writer
+            .write_image_data(&[200u8; 4 * 4 * 4])
+            .expect("png data");
+    }
+
+    // Valid PNG decodes cleanly
+    let img = decode_png(&png_bytes, MAX_ICON_BYTES).expect("decode valid png");
+    assert_eq!(img.resolution(), [4, 4]);
+
+    // Malformed or oversized buffers are rejected
+    assert!(decode_png(b"not a png", MAX_ICON_BYTES).is_none());
+    assert!(decode_png(&vec![0u8; MAX_ICON_BYTES + 1], MAX_ICON_BYTES).is_none());
+
+    // IconAtlas packs into one texture and exposes UV lookup
+    let ctx = egui::Context::default();
+    let mut atlas = IconAtlas::default();
+    atlas.seed_from_pngs(std::iter::once((
+        "wordcraft".to_owned(),
+        std::sync::Arc::from(png_bytes),
+    )));
+    assert_eq!(atlas.len(), 1);
+    atlas.ensure_uploaded(&ctx);
+    assert!(atlas.lookup("wordcraft").is_some());
+    assert!(atlas.lookup("missing").is_none());
+}

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.memergamer.oxideshelf</id>
+  <name>Oxideshelf</name>
+  <summary>Browse and manage Rust alternatives to Microsoft apps on Linux</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.memergamer">
+    <name>Oxideshelf Contributors</name>
+  </developer>
+  <description>
+    <p>Oxideshelf is a desktop launcher for a curated catalog of open-source Rust alternatives to Microsoft apps on Linux. It groups apps by the Microsoft product they replace and lets you install, update, open, and remove supported AppImage builds without root access.</p>
+    <p>Each entry lists its development status, known caveats, account requirements, licence, and verification details.</p>
+  </description>
+  <launchable type="desktop-id">oxideshelf.desktop</launchable>
+  <url type="homepage">https://memergamer.github.io/oxideshelf/</url>
+  <url type="vcs-browser">https://github.com/MemerGamer/oxideshelf</url>
+  <url type="bugtracker">https://github.com/MemerGamer/oxideshelf/issues</url>
+  <categories>
+    <category>Utility</category>
+  </categories>
+  <content_rating type="oars-1.1" />
+  <provides>
+    <binary>oxideshelf</binary>
+  </provides>
+  <releases>
+    <release version="0.1.0" date="2026-12-17">
+      <description>
+        <p>Initial release of the Oxideshelf desktop launcher.</p>
+      </description>
+    </release>
+  </releases>
+</component>

@@ -10,13 +10,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install Linux desktop build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config \
+            libfontconfig1-dev \
+            libgl1-mesa-dev \
+            libwayland-dev \
+            libx11-dev \
+            libxcb-render0-dev \
+            libxcb-shape0-dev \
+            libxcb-xfixes0-dev \
+            libxkbcommon-dev \
+            desktop-file-utils \
+            appstream
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: stable
           components: rustfmt, clippy
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo clippy -p oxideshelf --all-targets --features demo -- -D warnings
       - run: cargo test --workspace
+      - run: cargo test -p oxideshelf --features demo
+      - run: desktop-file-validate data/oxideshelf.desktop
+      - run: appstreamcli validate --no-net data/io.github.memergamer.oxideshelf.metainfo.xml
       - run: cargo run -p xtask -- check
       - run: cargo run -p xtask -- site
         if: always()
