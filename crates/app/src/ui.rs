@@ -37,8 +37,12 @@ pub struct LayoutReport {
     pub top_bar_rect: Option<Rect>,
     pub list_rect: Option<Rect>,
     pub detail_rect: Option<Rect>,
+    pub hero_screenshot_rect: Option<Rect>,
+    pub lightbox_rect: Option<Rect>,
     pub card_rects: Vec<Rect>,
     pub button_rects: Vec<Rect>,
+    pub secondary_button_rects: Vec<(usize, Rect)>,
+    pub update_all_rect: Option<Rect>,
 }
 
 pub fn active_theme(ctx: &egui::Context, model: &AppModel) -> ThemeMode {
@@ -53,12 +57,25 @@ pub fn active_theme(ctx: &egui::Context, model: &AppModel) -> ThemeMode {
 
 pub fn handle_keyboard(ctx: &egui::Context, model: &mut AppModel) {
     let wants_text = ctx.egui_wants_keyboard_input();
+    let non_text_widget_focused = !wants_text && ctx.memory(|m| m.focused().is_some());
     let mut should_close = false;
 
     ctx.input_mut(|input| {
         if input.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Q)) {
             model.quit_requested = true;
             should_close = true;
+            return;
+        }
+        if model.screenshot_lightbox_open {
+            if input.consume_key(Modifiers::NONE, Key::Escape) {
+                model.close_lightbox();
+            }
+            if input.consume_key(Modifiers::NONE, Key::ArrowLeft) {
+                model.screenshot_lightbox_nav -= 1;
+            }
+            if input.consume_key(Modifiers::NONE, Key::ArrowRight) {
+                model.screenshot_lightbox_nav += 1;
+            }
             return;
         }
         if input.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::R)) {
@@ -76,7 +93,7 @@ pub fn handle_keyboard(ctx: &egui::Context, model: &mut AppModel) {
         if input.key_pressed(Key::ArrowUp) {
             model.move_focus(-1);
         }
-        if input.key_pressed(Key::Enter) && !input.modifiers.any() {
+        if input.key_pressed(Key::Enter) && !input.modifiers.any() && !non_text_widget_focused {
             model.activate_focused();
         }
 
@@ -110,6 +127,7 @@ pub fn draw_app(
     mut report: Option<&mut LayoutReport>,
 ) {
     let p = palette(mode);
+    let full_rect = ui.max_rect();
     let total_width = ui.available_width();
     let is_narrow = total_width < NARROW_BREAKPOINT;
     let has_selection = model.selected_id.is_some();
@@ -128,6 +146,9 @@ pub fn draw_app(
                     .inner_margin(Margin::symmetric(12, 16)),
             )
             .show(ui, |ui| {
+                if model.screenshot_lightbox_open {
+                    ui.disable();
+                }
                 draw_sidebar(ui, model, p);
             });
         // Crisp 1 px right hairline
@@ -153,7 +174,19 @@ pub fn draw_app(
                     .inner_margin(Margin::symmetric(20, 16)),
             )
             .show(ui, |ui| {
-                draw_details(ui, model, icons, gallery, mode, p, false);
+                if model.screenshot_lightbox_open {
+                    ui.disable();
+                }
+                draw_details(
+                    ui,
+                    model,
+                    icons,
+                    gallery,
+                    mode,
+                    p,
+                    false,
+                    report.as_deref_mut(),
+                );
             });
         let rect = resp.response.rect;
         ui.painter().line_segment(
@@ -169,13 +202,25 @@ pub fn draw_app(
     egui::CentralPanel::default()
         .frame(Frame::new().fill(p.bg).inner_margin(Margin::ZERO))
         .show(ui, |ui| {
+            if model.screenshot_lightbox_open {
+                ui.disable();
+            }
             if show_full_detail {
                 let rect = ui.available_rect_before_wrap();
                 Frame::new()
                     .fill(p.surface)
                     .inner_margin(Margin::symmetric(16, 12))
                     .show(ui, |ui| {
-                        draw_details(ui, model, icons, gallery, mode, p, true);
+                        draw_details(
+                            ui,
+                            model,
+                            icons,
+                            gallery,
+                            mode,
+                            p,
+                            true,
+                            report.as_deref_mut(),
+                        );
                     });
                 if let Some(ref mut rep) = report {
                     rep.detail_rect = Some(rect);
@@ -219,6 +264,15 @@ pub fn draw_app(
             // Banners (offline / global error)
             draw_banners(ui, model, p, h_pad);
 
+            // Updates toolbar with "Update all" when viewing Updates
+            if model.filter == FilterKind::Updates {
+                if let Some(btn_rect) = draw_updates_bar(ui, model, p, h_pad) {
+                    if let Some(ref mut rep) = report {
+                        rep.update_all_rect = Some(btn_rect);
+                    }
+                }
+            }
+
             // Virtualized shelf list
             let list_rect = ui.available_rect_before_wrap();
             if let Some(ref mut rep) = report {
@@ -233,9 +287,16 @@ pub fn draw_app(
                     bottom: 12,
                 })
                 .show(ui, |ui| {
-                    draw_shelf_list(ui, model, icons, mode, p, is_narrow, report);
+                    draw_shelf_list(ui, model, icons, mode, p, is_narrow, report.as_deref_mut());
                 });
         });
+
+    if model.screenshot_lightbox_open {
+        let lightbox_rect = draw_screenshot_lightbox(ui.ctx(), full_rect, model, gallery, p);
+        if let Some(ref mut rep) = report {
+            rep.lightbox_rect = lightbox_rect;
+        }
+    }
 }
 
 fn draw_sidebar(ui: &mut Ui, model: &mut AppModel, p: &ThemePalette) {
@@ -404,14 +465,13 @@ fn sidebar_item(
     );
 
     // Count pill
+    let is_updates_alert = target == FilterKind::Updates && count > 0;
     let count_text = count.to_string();
     let count_galley = painter.layout_no_wrap(
         count_text,
         FontId::new(TEXT_CAPTION, semibold_family()),
-        if active && target == FilterKind::Updates && count > 0 {
+        if is_updates_alert {
             p.accent_on
-        } else if target == FilterKind::Updates && count > 0 {
-            p.accent_soft_ink
         } else {
             p.ink_muted
         },
@@ -422,12 +482,8 @@ fn sidebar_item(
         Pos2::new(rect.right() - pill_w - 8.0, rect.center().y - pill_h * 0.5),
         Vec2::new(pill_w, pill_h),
     );
-    let pill_bg = if target == FilterKind::Updates && count > 0 {
-        if active {
-            p.accent
-        } else {
-            p.accent_soft
-        }
+    let pill_bg = if is_updates_alert {
+        p.accent
     } else if active {
         p.bg
     } else {
@@ -507,15 +563,21 @@ fn filter_pill(
     p: &ThemePalette,
 ) {
     let active = *current == target;
+    let is_updates_alert = target == FilterKind::Updates && count > 0 && !active;
     let text = format!("{label}  {count}");
-    let font = if active {
+    let font = if active || is_updates_alert {
         FontId::new(12.5, semibold_family())
     } else {
         FontId::new(12.5, FontFamily::Proportional)
     };
-    let galley =
-        ui.painter()
-            .layout_no_wrap(text.clone(), font, if active { p.accent_on } else { p.ink });
+    let text_color = if active {
+        p.accent_on
+    } else if is_updates_alert {
+        p.accent_soft_ink
+    } else {
+        p.ink
+    };
+    let galley = ui.painter().layout_no_wrap(text.clone(), font, text_color);
     let desired = Vec2::new(galley.size().x + 20.0, 30.0);
     let (rect, resp) = ui.allocate_exact_size(desired, Sense::click());
     resp.widget_info(|| {
@@ -532,6 +594,8 @@ fn filter_pill(
         p.accent
     } else if resp.hovered() {
         p.surface_hover
+    } else if is_updates_alert {
+        p.accent_soft
     } else {
         p.surface
     };
@@ -539,6 +603,8 @@ fn filter_pill(
         p.accent
     } else if resp.has_focus() {
         p.focus
+    } else if is_updates_alert {
+        p.accent
     } else {
         p.border
     };
@@ -712,7 +778,7 @@ fn draw_top_bar(
             |painter, r, col| icon::paint_theme_icon(painter, r, mode == ThemeMode::Dark, col),
         );
         if theme_resp.clicked() {
-            model.theme_override = Some(match mode {
+            model.set_user_theme(match mode {
                 ThemeMode::Light => ThemeMode::Dark,
                 ThemeMode::Dark => ThemeMode::Light,
             });
@@ -843,6 +909,72 @@ fn draw_banners(ui: &mut Ui, model: &mut AppModel, p: &ThemePalette, h_pad: i8) 
     }
 }
 
+fn draw_updates_bar(
+    ui: &mut Ui,
+    model: &mut AppModel,
+    p: &ThemePalette,
+    h_pad: i8,
+) -> Option<Rect> {
+    let update_ready_count = model
+        .visible_entries
+        .iter()
+        .filter(|&&idx| {
+            matches!(
+                model.entries[idx].entry.state,
+                AppState::UpdateAvailable { .. }
+            )
+        })
+        .count();
+    if update_ready_count == 0 {
+        return None;
+    }
+
+    let mut btn_rect = None;
+    Frame::new()
+        .fill(p.bg)
+        .inner_margin(Margin {
+            left: h_pad,
+            right: h_pad,
+            top: 8,
+            bottom: 0,
+        })
+        .show(ui, |ui| {
+            Frame::new()
+                .fill(p.surface)
+                .stroke(Stroke::new(1.0, p.border))
+                .corner_radius(CornerRadius::same(8))
+                .inner_margin(Margin::symmetric(12, 8))
+                .show(ui, |ui| {
+                    ui.set_min_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        let summary = if update_ready_count == 1 {
+                            "1 update ready".to_owned()
+                        } else {
+                            format!("{update_ready_count} updates ready")
+                        };
+                        ui.label(
+                            RichText::new(summary)
+                                .font(FontId::new(TEXT_BODY, semibold_family()))
+                                .color(p.ink),
+                        );
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            let resp = primary_accent_button(
+                                ui,
+                                "Update all",
+                                &format!("Update all {update_ready_count} apps"),
+                                p,
+                            );
+                            btn_rect = Some(resp.rect);
+                            if resp.clicked() {
+                                model.trigger_update_all();
+                            }
+                        });
+                    });
+                });
+        });
+    btn_rect
+}
+
 fn draw_shelf_list(
     ui: &mut Ui,
     model: &mut AppModel,
@@ -876,6 +1008,11 @@ fn draw_shelf_list(
 
     let mut clicked_select: Option<AppId> = None;
     let mut clicked_action: Option<usize> = None;
+    let mut clicked_open: Option<AppId> = None;
+    let mut clicked_ask_remove: Option<AppId> = None;
+    let mut clicked_confirm_remove: Option<AppId> = None;
+    let mut clicked_cancel_remove = false;
+    let is_installed_filter = model.filter == FilterKind::Installed;
     let scroll_to_focused = std::mem::take(&mut model.scroll_to_focused);
 
     ScrollArea::vertical()
@@ -937,7 +1074,12 @@ fn draw_shelf_list(
                                 .get(&AppId(item.entry.app.id.clone()))
                                 .map(String::as_str);
 
-                            let (select_clicked, action_clicked, btn_rect) = draw_app_card(
+                            let is_confirming_remove = model
+                                .confirm_remove
+                                .as_ref()
+                                .is_some_and(|id| id.0 == item.entry.app.id);
+
+                            let interaction = draw_app_card(
                                 ui,
                                 row_idx,
                                 card_rect,
@@ -947,17 +1089,31 @@ fn draw_shelf_list(
                                 p,
                                 is_selected,
                                 is_focused,
+                                is_installed_filter,
+                                is_confirming_remove,
                                 app_error,
                             );
 
                             if let Some(ref mut rep) = report {
+                                let card_idx = rep.card_rects.len();
                                 rep.card_rects.push(card_rect);
-                                rep.button_rects.push(btn_rect);
+                                rep.button_rects.push(interaction.primary_rect);
+                                for extra_rect in interaction.extra_rects {
+                                    rep.secondary_button_rects.push((card_idx, extra_rect));
+                                }
                             }
 
-                            if action_clicked {
+                            if interaction.confirm_remove_clicked {
+                                clicked_confirm_remove = Some(AppId(item.entry.app.id.clone()));
+                            } else if interaction.cancel_remove_clicked {
+                                clicked_cancel_remove = true;
+                            } else if interaction.remove_clicked {
+                                clicked_ask_remove = Some(AppId(item.entry.app.id.clone()));
+                            } else if interaction.open_clicked {
+                                clicked_open = Some(AppId(item.entry.app.id.clone()));
+                            } else if interaction.primary_clicked {
                                 clicked_action = Some(*entry_idx);
-                            } else if select_clicked {
+                            } else if interaction.select_clicked {
                                 clicked_select = Some(AppId(item.entry.app.id.clone()));
                             }
                         }
@@ -967,7 +1123,19 @@ fn draw_shelf_list(
             }
         });
 
-    if let Some(idx) = clicked_action {
+    if let Some(id) = clicked_confirm_remove {
+        model.keyboard_focus_visible = false;
+        model.trigger_remove(id);
+    } else if clicked_cancel_remove {
+        model.keyboard_focus_visible = false;
+        model.confirm_remove = None;
+    } else if let Some(id) = clicked_ask_remove {
+        model.keyboard_focus_visible = false;
+        model.confirm_remove = Some(id);
+    } else if let Some(id) = clicked_open {
+        model.keyboard_focus_visible = false;
+        model.trigger_open(id);
+    } else if let Some(idx) = clicked_action {
         model.keyboard_focus_visible = false;
         model.trigger_primary_action(idx);
     } else if let Some(id) = clicked_select {
@@ -1015,6 +1183,17 @@ fn draw_group_header(ui: &Ui, rect: Rect, title: &str, count: usize, p: &ThemePa
     );
 }
 
+struct CardInteraction {
+    select_clicked: bool,
+    primary_clicked: bool,
+    open_clicked: bool,
+    remove_clicked: bool,
+    confirm_remove_clicked: bool,
+    cancel_remove_clicked: bool,
+    primary_rect: Rect,
+    extra_rects: Vec<Rect>,
+}
+
 #[allow(clippy::too_many_arguments)]
 fn draw_app_card(
     ui: &mut Ui,
@@ -1026,23 +1205,82 @@ fn draw_app_card(
     p: &ThemePalette,
     is_selected: bool,
     is_focused: bool,
+    is_installed_filter: bool,
+    is_confirming_remove: bool,
     app_error: Option<&str>,
-) -> (bool, bool, Rect) {
+) -> CardInteraction {
     let action = PrimaryAction::for_entry(&item.entry);
     let action_label = action.label();
-
-    // Right action button rect (fixed width so cards align vertically down the shelf)
-    let btn_w = if rect.width() < 470.0 { 112.0 } else { 126.0 };
-    let btn_h = 34.0;
-    let btn_rect = Rect::from_min_size(
-        Pos2::new(rect.right() - btn_w - 14.0, rect.center().y - btn_h * 0.5),
-        Vec2::new(btn_w, btn_h),
+    let app_name = &item.entry.app.name;
+    let app_id = &item.entry.app.id;
+    let is_narrow_card = rect.width() < 470.0;
+    let can_remove = matches!(
+        item.entry.state,
+        AppState::Installed { found: false, .. } | AppState::UpdateAvailable { .. }
     );
+    let has_open_btn =
+        !is_confirming_remove && matches!(item.entry.state, AppState::UpdateAvailable { .. });
+    let has_remove_btn = !is_confirming_remove && is_installed_filter && can_remove;
+
+    let btn_h = 34.0;
+    let gap = 6.0;
+    let right_pad = 14.0;
+    let btn_y = rect.center().y - btn_h * 0.5;
+
+    let (btn_rect, open_rect, remove_rect, keep_rect, buttons_left) = if is_confirming_remove {
+        let confirm_w = if is_narrow_card { 96.0 } else { 104.0 };
+        let keep_w = 62.0;
+        let confirm_rect = Rect::from_min_size(
+            Pos2::new(rect.right() - confirm_w - right_pad, btn_y),
+            Vec2::new(confirm_w, btn_h),
+        );
+        let k_rect = Rect::from_min_size(
+            Pos2::new(confirm_rect.left() - gap - keep_w, btn_y),
+            Vec2::new(keep_w, btn_h),
+        );
+        (confirm_rect, None, None, Some(k_rect), k_rect.left())
+    } else {
+        let primary_w = if has_open_btn || has_remove_btn {
+            if is_narrow_card {
+                82.0
+            } else {
+                96.0
+            }
+        } else if is_narrow_card {
+            112.0
+        } else {
+            126.0
+        };
+        let p_rect = Rect::from_min_size(
+            Pos2::new(rect.right() - primary_w - right_pad, btn_y),
+            Vec2::new(primary_w, btn_h),
+        );
+        let mut cur_left = p_rect.left();
+        let o_rect = if has_open_btn {
+            let ow = if is_narrow_card { 58.0 } else { 68.0 };
+            let r =
+                Rect::from_min_size(Pos2::new(cur_left - gap - ow, btn_y), Vec2::new(ow, btn_h));
+            cur_left = r.left();
+            Some(r)
+        } else {
+            None
+        };
+        let r_rect = if has_remove_btn {
+            let rw = if is_narrow_card { 70.0 } else { 80.0 };
+            let r =
+                Rect::from_min_size(Pos2::new(cur_left - gap - rw, btn_y), Vec2::new(rw, btn_h));
+            cur_left = r.left();
+            Some(r)
+        } else {
+            None
+        };
+        (p_rect, o_rect, r_rect, None, cur_left)
+    };
 
     // Card click target covers the whole card
     let card_resp = ui.interact(
         rect,
-        ui.make_persistent_id(("card_body", row_idx, &item.entry.app.id)),
+        ui.make_persistent_id(("card_body", row_idx, app_id)),
         Sense::click(),
     );
     card_resp.widget_info(|| {
@@ -1052,7 +1290,7 @@ fn draw_app_card(
             is_selected,
             format!(
                 "{}. {}. Status: {}. {}",
-                item.entry.app.name,
+                app_name,
                 item.replaces_line,
                 item.entry.app.status.label(),
                 item.entry.app.summary
@@ -1060,24 +1298,86 @@ fn draw_app_card(
         )
     });
 
-    // The widget that comes later gets the click, so the button must follow the card.
-    let btn_resp = draw_action_button(
-        ui,
-        ui.make_persistent_id(("card_action", row_idx, &item.entry.app.id)),
-        btn_rect,
-        &action,
-        &action_label,
-        &item.entry.app.name,
-        p,
-    );
+    // The widget that comes later gets the click, so every button must follow the card.
+    let mut keep_resp: Option<Response> = None;
+    let mut remove_resp: Option<Response> = None;
+    let mut open_resp: Option<Response> = None;
 
-    let pointer_on_btn = btn_resp.hovered() || btn_resp.is_pointer_button_down_on();
+    if let Some(k_rect) = keep_rect {
+        let r = ui.interact(
+            k_rect,
+            ui.make_persistent_id(("card_keep", row_idx, app_id)),
+            Sense::click(),
+        );
+        r.widget_info(|| WidgetInfo::labeled(Role::Button, true, format!("Keep {app_name}")));
+        if r.hovered() {
+            ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+        }
+        keep_resp = Some(r);
+    }
+    if let Some(r_rect) = remove_rect {
+        let r = ui.interact(
+            r_rect,
+            ui.make_persistent_id(("card_remove", row_idx, app_id)),
+            Sense::click(),
+        );
+        r.widget_info(|| WidgetInfo::labeled(Role::Button, true, format!("Remove {app_name}")));
+        if r.hovered() {
+            ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+        }
+        remove_resp = Some(r);
+    }
+    if let Some(o_rect) = open_rect {
+        open_resp = Some(draw_action_button(
+            ui,
+            ui.make_persistent_id(("card_open", row_idx, app_id)),
+            o_rect,
+            &PrimaryAction::Open,
+            "Open",
+            app_name,
+            p,
+        ));
+    }
+    let primary_resp = if is_confirming_remove {
+        let r = ui.interact(
+            btn_rect,
+            ui.make_persistent_id(("card_confirm_remove", row_idx, app_id)),
+            Sense::click(),
+        );
+        r.widget_info(|| {
+            WidgetInfo::labeled(Role::Button, true, format!("Confirm remove {app_name}"))
+        });
+        if r.hovered() {
+            ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+        }
+        r
+    } else {
+        draw_action_button(
+            ui,
+            ui.make_persistent_id(("card_action", row_idx, app_id)),
+            btn_rect,
+            &action,
+            &action_label,
+            app_name,
+            p,
+        )
+    };
+
+    let resp_active =
+        |r: Option<&Response>| r.is_some_and(|x| x.hovered() || x.is_pointer_button_down_on());
+    let pointer_on_btn = primary_resp.hovered()
+        || primary_resp.is_pointer_button_down_on()
+        || resp_active(open_resp.as_ref())
+        || resp_active(remove_resp.as_ref())
+        || resp_active(keep_resp.as_ref());
     let card_hovered = card_resp.hovered() && !pointer_on_btn;
     if card_hovered {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
 
-    let bg = if is_selected {
+    let bg = if is_confirming_remove {
+        p.danger_soft
+    } else if is_selected {
         p.surface_selected
     } else if card_resp.is_pointer_button_down_on() && !pointer_on_btn {
         p.surface_pressed
@@ -1089,6 +1389,8 @@ fn draw_app_card(
 
     let border_color = if is_focused || card_resp.has_focus() {
         p.focus
+    } else if is_confirming_remove {
+        p.danger
     } else if is_selected {
         p.accent
     } else if card_hovered {
@@ -1098,7 +1400,7 @@ fn draw_app_card(
     };
     let border_width = if is_focused || card_resp.has_focus() {
         2.0
-    } else if is_selected {
+    } else if is_selected || is_confirming_remove {
         1.5
     } else {
         1.0
@@ -1130,7 +1432,7 @@ fn draw_app_card(
     draw_app_icon_or_tile(
         painter,
         tile_rect,
-        &item.entry.app.id,
+        app_id,
         &item.monogram,
         item.entry.app.category,
         icons,
@@ -1138,9 +1440,9 @@ fn draw_app_card(
         16.0,
     );
 
-    // Middle text column strictly bounded between tile and action button
+    // Middle text column strictly bounded between tile and action buttons
     let text_left = tile_rect.right() + 14.0;
-    let text_right = (btn_rect.left() - 14.0).max(text_left + 80.0);
+    let text_right = (buttons_left - 14.0).max(text_left + 80.0);
     let text_w = text_right - text_left;
 
     // Row 1: App name + status badge (+ state tag if space allows)
@@ -1173,7 +1475,7 @@ fn draw_app_card(
     let name_max_w = (text_w - reserved_chips).max(72.0);
     let name_galley = layout_single_line_clipped(
         painter,
-        &item.entry.app.name,
+        app_name,
         FontId::new(TEXT_SUBTITLE, semibold_family()),
         p.ink,
         name_max_w,
@@ -1210,24 +1512,60 @@ fn draw_app_card(
         }
     }
 
-    // Row 2: What it replaces (keep card light; version, owner, stars and licence live in details)
-    let meta_galley = layout_single_line_clipped(
-        painter,
-        &item.replaces_line,
-        FontId::new(TEXT_CAPTION, FontFamily::Proportional),
-        p.ink_muted,
-        text_w,
-    );
-    painter.galley(
-        Pos2::new(text_left, rect.top() + 35.0),
-        meta_galley,
-        p.ink_muted,
-    );
+    // Row 2: Old -> new versions when an update is available, plus what it replaces
+    let row2_y = rect.top() + 35.0;
+    if let AppState::UpdateAvailable {
+        installed,
+        available,
+    } = &item.entry.state
+    {
+        let ver_str = format!("{installed} → {available}");
+        let ver_galley = layout_single_line_clipped(
+            painter,
+            &ver_str,
+            FontId::new(TEXT_CAPTION, semibold_family()),
+            p.accent_link,
+            text_w,
+        );
+        let ver_w = ver_galley.size().x;
+        painter.galley(Pos2::new(text_left, row2_y), ver_galley, p.accent_link);
+        let rem_w = text_w - ver_w - 8.0;
+        if rem_w > 48.0 {
+            let suffix = format!("·  {}", item.replaces_line);
+            let meta_galley = layout_single_line_clipped(
+                painter,
+                &suffix,
+                FontId::new(TEXT_CAPTION, FontFamily::Proportional),
+                p.ink_muted,
+                rem_w,
+            );
+            painter.galley(
+                Pos2::new(text_left + ver_w + 8.0, row2_y),
+                meta_galley,
+                p.ink_muted,
+            );
+        }
+    } else {
+        let meta_galley = layout_single_line_clipped(
+            painter,
+            &item.replaces_line,
+            FontId::new(TEXT_CAPTION, FontFamily::Proportional),
+            p.ink_muted,
+            text_w,
+        );
+        painter.galley(Pos2::new(text_left, row2_y), meta_galley, p.ink_muted);
+    }
 
-    // Row 3: Failure reason next to the app when an action failed, otherwise one-sentence summary
-    let (row3_text, row3_color) = match app_error {
-        Some(err) => (err, p.danger_ink),
-        None => (item.entry.app.summary.as_str(), p.ink),
+    // Row 3: Confirm remove prompt, failure reason, or one-sentence summary
+    let (row3_text, row3_color) = if is_confirming_remove {
+        (
+            "Remove app? Documents and settings stay on this computer.",
+            p.danger_ink,
+        )
+    } else if let Some(err) = app_error {
+        (err, p.danger_ink)
+    } else {
+        (item.entry.app.summary.as_str(), p.ink)
     };
     let summary_galley = layout_single_line_clipped(
         painter,
@@ -1242,11 +1580,49 @@ fn draw_app_card(
         row3_color,
     );
 
-    // Re-paint the button on top of the card background so it stays crisp above the card fill
-    paint_action_button_visuals(ui, btn_rect, &btn_resp, &action, &action_label, p);
+    // Re-paint the buttons on top of the card background so they stay crisp above the card fill
+    let mut extra_rects = Vec::new();
+    if let (Some(k_rect), Some(k_resp)) = (keep_rect, keep_resp.as_ref()) {
+        paint_secondary_rect_button(ui, k_rect, k_resp, "Keep", p);
+        extra_rects.push(k_rect);
+    }
+    if let (Some(r_rect), Some(r_resp)) = (remove_rect, remove_resp.as_ref()) {
+        paint_danger_outline_rect_button(ui, r_rect, r_resp, "Remove", p);
+        extra_rects.push(r_rect);
+    }
+    if let (Some(o_rect), Some(o_resp)) = (open_rect, open_resp.as_ref()) {
+        paint_action_button_visuals(ui, o_rect, o_resp, &PrimaryAction::Open, "Open", p);
+        extra_rects.push(o_rect);
+    }
+    if is_confirming_remove {
+        paint_danger_rect_button(ui, btn_rect, &primary_resp, "Remove app", p);
+    } else {
+        paint_action_button_visuals(ui, btn_rect, &primary_resp, &action, &action_label, p);
+    }
 
-    let select_clicked = card_resp.clicked() && !btn_resp.clicked() && !pointer_on_btn;
-    (select_clicked, btn_resp.clicked(), btn_rect)
+    let confirm_remove_clicked = is_confirming_remove && primary_resp.clicked();
+    let cancel_remove_clicked = keep_resp.as_ref().is_some_and(Response::clicked);
+    let remove_clicked = remove_resp.as_ref().is_some_and(Response::clicked);
+    let open_clicked = open_resp.as_ref().is_some_and(Response::clicked);
+    let primary_clicked = !is_confirming_remove && primary_resp.clicked();
+    let select_clicked = card_resp.clicked()
+        && !confirm_remove_clicked
+        && !cancel_remove_clicked
+        && !remove_clicked
+        && !open_clicked
+        && !primary_clicked
+        && !pointer_on_btn;
+
+    CardInteraction {
+        select_clicked,
+        primary_clicked,
+        open_clicked,
+        remove_clicked,
+        confirm_remove_clicked,
+        cancel_remove_clicked,
+        primary_rect: btn_rect,
+        extra_rects,
+    }
 }
 
 fn state_chip_spec(
@@ -1543,6 +1919,7 @@ fn draw_empty_state(ui: &mut Ui, model: &mut AppModel, p: &ThemePalette) {
     });
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_details(
     ui: &mut Ui,
     model: &mut AppModel,
@@ -1551,6 +1928,7 @@ fn draw_details(
     mode: ThemeMode,
     p: &ThemePalette,
     is_full_width: bool,
+    report: Option<&mut LayoutReport>,
 ) {
     let Some(entry_idx) = model
         .selected_id
@@ -1672,15 +2050,130 @@ fn draw_details(
 
             ui.add_space(SPACE_XS);
 
-            // Prominent main action button (plus Open button alongside Update when an update is available)
+            // Prominent main action buttons at the top of details
             let avail_w = ui.available_width();
-            if matches!(item.entry.state, AppState::UpdateAvailable { .. }) {
-                let open_w = 92.0_f32;
-                let update_w = (avail_w - open_w - SPACE_SM).max(120.0);
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = SPACE_SM;
+            let can_remove = matches!(
+                item.entry.state,
+                AppState::Installed { found: false, .. } | AppState::UpdateAvailable { .. }
+            );
+            match &item.entry.state {
+                AppState::UpdateAvailable {
+                    installed,
+                    available,
+                } => {
+                    let update_lbl = format!("Update  ({installed} → {available})");
+                    let fits = ui
+                        .painter()
+                        .layout_no_wrap(
+                            update_lbl.clone(),
+                            FontId::new(13.0, semibold_family()),
+                            p.accent_on,
+                        )
+                        .size()
+                        .x
+                        + 24.0
+                        <= avail_w;
+                    let final_lbl = if fits { update_lbl } else { action_label.clone() };
                     let (btn_rect, _) =
-                        ui.allocate_exact_size(Vec2::new(update_w, 38.0), Sense::hover());
+                        ui.allocate_exact_size(Vec2::new(avail_w, 38.0), Sense::hover());
+                    let btn_resp = draw_action_button(
+                        ui,
+                        ui.make_persistent_id(("detail_action", &app.id)),
+                        btn_rect,
+                        &action,
+                        &final_lbl,
+                        &app.name,
+                        p,
+                    );
+                    paint_action_button_visuals(ui, btn_rect, &btn_resp, &action, &final_lbl, p);
+                    if btn_resp.clicked() {
+                        model.trigger_primary_action(entry_idx);
+                    }
+
+                    let half_w = ((avail_w - SPACE_SM) * 0.5).max(80.0);
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = SPACE_SM;
+                        let (open_rect, _) =
+                            ui.allocate_exact_size(Vec2::new(half_w, 34.0), Sense::hover());
+                        let open_action = PrimaryAction::Open;
+                        let open_resp = draw_action_button(
+                            ui,
+                            ui.make_persistent_id(("detail_open", &app.id)),
+                            open_rect,
+                            &open_action,
+                            "Open",
+                            &app.name,
+                            p,
+                        );
+                        paint_action_button_visuals(
+                            ui,
+                            open_rect,
+                            &open_resp,
+                            &open_action,
+                            "Open",
+                            p,
+                        );
+                        if open_resp.clicked() {
+                            model.trigger_open(app_id.clone());
+                        }
+
+                        if danger_outline_button_sized(
+                            ui,
+                            "Remove app",
+                            &format!("Remove {}", app.name),
+                            Vec2::new(half_w, 34.0),
+                            p,
+                        )
+                        .clicked()
+                        {
+                            model.confirm_remove = Some(app_id.clone());
+                        }
+                    });
+                }
+                AppState::Installed { found: false, .. } => {
+                    let remove_w = 108.0_f32;
+                    let open_w = (avail_w - remove_w - SPACE_SM).max(100.0);
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = SPACE_SM;
+                        let (btn_rect, _) =
+                            ui.allocate_exact_size(Vec2::new(open_w, 38.0), Sense::hover());
+                        let btn_resp = draw_action_button(
+                            ui,
+                            ui.make_persistent_id(("detail_action", &app.id)),
+                            btn_rect,
+                            &action,
+                            &action_label,
+                            &app.name,
+                            p,
+                        );
+                        paint_action_button_visuals(
+                            ui,
+                            btn_rect,
+                            &btn_resp,
+                            &action,
+                            &action_label,
+                            p,
+                        );
+                        if btn_resp.clicked() {
+                            model.trigger_primary_action(entry_idx);
+                        }
+
+                        if danger_outline_button_sized(
+                            ui,
+                            "Remove app",
+                            &format!("Remove {}", app.name),
+                            Vec2::new(remove_w, 38.0),
+                            p,
+                        )
+                        .clicked()
+                        {
+                            model.confirm_remove = Some(app_id.clone());
+                        }
+                    });
+                }
+                _ => {
+                    let (btn_rect, _) =
+                        ui.allocate_exact_size(Vec2::new(avail_w, 38.0), Sense::hover());
                     let btn_resp = draw_action_button(
                         ui,
                         ui.make_persistent_id(("detail_action", &app.id)),
@@ -1701,47 +2194,40 @@ fn draw_details(
                     if btn_resp.clicked() {
                         model.trigger_primary_action(entry_idx);
                     }
-
-                    let (open_rect, _) =
-                        ui.allocate_exact_size(Vec2::new(open_w, 38.0), Sense::hover());
-                    let open_action = PrimaryAction::Open;
-                    let open_resp = draw_action_button(
-                        ui,
-                        ui.make_persistent_id(("detail_open", &app.id)),
-                        open_rect,
-                        &open_action,
-                        "Open",
-                        &app.name,
-                        p,
-                    );
-                    paint_action_button_visuals(
-                        ui,
-                        open_rect,
-                        &open_resp,
-                        &open_action,
-                        "Open",
-                        p,
-                    );
-                    if open_resp.clicked() {
-                        model.trigger_open(app_id.clone());
-                    }
-                });
-            } else {
-                let (btn_rect, _) =
-                    ui.allocate_exact_size(Vec2::new(avail_w, 38.0), Sense::hover());
-                let btn_resp = draw_action_button(
-                    ui,
-                    ui.make_persistent_id(("detail_action", &app.id)),
-                    btn_rect,
-                    &action,
-                    &action_label,
-                    &app.name,
-                    p,
-                );
-                paint_action_button_visuals(ui, btn_rect, &btn_resp, &action, &action_label, p);
-                if btn_resp.clicked() {
-                    model.trigger_primary_action(entry_idx);
                 }
+            }
+
+            // Inline remove confirmation right below the top buttons
+            if can_remove && model.confirm_remove.as_ref() == Some(&app_id) {
+                Frame::new()
+                    .fill(p.danger_soft)
+                    .stroke(Stroke::new(1.0, p.danger))
+                    .corner_radius(CornerRadius::same(8))
+                    .inner_margin(Margin::symmetric(12, 10))
+                    .show(ui, |ui| {
+                        ui.set_min_width(ui.available_width());
+                        ui.label(
+                            RichText::new(format!("Remove {}?", app.name))
+                                .font(FontId::new(TEXT_BODY, semibold_family()))
+                                .color(p.danger_ink),
+                        );
+                        ui.label(
+                            RichText::new(
+                                "This deletes only the app file and menu entry. Your documents and settings stay on this computer.",
+                            )
+                            .font(FontId::new(TEXT_CAPTION, FontFamily::Proportional))
+                            .color(p.danger_ink),
+                        );
+                        ui.add_space(SPACE_SM);
+                        ui.horizontal(|ui| {
+                            if danger_button(ui, "Remove app", p).clicked() {
+                                model.trigger_remove(app_id.clone());
+                            }
+                            if secondary_button(ui, "Keep", p).clicked() {
+                                model.confirm_remove = None;
+                            }
+                        });
+                    });
             }
 
             // State-specific helper subtitle
@@ -1814,7 +2300,7 @@ fn draw_details(
             }
 
             // Screenshots gallery with reserved space while loading so nothing jumps
-            draw_screenshot_gallery(ui, &app_id, gallery, p);
+            draw_screenshot_gallery(ui, model, &app_id, gallery, p, report);
 
             ui.add_space(SPACE_SM);
             detail_section_divider(ui, p);
@@ -2116,49 +2602,6 @@ fn draw_details(
                 }
             });
 
-            // Remove section (only for Oxideshelf-managed installed apps)
-            let can_remove = matches!(
-                item.entry.state,
-                AppState::Installed { found: false, .. } | AppState::UpdateAvailable { .. }
-            );
-            if can_remove {
-                ui.add_space(SPACE_SM);
-                detail_section_divider(ui, p);
-                let confirming = model.confirm_remove.as_ref() == Some(&app_id);
-                if confirming {
-                    Frame::new()
-                        .fill(p.danger_soft)
-                        .stroke(Stroke::new(1.0, p.danger))
-                        .corner_radius(CornerRadius::same(8))
-                        .inner_margin(Margin::symmetric(12, 10))
-                        .show(ui, |ui| {
-                            ui.label(
-                                RichText::new(format!("Remove {}?", app.name))
-                                    .font(FontId::new(TEXT_BODY, semibold_family()))
-                                    .color(p.danger_ink),
-                            );
-                            ui.label(
-                                RichText::new(
-                                    "This deletes only the app file and menu entry. Your documents and settings stay on this computer.",
-                                )
-                                .font(FontId::new(TEXT_CAPTION, FontFamily::Proportional))
-                                .color(p.danger_ink),
-                            );
-                            ui.add_space(SPACE_SM);
-                            ui.horizontal(|ui| {
-                                if danger_button(ui, "Remove app", p).clicked() {
-                                    model.trigger_remove(app_id.clone());
-                                }
-                                if secondary_button(ui, "Keep", p).clicked() {
-                                    model.confirm_remove = None;
-                                }
-                            });
-                        });
-                } else if danger_outline_button(ui, "Remove app", p).clicked() {
-                    model.confirm_remove = Some(app_id);
-                }
-            }
-
             ui.add_space(SPACE_LG);
         });
 }
@@ -2213,17 +2656,37 @@ fn fact_row(ui: &mut Ui, key: &str, value: &str, p: &ThemePalette) {
 }
 
 fn secondary_button(ui: &mut Ui, label: &str, p: &ThemePalette) -> Response {
+    secondary_button_state(ui, label, label, true, p)
+}
+
+fn secondary_button_state(
+    ui: &mut Ui,
+    label: &str,
+    accessible_label: &str,
+    enabled: bool,
+    p: &ThemePalette,
+) -> Response {
     let font = FontId::new(12.5, semibold_family());
-    let galley = ui
-        .painter()
-        .layout_no_wrap(label.to_owned(), font, p.button_secondary_ink);
+    let ink = if enabled {
+        p.button_secondary_ink
+    } else {
+        p.button_disabled_ink
+    };
+    let galley = ui.painter().layout_no_wrap(label.to_owned(), font, ink);
     let desired = Vec2::new(galley.size().x + 22.0, 32.0);
-    let (rect, resp) = ui.allocate_exact_size(desired, Sense::click());
-    resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
-    if resp.hovered() {
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (rect, resp) = ui.allocate_exact_size(desired, sense);
+    resp.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, accessible_label));
+    if enabled && resp.hovered() {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
-    let bg = if resp.is_pointer_button_down_on() {
+    let bg = if !enabled {
+        p.button_disabled_bg
+    } else if resp.is_pointer_button_down_on() {
         p.button_secondary_pressed
     } else if resp.hovered() {
         p.button_secondary_hover
@@ -2235,8 +2698,16 @@ fn secondary_button(ui: &mut Ui, label: &str, p: &ThemePalette) -> Response {
         rect,
         CornerRadius::same(8),
         Stroke::new(
-            if resp.has_focus() { 2.0 } else { 1.0 },
-            if resp.has_focus() { p.focus } else { p.border },
+            if enabled && resp.has_focus() {
+                2.0
+            } else {
+                1.0
+            },
+            if enabled && resp.has_focus() {
+                p.focus
+            } else {
+                p.border
+            },
         ),
         StrokeKind::Inside,
     );
@@ -2246,24 +2717,35 @@ fn secondary_button(ui: &mut Ui, label: &str, p: &ThemePalette) -> Response {
             rect.center().y - galley.size().y * 0.5,
         ),
         galley,
-        p.button_secondary_ink,
+        ink,
     );
     resp
 }
 
-fn danger_button(ui: &mut Ui, label: &str, p: &ThemePalette) -> Response {
+fn primary_accent_button(
+    ui: &mut Ui,
+    label: &str,
+    accessible_label: &str,
+    p: &ThemePalette,
+) -> Response {
     let font = FontId::new(12.5, semibold_family());
     let galley = ui
         .painter()
-        .layout_no_wrap(label.to_owned(), font, p.danger_on);
-    let desired = Vec2::new(galley.size().x + 22.0, 32.0);
+        .layout_no_wrap(label.to_owned(), font, p.accent_on);
+    let desired = Vec2::new(galley.size().x + 24.0, 32.0);
     let (rect, resp) = ui.allocate_exact_size(desired, Sense::click());
-    resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
+    resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, accessible_label));
     if resp.hovered() {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
-    ui.painter()
-        .rect_filled(rect, CornerRadius::same(8), p.danger);
+    let fill = if resp.is_pointer_button_down_on() {
+        p.accent_pressed
+    } else if resp.hovered() {
+        p.accent_hover
+    } else {
+        p.accent
+    };
+    ui.painter().rect_filled(rect, CornerRadius::same(8), fill);
     if resp.has_focus() {
         ui.painter().rect_stroke(
             rect,
@@ -2278,22 +2760,75 @@ fn danger_button(ui: &mut Ui, label: &str, p: &ThemePalette) -> Response {
             rect.center().y - galley.size().y * 0.5,
         ),
         galley,
-        p.danger_on,
+        p.accent_on,
     );
     resp
 }
 
-fn danger_outline_button(ui: &mut Ui, label: &str, p: &ThemePalette) -> Response {
-    let font = FontId::new(12.5, semibold_family());
-    let galley = ui
-        .painter()
-        .layout_no_wrap(label.to_owned(), font, p.danger_ink);
-    let desired = Vec2::new(galley.size().x + 22.0, 32.0);
-    let (rect, resp) = ui.allocate_exact_size(desired, Sense::click());
-    resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
-    if resp.hovered() {
-        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+fn paint_secondary_rect_button(
+    ui: &Ui,
+    rect: Rect,
+    resp: &Response,
+    label: &str,
+    p: &ThemePalette,
+) {
+    let bg = if resp.is_pointer_button_down_on() {
+        p.button_secondary_pressed
+    } else if resp.hovered() {
+        p.button_secondary_hover
+    } else {
+        p.button_secondary_bg
+    };
+    let border = if resp.has_focus() {
+        p.focus
+    } else if resp.hovered() {
+        p.border_strong
+    } else {
+        p.border
+    };
+    ui.painter().rect_filled(rect, CornerRadius::same(8), bg);
+    ui.painter().rect_stroke(
+        rect,
+        CornerRadius::same(8),
+        Stroke::new(if resp.has_focus() { 2.0 } else { 1.0 }, border),
+        StrokeKind::Inside,
+    );
+    ui.painter().text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        label,
+        FontId::new(12.5, semibold_family()),
+        p.button_secondary_ink,
+    );
+}
+
+fn paint_danger_rect_button(ui: &Ui, rect: Rect, resp: &Response, label: &str, p: &ThemePalette) {
+    ui.painter()
+        .rect_filled(rect, CornerRadius::same(8), p.danger);
+    if resp.has_focus() {
+        ui.painter().rect_stroke(
+            rect,
+            CornerRadius::same(8),
+            Stroke::new(2.0, p.focus),
+            StrokeKind::Inside,
+        );
     }
+    ui.painter().text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        label,
+        FontId::new(12.5, semibold_family()),
+        p.danger_on,
+    );
+}
+
+fn paint_danger_outline_rect_button(
+    ui: &Ui,
+    rect: Rect,
+    resp: &Response,
+    label: &str,
+    p: &ThemePalette,
+) {
     let bg = if resp.hovered() {
         p.danger_soft
     } else {
@@ -2309,14 +2844,43 @@ fn danger_outline_button(ui: &mut Ui, label: &str, p: &ThemePalette) -> Response
         ),
         StrokeKind::Inside,
     );
-    ui.painter().galley(
-        Pos2::new(
-            rect.center().x - galley.size().x * 0.5,
-            rect.center().y - galley.size().y * 0.5,
-        ),
-        galley,
+    ui.painter().text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        label,
+        FontId::new(12.5, semibold_family()),
         p.danger_ink,
     );
+}
+
+fn danger_button(ui: &mut Ui, label: &str, p: &ThemePalette) -> Response {
+    let font = FontId::new(12.5, semibold_family());
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), font, p.danger_on);
+    let desired = Vec2::new(galley.size().x + 22.0, 32.0);
+    let (rect, resp) = ui.allocate_exact_size(desired, Sense::click());
+    resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, label));
+    if resp.hovered() {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    paint_danger_rect_button(ui, rect, &resp, label, p);
+    resp
+}
+
+fn danger_outline_button_sized(
+    ui: &mut Ui,
+    label: &str,
+    accessible_label: &str,
+    desired: Vec2,
+    p: &ThemePalette,
+) -> Response {
+    let (rect, resp) = ui.allocate_exact_size(desired, Sense::click());
+    resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, accessible_label));
+    if resp.hovered() {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    paint_danger_outline_rect_button(ui, rect, &resp, label, p);
     resp
 }
 
@@ -2428,9 +2992,11 @@ fn github_top_button(ui: &mut Ui, app_name: &str, p: &ThemePalette) -> Response 
 
 fn draw_screenshot_gallery(
     ui: &mut Ui,
+    model: &mut AppModel,
     app_id: &AppId,
     gallery: &mut ScreenshotGallery,
     p: &ThemePalette,
+    report: Option<&mut LayoutReport>,
 ) {
     let avail_w = ui.available_width().max(160.0);
     let hero_h = (avail_w * 0.625).clamp(136.0, 230.0);
@@ -2459,31 +3025,62 @@ fn draw_screenshot_gallery(
             app,
             images,
             active,
+            full_view,
+            loading_full_index,
         } if app == app_id && !images.is_empty() => {
             ui.add_space(SPACE_XS);
             if *active >= images.len() {
                 *active = 0;
             }
             let current = &images[*active];
-            let (hero_rect, resp) =
-                ui.allocate_exact_size(Vec2::new(avail_w, hero_h), Sense::hover());
-            resp.widget_info(|| WidgetInfo::labeled(Role::Image, true, current.alt.clone()));
+            let (_, hero_rect) = ui.allocate_space(Vec2::new(avail_w, hero_h));
+            if let Some(rep) = report {
+                rep.hero_screenshot_rect = Some(hero_rect);
+            }
+            let hero_id = Id::unique(("screenshot_hero", &app_id.0));
+            let resp = ui.interact(hero_rect, hero_id, Sense::click());
+            resp.widget_info(|| {
+                WidgetInfo::labeled(
+                    Role::Button,
+                    true,
+                    format!("Open full-size screenshot: {}", current.alt),
+                )
+            });
+
+            if model.lightbox_restore_focus {
+                model.lightbox_restore_focus = false;
+                resp.request_focus();
+            }
+
+            if resp.hovered() {
+                ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+            }
 
             ui.painter()
                 .rect_filled(hero_rect, CornerRadius::same(8), p.bg);
 
             // Aspect-preserving fit inside hero_rect
-            let fit_rect = fit_inside(hero_rect.shrink(1.0), current.size);
+            let fit_rect = fit_inside(hero_rect.shrink(1.0), current.preview_size);
             let uv = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
             ui.painter()
                 .image(current.texture.id(), fit_rect, uv, Color32::WHITE);
+            let (stroke_w, stroke_c) = if resp.has_focus() {
+                (2.0, p.focus)
+            } else if resp.hovered() {
+                (1.5, p.border_strong)
+            } else {
+                (1.0, p.border)
+            };
             ui.painter().rect_stroke(
                 hero_rect,
                 CornerRadius::same(8),
-                Stroke::new(1.0, p.border),
+                Stroke::new(stroke_w, stroke_c),
                 StrokeKind::Inside,
             );
-            let _ = resp.on_hover_text(&current.alt);
+            let alt_hint = format!("{} (click to enlarge)", current.alt);
+            if resp.on_hover_text(alt_hint).clicked() {
+                model.open_lightbox();
+            }
 
             if images.len() > 1 {
                 ui.add_space(SPACE_XS);
@@ -2510,7 +3107,7 @@ fn draw_screenshot_gallery(
                         }
                         ui.painter()
                             .rect_filled(t_rect, CornerRadius::same(6), p.bg);
-                        let inner = fit_inside(t_rect.shrink(1.5), shot.size);
+                        let inner = fit_inside(t_rect.shrink(1.5), shot.preview_size);
                         ui.painter()
                             .image(shot.texture.id(), inner, uv, Color32::WHITE);
                         let (stroke_w, stroke_c) = if t_resp.has_focus() {
@@ -2530,11 +3127,289 @@ fn draw_screenshot_gallery(
                         );
                     }
                 });
-                *active = next_active;
+                if next_active != *active {
+                    *active = next_active;
+                    *full_view = None;
+                    *loading_full_index = None;
+                }
             }
         }
         _ => {}
     }
+}
+
+fn draw_screenshot_lightbox(
+    ctx: &egui::Context,
+    full_rect: Rect,
+    model: &mut AppModel,
+    gallery: &mut ScreenshotGallery,
+    p: &ThemePalette,
+) -> Option<Rect> {
+    let nav = std::mem::take(&mut model.screenshot_lightbox_nav);
+    if nav != 0 {
+        gallery.step_active(nav);
+    }
+
+    let Some(sel_id) = model.selected_id.clone() else {
+        model.close_lightbox();
+        return None;
+    };
+
+    let (app_name, count, active, tex_id, full_size, alt) = {
+        let ScreenshotGallery::Loaded {
+            app,
+            images,
+            active,
+            full_view,
+            ..
+        } = gallery
+        else {
+            model.close_lightbox();
+            return None;
+        };
+        if app != &sel_id || images.is_empty() {
+            model.close_lightbox();
+            return None;
+        }
+        if *active >= images.len() {
+            *active = 0;
+        }
+        let shot = &images[*active];
+        let (tex_id, full_size) = match full_view {
+            Some(fv) if fv.index == *active => (fv.texture.id(), fv.size),
+            _ => (shot.texture.id(), shot.full_size),
+        };
+        let app_name = model
+            .entries
+            .iter()
+            .find(|e| e.entry.app.id == sel_id.0)
+            .map(|e| e.entry.app.name.clone())
+            .unwrap_or_else(|| sel_id.0.clone());
+        (
+            app_name,
+            images.len(),
+            *active,
+            tex_id,
+            full_size,
+            shot.alt.clone(),
+        )
+    };
+
+    let mut close_requested = false;
+    let mut nav_delta: isize = 0;
+    let mut returned_box_rect: Option<Rect> = None;
+
+    egui::Area::new(Id::unique("screenshot_lightbox"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(full_rect.min)
+        .constrain_to(full_rect)
+        .show(ctx, |ui| {
+            let ppp = ui.ctx().pixels_per_point();
+            ui.painter().rect_filled(
+                full_rect,
+                CornerRadius::ZERO,
+                Color32::from_black_alpha(196),
+            );
+            let backdrop_resp = ui.interact(
+                full_rect,
+                ui.make_persistent_id("lightbox_backdrop"),
+                Sense::click(),
+            );
+
+            let outer_margin = if full_rect.width() < 600.0 {
+                16.0
+            } else {
+                28.0
+            };
+            let max_box = full_rect.shrink(outer_margin);
+            let pad = 14.0_f32;
+            let content_max_w = (max_box.width() - pad * 2.0).max(160.0);
+
+            let caption_galley = ui.painter().layout(
+                alt.clone(),
+                FontId::new(TEXT_BODY, FontFamily::Proportional),
+                p.ink,
+                content_max_w,
+            );
+            let caption_h = caption_galley.size().y.max(20.0);
+            let header_h = 32.0 + SPACE_SM;
+            let controls_h = if count > 1 { SPACE_SM + 34.0 } else { 0.0 };
+            let footer_h = SPACE_SM + caption_h + controls_h;
+
+            let max_img_w = content_max_w;
+            let max_img_h = (max_box.height() - pad * 2.0 - header_h - footer_h).max(120.0);
+            let disp_size = fit_size_sharp(Vec2::new(max_img_w, max_img_h), full_size, ppp);
+
+            let min_box_w = 340.0_f32.min(max_box.width());
+            let box_w = (disp_size.x + pad * 2.0)
+                .max(min_box_w)
+                .min(max_box.width());
+            let box_h = (disp_size.y + pad * 2.0 + header_h + footer_h).min(max_box.height());
+            let box_rect = snap_rect(
+                Rect::from_center_size(full_rect.center(), Vec2::new(box_w, box_h)),
+                ppp,
+            );
+            returned_box_rect = Some(box_rect);
+
+            // Absorb clicks inside the modal box so only clicks outside hit `backdrop_resp`
+            let _box_resp = ui.interact(
+                box_rect,
+                ui.make_persistent_id("lightbox_surface"),
+                Sense::click(),
+            );
+            ui.painter()
+                .rect_filled(box_rect, CornerRadius::same(12), p.surface);
+            ui.painter().rect_stroke(
+                box_rect,
+                CornerRadius::same(12),
+                Stroke::new(1.0, p.border),
+                StrokeKind::Inside,
+            );
+
+            let inner_rect = box_rect.shrink(pad);
+            let mut box_ui = ui.new_child(
+                UiBuilder::new()
+                    .max_rect(inner_rect)
+                    .layout(Layout::top_down(Align::Min)),
+            );
+            box_ui.set_min_width(inner_rect.width());
+            box_ui.set_max_width(inner_rect.width());
+            box_ui.spacing_mut().item_spacing.y = SPACE_SM;
+
+            // Header bar: app name + index + close button
+            box_ui.horizontal(|ui| {
+                let header_text = if count > 1 {
+                    format!("{app_name}  ·  Screenshot {} of {count}", active + 1)
+                } else {
+                    format!("{app_name}  ·  Screenshot")
+                };
+                ui.label(
+                    RichText::new(header_text)
+                        .font(FontId::new(TEXT_SUBTITLE, semibold_family()))
+                        .color(p.ink),
+                );
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let close_resp = icon_button(
+                        ui,
+                        ui.make_persistent_id("lightbox_close"),
+                        Vec2::splat(30.0),
+                        "Close full-size screenshot (Esc)",
+                        p,
+                        icon::paint_close,
+                    );
+                    if model.lightbox_just_opened {
+                        model.lightbox_just_opened = false;
+                        close_resp.request_focus();
+                    }
+                    if close_resp.clicked() {
+                        close_requested = true;
+                    }
+                });
+            });
+
+            // Image viewport
+            let (slot_rect, _) = box_ui
+                .allocate_exact_size(Vec2::new(inner_rect.width(), disp_size.y), Sense::hover());
+            let img_rect = snap_rect(Rect::from_center_size(slot_rect.center(), disp_size), ppp);
+            let img_resp = box_ui.interact(
+                img_rect,
+                box_ui.make_persistent_id("lightbox_image"),
+                Sense::hover(),
+            );
+            img_resp.widget_info(|| WidgetInfo::labeled(Role::Image, true, alt.clone()));
+            box_ui
+                .painter()
+                .rect_filled(img_rect, CornerRadius::same(6), p.bg);
+            let uv = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
+            box_ui.painter().image(tex_id, img_rect, uv, Color32::WHITE);
+            box_ui.painter().rect_stroke(
+                img_rect,
+                CornerRadius::same(6),
+                Stroke::new(1.0, p.border),
+                StrokeKind::Inside,
+            );
+
+            // Description text (visible & read by screen readers)
+            box_ui.add(
+                egui::Label::new(
+                    RichText::new(&alt)
+                        .font(FontId::new(TEXT_BODY, FontFamily::Proportional))
+                        .color(p.ink),
+                )
+                .wrap(),
+            );
+
+            // Prev / Next navigation controls when there are multiple screenshots
+            if count > 1 {
+                box_ui.horizontal(|ui| {
+                    let prev_enabled = active > 0;
+                    let next_enabled = active + 1 < count;
+                    if secondary_button_state(
+                        ui,
+                        "Previous",
+                        "Previous screenshot (Left arrow)",
+                        prev_enabled,
+                        p,
+                    )
+                    .clicked()
+                    {
+                        nav_delta -= 1;
+                    }
+                    ui.label(
+                        RichText::new(format!("{} / {count}", active + 1))
+                            .font(FontId::new(TEXT_CAPTION, semibold_family()))
+                            .color(p.ink_muted),
+                    );
+                    if secondary_button_state(
+                        ui,
+                        "Next",
+                        "Next screenshot (Right arrow)",
+                        next_enabled,
+                        p,
+                    )
+                    .clicked()
+                    {
+                        nav_delta += 1;
+                    }
+                });
+            }
+
+            if backdrop_resp.clicked() {
+                close_requested = true;
+            }
+        });
+
+    if nav_delta != 0 {
+        gallery.step_active(nav_delta);
+    }
+    if close_requested {
+        model.close_lightbox();
+    }
+    returned_box_rect
+}
+
+fn fit_size_sharp(bounds: Vec2, pixel_size: Vec2, pixels_per_point: f32) -> Vec2 {
+    if pixel_size.x <= 0.0 || pixel_size.y <= 0.0 || pixels_per_point <= 0.0 {
+        return bounds;
+    }
+    let native_logical = pixel_size / pixels_per_point;
+    let scale = (bounds.x / native_logical.x)
+        .min(bounds.y / native_logical.y)
+        .min(1.0);
+    let raw = native_logical * scale;
+    let snap = |v: f32| ((v * pixels_per_point).round() / pixels_per_point).max(1.0);
+    Vec2::new(snap(raw.x), snap(raw.y))
+}
+
+fn snap_rect(rect: Rect, pixels_per_point: f32) -> Rect {
+    if pixels_per_point <= 0.0 {
+        return rect;
+    }
+    let snap = |v: f32| (v * pixels_per_point).round() / pixels_per_point;
+    Rect::from_min_max(
+        Pos2::new(snap(rect.min.x), snap(rect.min.y)),
+        Pos2::new(snap(rect.max.x), snap(rect.max.y)),
+    )
 }
 
 fn compact_link_button(ui: &mut Ui, label: &str, p: &ThemePalette) -> Response {

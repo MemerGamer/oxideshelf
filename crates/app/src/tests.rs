@@ -639,11 +639,63 @@ fn layout_from_480px_wide_has_no_overlap() {
                 btn.left() >= card.left() && btn.right() <= card.right(),
                 "action button {i} overflows card at width {width}: btn={btn:?} card={card:?}"
             );
+            for &(card_idx, sec_btn) in &report.secondary_button_rects {
+                if card_idx == i {
+                    assert!(
+                        sec_btn.left() >= card.left() && sec_btn.right() <= card.right(),
+                        "secondary button on card {i} overflows at width {width}: sec={sec_btn:?} card={card:?}"
+                    );
+                    assert!(
+                        !sec_btn.intersects(btn),
+                        "secondary button overlaps primary button on card {i} at width {width}"
+                    );
+                }
+            }
             for (j, other) in report.card_rects.iter().enumerate().skip(i + 1) {
                 assert!(
                     !card.intersects(*other),
                     "cards {i} and {j} overlap at width {width}: {card:?} vs {other:?}"
                 );
+            }
+        }
+    }
+
+    // Also verify Installed and Updates filter views at 480px and 1040px
+    for filter in [FilterKind::Installed, FilterKind::Updates] {
+        for width in [480.0_f32, 1040.0] {
+            let mut model = AppModel::new(sample_snapshot(), Some(ThemeMode::Light));
+            model.set_filter(filter);
+            let mut gallery = ScreenshotGallery::Idle;
+            let viewport = Rect::from_min_size(Pos2::ZERO, Vec2::new(width, 700.0));
+            let mut report = LayoutReport::default();
+            for _ in 0..2 {
+                report = LayoutReport::default();
+                let input = RawInput {
+                    screen_rect: Some(viewport),
+                    ..Default::default()
+                };
+                let mut out = ctx.run_ui(input, |ui| {
+                    draw_app(
+                        ui,
+                        &mut model,
+                        &icons,
+                        &mut gallery,
+                        ThemeMode::Light,
+                        Some(&mut report),
+                    );
+                });
+                out.textures_delta.clear();
+            }
+            assert!(!report.card_rects.is_empty());
+            for (i, card) in report.card_rects.iter().enumerate() {
+                let btn = report.button_rects[i];
+                assert!(btn.left() >= card.left() && btn.right() <= card.right());
+                for &(card_idx, sec_btn) in &report.secondary_button_rects {
+                    if card_idx == i {
+                        assert!(sec_btn.left() >= card.left() && sec_btn.right() <= card.right());
+                        assert!(!sec_btn.intersects(btn));
+                    }
+                }
             }
         }
     }
@@ -1062,4 +1114,706 @@ fn clicking_a_card_button_installs_and_clicking_the_card_opens_details() {
         report.card_rects[i].left_center() + Vec2::new(150.0, 0.0),
     );
     assert_eq!(model.selected_id, Some(AppId(expected)));
+}
+
+#[test]
+fn theme_preference_resolves_absolute_xdg_paths_and_handles_invalid_files() {
+    use std::ffi::OsStr;
+
+    // Ignores relative XDG_CONFIG_HOME and falls back to absolute HOME/.config
+    let resolved = crate::resolve_theme_path(
+        Some(OsStr::new("/tmp/test-home")),
+        Some(OsStr::new("relative/config")),
+    );
+    assert_eq!(
+        resolved,
+        Some(std::path::PathBuf::from(
+            "/tmp/test-home/.config/oxideshelf/theme.txt"
+        ))
+    );
+
+    // Ignores relative HOME when XDG_CONFIG_HOME is missing
+    assert_eq!(
+        crate::resolve_theme_path(Some(OsStr::new("relative/home")), None),
+        None
+    );
+
+    // Uses absolute XDG_CONFIG_HOME when valid
+    assert_eq!(
+        crate::resolve_theme_path(
+            Some(OsStr::new("/tmp/test-home")),
+            Some(OsStr::new("/tmp/xdg-cfg")),
+        ),
+        Some(std::path::PathBuf::from(
+            "/tmp/xdg-cfg/oxideshelf/theme.txt"
+        ))
+    );
+
+    let dir = std::env::temp_dir().join(format!("oxideshelf-theme-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let path = dir.join("oxideshelf/theme.txt");
+
+    // Missing file returns None
+    assert_eq!(crate::load_theme_preference(&path), None);
+
+    // Round-trip Light and Dark
+    crate::save_theme_preference(&path, ThemeMode::Dark);
+    assert_eq!(crate::load_theme_preference(&path), Some(ThemeMode::Dark));
+    crate::save_theme_preference(&path, ThemeMode::Light);
+    assert_eq!(crate::load_theme_preference(&path), Some(ThemeMode::Light));
+
+    // Damaged content is ignored
+    std::fs::write(&path, "purple\n").expect("write damaged");
+    assert_eq!(crate::load_theme_preference(&path), None);
+
+    // Oversized file is ignored
+    std::fs::write(&path, "dark ".repeat(30)).expect("write oversized");
+    assert_eq!(crate::load_theme_preference(&path), None);
+
+    // Directory at target path is ignored
+    let _ = std::fs::remove_file(&path);
+    std::fs::create_dir_all(&path).expect("create dir at path");
+    assert_eq!(crate::load_theme_preference(&path), None);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn cli_theme_override_does_not_request_save_and_missing_choice_follows_system() {
+    let ctx = egui::Context::default();
+
+    // Without override, follows system (default light in headless ctx)
+    let model_auto = AppModel::new(sample_snapshot(), None);
+    assert_eq!(model_auto.theme_override, None);
+    assert!(!model_auto.theme_save_requested);
+    assert_eq!(crate::ui::active_theme(&ctx, &model_auto), ThemeMode::Light);
+
+    // --theme dark sets override without requesting save
+    let mut model_cli = AppModel::new(sample_snapshot(), Some(ThemeMode::Dark));
+    assert_eq!(model_cli.theme_override, Some(ThemeMode::Dark));
+    assert!(!model_cli.theme_save_requested);
+    assert_eq!(crate::ui::active_theme(&ctx, &model_cli), ThemeMode::Dark);
+
+    // Clicking the header toggle sets user choice and marks for saving
+    model_cli.set_user_theme(ThemeMode::Light);
+    assert_eq!(model_cli.theme_override, Some(ThemeMode::Light));
+    assert!(model_cli.theme_save_requested);
+}
+
+fn make_test_png(width: u32, height: u32, rgb: [u8; 3]) -> Vec<u8> {
+    let mut out = Vec::new();
+    {
+        let mut enc = png::Encoder::new(&mut out, width, height);
+        enc.set_color(png::ColorType::Rgb);
+        enc.set_depth(png::BitDepth::Eight);
+        let mut writer = enc.write_header().expect("png header");
+        let data = rgb.repeat((width * height) as usize);
+        writer.write_image_data(&data).expect("png data");
+    }
+    out
+}
+
+#[test]
+fn screenshot_lightbox_opens_navigates_frees_memory_and_restores_focus() {
+    use crate::media::{DecodedMedia, MediaDecoder, SCREENSHOT_PREVIEW_MAX_DIM};
+    use std::sync::Arc;
+
+    let ctx = egui::Context::default();
+    fonts::install_fonts(&ctx);
+    apply_theme(&ctx, ThemeMode::Light, true);
+    let icons = IconAtlas::default();
+
+    let app_id = AppId("wordcraft".into());
+    let mut model = AppModel::new(sample_snapshot(), Some(ThemeMode::Light));
+    model.select_app(Some(app_id.clone()));
+
+    // Decode two screenshots off-thread via MediaDecoder: one large (1200x800) and one small (480x300)
+    let large_png: Arc<[u8]> = Arc::from(make_test_png(1200, 800, [40, 80, 120]));
+    let small_png: Arc<[u8]> = Arc::from(make_test_png(480, 300, [120, 60, 40]));
+    let decoder = MediaDecoder::start(Arc::new(|| {}));
+    decoder.decode_screenshots(
+        app_id.clone(),
+        vec![
+            crate::engine::Screenshot {
+                png: Arc::clone(&large_png),
+                alt: "Main document workspace".into(),
+            },
+            crate::engine::Screenshot {
+                png: Arc::clone(&small_png),
+                alt: "Inspector sidebar".into(),
+            },
+        ],
+    );
+
+    let mut decoded_batch = None;
+    for _ in 0..100 {
+        let items = decoder.poll();
+        if let Some(DecodedMedia::Screenshots { app, images }) = items.into_iter().next() {
+            assert_eq!(app, app_id);
+            decoded_batch = Some(images);
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let decoded = decoded_batch.expect("decoded screenshots from background thread");
+    assert_eq!(decoded.len(), 2);
+    // Large screenshot preview is downscaled off-thread while keeping full_size
+    assert!(decoded[0].preview.width() <= SCREENSHOT_PREVIEW_MAX_DIM);
+    assert_eq!(decoded[0].full_size, [1200, 800]);
+    // Smaller screenshot stays at full resolution
+    assert_eq!(decoded[1].preview.resolution(), [480, 300]);
+    assert_eq!(decoded[1].full_size, [480, 300]);
+
+    let mut gallery = ScreenshotGallery::Idle;
+    gallery.set_decoded(&ctx, app_id.clone(), decoded);
+    assert!(!gallery.has_full_texture());
+
+    let pass = |model: &mut AppModel, gallery: &mut ScreenshotGallery, events: Vec<Event>| {
+        let mut report = LayoutReport::default();
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1040.0, 700.0))),
+            events,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            handle_keyboard(ui.ctx(), model);
+            draw_app(
+                ui,
+                model,
+                &icons,
+                gallery,
+                ThemeMode::Light,
+                Some(&mut report),
+            );
+        });
+        out.textures_delta.clear();
+        report
+    };
+    let click = |model: &mut AppModel, gallery: &mut ScreenshotGallery, pos: Pos2| {
+        pass(model, gallery, vec![Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            pass(
+                model,
+                gallery,
+                vec![Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                }],
+            );
+        }
+        pass(model, gallery, Vec::new())
+    };
+
+    let rep = pass(&mut model, &mut gallery, Vec::new());
+    let hero_rect = rep.hero_screenshot_rect.expect("hero screenshot rect");
+
+    // Clicking the hero screenshot opens the lightbox
+    let rep = click(&mut model, &mut gallery, hero_rect.center());
+    assert!(model.screenshot_lightbox_open);
+    let lb_rect = rep.lightbox_rect.expect("lightbox rect");
+
+    // Opening requests full-res decode via MediaDecoder
+    let (req_app, req_idx, req_png) = gallery
+        .pending_full_request()
+        .expect("full decode requested for 1200x800 screenshot");
+    assert_eq!(req_app, app_id);
+    assert_eq!(req_idx, 0);
+    decoder.decode_full_screenshot(req_app, req_idx, req_png);
+
+    let mut full_img = None;
+    for _ in 0..100 {
+        if let Some(DecodedMedia::FullScreenshot { image, .. }) = decoder.poll().into_iter().next()
+        {
+            full_img = image;
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    gallery.set_full_decoded(&ctx, &app_id, 0, Some(full_img.expect("full image")));
+    assert!(gallery.has_full_texture());
+
+    // Clicking inside the lightbox image does NOT close it
+    click(&mut model, &mut gallery, lb_rect.center());
+    assert!(model.screenshot_lightbox_open);
+
+    // ArrowRight moves to screenshot 2 (and frees full_view of screenshot 1)
+    pass(
+        &mut model,
+        &mut gallery,
+        vec![Event::Key {
+            key: Key::ArrowRight,
+            physical_key: Some(Key::ArrowRight),
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }],
+    );
+    assert!(matches!(
+        gallery,
+        ScreenshotGallery::Loaded { active: 1, .. }
+    ));
+    assert!(!gallery.has_full_texture());
+
+    // ArrowLeft moves back to screenshot 1
+    pass(
+        &mut model,
+        &mut gallery,
+        vec![Event::Key {
+            key: Key::ArrowLeft,
+            physical_key: Some(Key::ArrowLeft),
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }],
+    );
+    assert!(matches!(
+        gallery,
+        ScreenshotGallery::Loaded { active: 0, .. }
+    ));
+
+    // Clicking outside the lightbox closes it, frees memory, and restores focus to hero
+    click(&mut model, &mut gallery, Pos2::new(4.0, 4.0));
+    assert!(!model.screenshot_lightbox_open);
+    gallery.close_lightbox();
+    assert!(!gallery.has_full_texture());
+    pass(&mut model, &mut gallery, Vec::new());
+    let hero_id = egui::Id::unique(("screenshot_hero", &app_id.0));
+    assert_eq!(ctx.memory(|m| m.focused()), Some(hero_id));
+
+    // Pressing Enter while hero screenshot has focus opens the lightbox again
+    pass(
+        &mut model,
+        &mut gallery,
+        vec![Event::Key {
+            key: Key::Enter,
+            physical_key: Some(Key::Enter),
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }],
+    );
+    assert!(model.screenshot_lightbox_open);
+
+    // Escape closes the lightbox without closing details
+    pass(
+        &mut model,
+        &mut gallery,
+        vec![Event::Key {
+            key: Key::Escape,
+            physical_key: Some(Key::Escape),
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }],
+    );
+    assert!(!model.screenshot_lightbox_open);
+    assert_eq!(model.selected_id, Some(app_id));
+}
+
+#[test]
+fn updates_list_update_all_and_open_on_update_card() {
+    let ctx = egui::Context::default();
+    fonts::install_fonts(&ctx);
+    apply_theme(&ctx, ThemeMode::Light, true);
+    let icons = IconAtlas::default();
+    let mut gallery = ScreenshotGallery::Idle;
+
+    let mut snap = sample_snapshot();
+    // Make a second app have an update available
+    snap.entries[0].state = AppState::UpdateAvailable {
+        installed: "v0.20.0".into(),
+        available: "v0.21.0".into(),
+    };
+    let mut model = AppModel::new(snap, Some(ThemeMode::Light));
+    assert_eq!(model.counts.updates, 2);
+    model.set_filter(FilterKind::Updates);
+
+    let pass = |model: &mut AppModel, gallery: &mut ScreenshotGallery, events: Vec<Event>| {
+        let mut report = LayoutReport::default();
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1040.0, 700.0))),
+            events,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            draw_app(
+                ui,
+                model,
+                &icons,
+                gallery,
+                ThemeMode::Light,
+                Some(&mut report),
+            );
+        });
+        out.textures_delta.clear();
+        report
+    };
+    let click = |model: &mut AppModel, gallery: &mut ScreenshotGallery, pos: Pos2| {
+        pass(model, gallery, vec![Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            pass(
+                model,
+                gallery,
+                vec![Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                }],
+            );
+        }
+        pass(model, gallery, Vec::new())
+    };
+
+    let rep = pass(&mut model, &mut gallery, Vec::new());
+    // Clicking Open on the first UpdateAvailable card opens without triggering Update or details
+    let open_rect = rep
+        .secondary_button_rects
+        .iter()
+        .find(|&&(card_idx, _)| card_idx == 0)
+        .expect("Open button on UpdateAvailable card")
+        .1;
+    let first_id = model.entries[model.visible_entries[0]].entry.app.id.clone();
+    click(&mut model, &mut gallery, open_rect.center());
+    assert!(model.selected_id.is_none());
+    let cmds = model.drain_commands();
+    assert!(matches!(cmds.as_slice(), [Command::Open { app }] if app.0 == first_id));
+
+    // Clicking "Update all" queues updates for both apps
+    let update_all_rect = rep.update_all_rect.expect("Update all button");
+    click(&mut model, &mut gallery, update_all_rect.center());
+    let cmds = model.drain_commands();
+    assert_eq!(cmds.len(), 2);
+    assert!(cmds.iter().all(|c| matches!(c, Command::Update { .. })));
+
+    // Actively downloading update stays visible in Updates list
+    model.apply_events(vec![crate::engine::Event::State {
+        app: AppId("rusty-teams".into()),
+        state: AppState::Downloading {
+            done: 50,
+            total: 100,
+        },
+    }]);
+    assert!(model
+        .visible_entries
+        .iter()
+        .any(|&idx| model.entries[idx].entry.app.id == "rusty-teams"));
+}
+
+#[test]
+fn installed_list_offers_remove_with_confirmation() {
+    let ctx = egui::Context::default();
+    fonts::install_fonts(&ctx);
+    apply_theme(&ctx, ThemeMode::Light, true);
+    let icons = IconAtlas::default();
+    let mut gallery = ScreenshotGallery::Idle;
+    let mut model = AppModel::new(sample_snapshot(), Some(ThemeMode::Light));
+    model.set_filter(FilterKind::Installed);
+
+    let pass = |model: &mut AppModel, gallery: &mut ScreenshotGallery, events: Vec<Event>| {
+        let mut report = LayoutReport::default();
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1040.0, 700.0))),
+            events,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            draw_app(
+                ui,
+                model,
+                &icons,
+                gallery,
+                ThemeMode::Light,
+                Some(&mut report),
+            );
+        });
+        out.textures_delta.clear();
+        report
+    };
+    let click = |model: &mut AppModel, gallery: &mut ScreenshotGallery, pos: Pos2| {
+        pass(model, gallery, vec![Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            pass(
+                model,
+                gallery,
+                vec![Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                }],
+            );
+        }
+        pass(model, gallery, Vec::new())
+    };
+
+    let rep = pass(&mut model, &mut gallery, Vec::new());
+    // Find wordcraft (Installed, found: false) card index in visible_entries
+    let wc_card_idx = model
+        .visible_entries
+        .iter()
+        .position(|&idx| model.entries[idx].entry.app.id == "wordcraft")
+        .expect("wordcraft visible in Installed");
+    let remove_btn = rep
+        .secondary_button_rects
+        .iter()
+        .find(|&&(ci, _)| ci == wc_card_idx)
+        .expect("Remove button on Installed card")
+        .1;
+
+    // Clicking Remove asks for confirmation without opening details or deleting immediately
+    let rep = click(&mut model, &mut gallery, remove_btn.center());
+    assert!(model.selected_id.is_none());
+    assert_eq!(model.confirm_remove, Some(AppId("wordcraft".into())));
+    assert!(model.drain_commands().is_empty());
+
+    // Clicking Keep cancels confirmation
+    let keep_btn = rep
+        .secondary_button_rects
+        .iter()
+        .find(|&&(ci, _)| ci == wc_card_idx)
+        .expect("Keep button on confirming card")
+        .1;
+    let rep = click(&mut model, &mut gallery, keep_btn.center());
+    assert_eq!(model.confirm_remove, None);
+
+    // Clicking Remove again, then confirming with "Remove app" sends Command::Remove
+    let remove_btn = rep
+        .secondary_button_rects
+        .iter()
+        .find(|&&(ci, _)| ci == wc_card_idx)
+        .expect("Remove button restored")
+        .1;
+    let rep = click(&mut model, &mut gallery, remove_btn.center());
+    click(
+        &mut model,
+        &mut gallery,
+        rep.button_rects[wc_card_idx].center(),
+    );
+    let cmds = model.drain_commands();
+    assert!(matches!(cmds.as_slice(), [Command::Remove { app }] if app.0 == "wordcraft"));
+}
+
+#[test]
+fn duplicate_update_and_update_all_skip_active_updates() {
+    let mut snap = sample_snapshot();
+    snap.entries[0].state = AppState::UpdateAvailable {
+        installed: "v0.20.0".into(),
+        available: "v0.21.0".into(),
+    };
+    let mut model = AppModel::new(snap, Some(ThemeMode::Light));
+    model.set_filter(FilterKind::Updates);
+
+    let rt_idx = model
+        .entries
+        .iter()
+        .position(|e| e.entry.app.id == "rusty-teams")
+        .expect("rusty-teams index");
+
+    // Triggering Update twice on the same app before State arrives sends only one Command::Update
+    model.trigger_primary_action(rt_idx);
+    model.trigger_primary_action(rt_idx);
+    let cmds = model.drain_commands();
+    assert_eq!(cmds.len(), 1);
+    assert!(matches!(&cmds[0], Command::Update { app } if app.0 == "rusty-teams"));
+
+    // trigger_update_all skips rusty-teams (already in active_updates) and only updates wordcraft
+    model.trigger_update_all();
+    let cmds = model.drain_commands();
+    assert_eq!(cmds.len(), 1);
+    assert!(matches!(&cmds[0], Command::Update { app } if app.0 == "wordcraft"));
+
+    // A second trigger_update_all sends nothing because both are active
+    model.trigger_update_all();
+    assert!(model.drain_commands().is_empty());
+}
+
+#[test]
+fn lightbox_disables_background_focus_and_activation() {
+    use crate::media::DecodedScreenshot;
+    use std::sync::Arc;
+
+    let ctx = egui::Context::default();
+    fonts::install_fonts(&ctx);
+    apply_theme(&ctx, ThemeMode::Light, true);
+    let icons = IconAtlas::default();
+
+    let app_id = AppId("wordcraft".into());
+    let mut model = AppModel::new(sample_snapshot(), Some(ThemeMode::Light));
+    model.select_app(Some(app_id.clone()));
+    let _ = model.drain_commands();
+
+    let png: Arc<[u8]> = Arc::from(make_test_png(480, 300, [40, 80, 120]));
+    let img = decode_png(&png, crate::media::MAX_SCREENSHOT_BYTES).expect("decode png");
+    let mut gallery = ScreenshotGallery::Idle;
+    gallery.set_decoded(
+        &ctx,
+        app_id,
+        vec![DecodedScreenshot {
+            preview: img,
+            full_size: [480, 300],
+            png,
+            alt: "Only screenshot".into(),
+        }],
+    );
+
+    let pass = |model: &mut AppModel, gallery: &mut ScreenshotGallery, events: Vec<Event>| {
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1040.0, 700.0))),
+            events,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            handle_keyboard(ui.ctx(), model);
+            draw_app(ui, model, &icons, gallery, ThemeMode::Light, None);
+        });
+        out.textures_delta.clear();
+    };
+
+    model.open_lightbox();
+    pass(&mut model, &mut gallery, Vec::new());
+
+    // Pressing Tab many times and pressing Space/Enter must not reach or activate any background widget
+    let initial_focus = ctx.memory(|m| m.focused());
+    assert!(
+        initial_focus.is_some(),
+        "lightbox close button receives focus on open"
+    );
+    for _ in 0..12 {
+        pass(
+            &mut model,
+            &mut gallery,
+            vec![Event::Key {
+                key: Key::Tab,
+                physical_key: Some(Key::Tab),
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            }],
+        );
+        let cur = ctx.memory(|m| m.focused());
+        assert!(
+            cur == initial_focus || cur.is_none(),
+            "Tab must not move focus onto disabled background widgets while lightbox is open: {cur:?}"
+        );
+        pass(
+            &mut model,
+            &mut gallery,
+            vec![Event::Key {
+                key: Key::Enter,
+                physical_key: Some(Key::Enter),
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            }],
+        );
+        assert_eq!(model.filter, FilterKind::All);
+        assert!(model.confirm_remove.is_none());
+        assert!(model.drain_commands().is_empty());
+        // Re-open if Enter activated the focused lightbox close button
+        if !model.screenshot_lightbox_open {
+            model.open_lightbox();
+            pass(&mut model, &mut gallery, Vec::new());
+        }
+    }
+
+    // Space on the focused lightbox close button closes the lightbox cleanly
+    pass(
+        &mut model,
+        &mut gallery,
+        vec![Event::Key {
+            key: Key::Space,
+            physical_key: Some(Key::Space),
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }],
+    );
+    assert!(!model.screenshot_lightbox_open);
+    assert_eq!(model.filter, FilterKind::All);
+    assert!(model.confirm_remove.is_none());
+    assert!(model.drain_commands().is_empty());
+}
+
+#[cfg(unix)]
+#[test]
+fn theme_preference_follows_and_preserves_symlinks() {
+    let dir = std::env::temp_dir().join(format!("oxideshelf-theme-symlink-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let target = dir.join("dotfiles/theme.txt");
+    let link = dir.join("config/oxideshelf/theme.txt");
+    std::fs::create_dir_all(target.parent().expect("target parent")).expect("mkdir target");
+    std::fs::create_dir_all(link.parent().expect("link parent")).expect("mkdir link");
+    std::fs::write(&target, "dark\n").expect("write target");
+    std::os::unix::fs::symlink(&target, &link).expect("create symlink");
+
+    // Loading follows symlink
+    assert_eq!(crate::load_theme_preference(&link), Some(ThemeMode::Dark));
+
+    // Saving through symlink updates target and keeps symlink intact
+    crate::save_theme_preference(&link, ThemeMode::Light);
+    assert!(std::fs::symlink_metadata(&link)
+        .expect("link meta")
+        .file_type()
+        .is_symlink());
+    assert_eq!(crate::load_theme_preference(&link), Some(ThemeMode::Light));
+    assert_eq!(
+        std::fs::read_to_string(&target).expect("read target"),
+        "light\n"
+    );
+
+    // Dangling symlink is ignored
+    std::fs::remove_file(&target).expect("remove target");
+    assert_eq!(crate::load_theme_preference(&link), None);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn failed_full_screenshot_decode_clears_loading_state() {
+    use crate::media::{DecodedMedia, DecodedScreenshot, MediaDecoder};
+    use std::sync::Arc;
+
+    let ctx = egui::Context::default();
+    let app_id = AppId("wordcraft".into());
+    let small_png: Arc<[u8]> = Arc::from(make_test_png(480, 300, [40, 80, 120]));
+    let preview_img = decode_png(&small_png, crate::media::MAX_SCREENSHOT_BYTES).expect("preview");
+
+    let mut gallery = ScreenshotGallery::Idle;
+    gallery.set_decoded(
+        &ctx,
+        app_id.clone(),
+        vec![DecodedScreenshot {
+            preview: preview_img,
+            full_size: [1200, 800],
+            png: Arc::from(b"corrupt png bytes".as_slice()),
+            alt: "Broken full image".into(),
+        }],
+    );
+
+    let (req_app, req_idx, req_png) = gallery
+        .pending_full_request()
+        .expect("requests full decode");
+    assert!(gallery.is_loading_full());
+
+    let decoder = MediaDecoder::start(Arc::new(|| {}));
+    decoder.decode_full_screenshot(req_app, req_idx, req_png);
+
+    let mut received = None;
+    for _ in 0..100 {
+        if let Some(DecodedMedia::FullScreenshot { app, index, image }) =
+            decoder.poll().into_iter().next()
+        {
+            received = Some((app, index, image));
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let (app, idx, image) = received.expect("MediaDecoder sends result even on failure");
+    assert!(image.is_none());
+    gallery.set_full_decoded(&ctx, &app, idx, image);
+    assert!(!gallery.is_loading_full());
+    assert!(!gallery.has_full_texture());
 }

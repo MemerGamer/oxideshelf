@@ -17,7 +17,7 @@ use crate::{
     ui::{active_theme, draw_app, handle_keyboard},
 };
 use egui::{ViewportBuilder, ViewportCommand};
-use std::{env, path::PathBuf, process, sync::Arc, time::Instant};
+use std::{env, ffi::OsStr, path::PathBuf, process, sync::Arc, time::Instant};
 
 pub(crate) fn xdg_paths() -> Paths {
     let home = env::var_os("HOME")
@@ -182,6 +182,68 @@ fn save_window_geometry(path: &std::path::Path, geom: &WindowGeometry) {
     let _ = std::fs::write(path, content);
 }
 
+const MAX_THEME_FILE_BYTES: u64 = 64;
+
+pub(crate) fn resolve_theme_path(
+    home: Option<&OsStr>,
+    xdg_config_home: Option<&OsStr>,
+) -> Option<PathBuf> {
+    let config_dir = xdg_config_home
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| {
+            home.filter(|v| !v.is_empty())
+                .map(PathBuf::from)
+                .filter(|p| p.is_absolute())
+                .map(|p| p.join(".config"))
+        })?;
+    Some(config_dir.join("oxideshelf").join("theme.txt"))
+}
+
+fn theme_preference_path() -> Option<PathBuf> {
+    resolve_theme_path(
+        env::var_os("HOME").as_deref(),
+        env::var_os("XDG_CONFIG_HOME").as_deref(),
+    )
+}
+
+pub(crate) fn load_theme_preference(path: &std::path::Path) -> Option<ThemeMode> {
+    let meta = std::fs::metadata(path).ok()?;
+    if !meta.file_type().is_file() || meta.len() > MAX_THEME_FILE_BYTES {
+        return None;
+    }
+    let text = std::fs::read_to_string(path).ok()?;
+    match text.trim() {
+        "light" => Some(ThemeMode::Light),
+        "dark" => Some(ThemeMode::Dark),
+        _ => None,
+    }
+}
+
+pub(crate) fn save_theme_preference(path: &std::path::Path, mode: ThemeMode) {
+    let Some(parent) = path.parent() else {
+        return;
+    };
+    if std::fs::create_dir_all(parent).is_err() {
+        return;
+    }
+    let value = match mode {
+        ThemeMode::Light => "light\n",
+        ThemeMode::Dark => "dark\n",
+    };
+    if std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink()) {
+        if std::fs::metadata(path).is_ok_and(|m| m.file_type().is_file()) {
+            let _ = std::fs::write(path, value);
+        }
+        return;
+    }
+    let tmp = path.with_file_name(format!(".theme.txt.tmp-{}", process::id()));
+    if std::fs::write(&tmp, value).is_ok() && std::fs::rename(&tmp, path).is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+}
+
 struct OxideshelfApp {
     engine: AppEngine,
     media: MediaDecoder,
@@ -200,6 +262,7 @@ struct OxideshelfApp {
     log_wakeups: bool,
     geometry_path: Option<PathBuf>,
     last_geometry: Option<WindowGeometry>,
+    theme_path: Option<PathBuf>,
 }
 
 impl OxideshelfApp {
@@ -209,6 +272,8 @@ impl OxideshelfApp {
         started_at: Instant,
         paths: Paths,
         geometry_path: Option<PathBuf>,
+        theme_path: Option<PathBuf>,
+        saved_theme: Option<ThemeMode>,
     ) -> Self {
         fonts::install_fonts(&cc.egui_ctx);
 
@@ -241,7 +306,7 @@ impl OxideshelfApp {
         }));
         icons.ensure_uploaded(&cc.egui_ctx);
 
-        let mut model = AppModel::new(initial, opts.theme);
+        let mut model = AppModel::new(initial, opts.theme.or(saved_theme));
         model.apply_events(engine.poll());
 
         if let Some(ref q) = opts.search {
@@ -277,6 +342,7 @@ impl OxideshelfApp {
             log_wakeups,
             geometry_path,
             last_geometry: None,
+            theme_path,
         };
         app.flush_commands();
         app
@@ -319,6 +385,13 @@ impl OxideshelfApp {
                 DecodedMedia::Screenshots { app, images } => {
                     if self.model.selected_id.as_ref() == Some(&app) {
                         self.gallery.set_decoded(ctx, app, images);
+                    }
+                }
+                DecodedMedia::FullScreenshot { app, index, image } => {
+                    if self.model.screenshot_lightbox_open
+                        && self.model.selected_id.as_ref() == Some(&app)
+                    {
+                        self.gallery.set_full_decoded(ctx, &app, index, image);
                     }
                 }
             }
@@ -366,14 +439,26 @@ impl eframe::App for OxideshelfApp {
         // Free screenshot textures immediately when details close
         if self.model.screenshots_cleared || self.model.selected_id.is_none() {
             self.model.screenshots_cleared = false;
+            self.model.screenshot_lightbox_open = false;
             self.gallery.clear();
         } else if let Some(ref sel) = self.model.selected_id {
             if !self.gallery.is_for(sel) {
                 self.gallery.start_loading(sel.clone());
+            } else if !self.model.screenshot_lightbox_open {
+                self.gallery.close_lightbox();
+            } else if let Some((app, index, png)) = self.gallery.pending_full_request() {
+                self.media.decode_full_screenshot(app, index, png);
             }
         }
 
         self.flush_commands();
+
+        if self.model.theme_save_requested {
+            self.model.theme_save_requested = false;
+            if let (Some(path), Some(mode)) = (&self.theme_path, self.model.theme_override) {
+                save_theme_preference(path, mode);
+            }
+        }
 
         self.painted_frames = self.painted_frames.saturating_add(1);
 
@@ -466,6 +551,12 @@ fn main() {
     let persist_geometry = !opts.bench_startup && !custom_size;
     let geometry_path =
         persist_geometry.then(|| paths.data_dir.join("oxideshelf").join("window.txt"));
+    let theme_path = theme_preference_path();
+    let saved_theme = if opts.theme.is_some() {
+        None
+    } else {
+        theme_path.as_deref().and_then(load_theme_preference)
+    };
 
     let mut viewport = ViewportBuilder::default()
         .with_title("Oxideshelf")
@@ -501,6 +592,8 @@ fn main() {
                 started_at,
                 paths,
                 geometry_path,
+                theme_path,
+                saved_theme,
             )))
         }),
     ) {

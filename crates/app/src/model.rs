@@ -228,8 +228,10 @@ pub struct AppModel {
     pub global_error: Option<String>,
     pub app_errors: HashMap<AppId, String>,
     canceled_apps: HashSet<AppId>,
+    active_updates: HashSet<AppId>,
     pub copied_command: Option<String>,
     pub theme_override: Option<ThemeMode>,
+    pub theme_save_requested: bool,
     pub focus_search_requested: bool,
     pub scroll_to_focused: bool,
     pub quit_requested: bool,
@@ -237,6 +239,10 @@ pub struct AppModel {
     pub incoming_icons: Vec<(AppId, Arc<[u8]>)>,
     pub incoming_screenshots: Vec<(AppId, Vec<Screenshot>)>,
     pub screenshots_cleared: bool,
+    pub screenshot_lightbox_open: bool,
+    pub screenshot_lightbox_nav: isize,
+    pub lightbox_just_opened: bool,
+    pub lightbox_restore_focus: bool,
 }
 
 impl AppModel {
@@ -259,8 +265,10 @@ impl AppModel {
             global_error: None,
             app_errors: HashMap::new(),
             canceled_apps: HashSet::new(),
+            active_updates: HashSet::new(),
             copied_command: None,
             theme_override,
+            theme_save_requested: false,
             focus_search_requested: false,
             scroll_to_focused: false,
             quit_requested: false,
@@ -268,6 +276,10 @@ impl AppModel {
             incoming_icons: Vec::new(),
             incoming_screenshots: Vec::new(),
             screenshots_cleared: false,
+            screenshot_lightbox_open: false,
+            screenshot_lightbox_nav: 0,
+            lightbox_just_opened: false,
+            lightbox_restore_focus: false,
         };
         model.apply_snapshot(initial);
         model
@@ -318,6 +330,15 @@ impl AppModel {
                     self.refresh_in_flight = false;
                 }
                 Event::State { app, state } => {
+                    let keep_in_updates = matches!(
+                        state,
+                        AppState::Downloading { .. }
+                            | AppState::Checking
+                            | AppState::UpdateAvailable { .. }
+                    );
+                    if !keep_in_updates {
+                        self.active_updates.remove(&app);
+                    }
                     if let Some(item) = self.entries.iter_mut().find(|e| e.entry.app.id == app.0) {
                         item.entry.state = state;
                         need_counts = true;
@@ -332,6 +353,7 @@ impl AppModel {
                 }
                 Event::Failed { app, message } => match app {
                     Some(id) => {
+                        self.active_updates.remove(&id);
                         let was_canceled = self.canceled_apps.remove(&id)
                             || message.to_lowercase().contains("canceled");
                         if !was_canceled {
@@ -389,6 +411,10 @@ impl AppModel {
             self.selected_id = id.clone();
             self.confirm_remove = None;
             self.copied_command = None;
+            self.screenshot_lightbox_open = false;
+            self.screenshot_lightbox_nav = 0;
+            self.lightbox_just_opened = false;
+            self.lightbox_restore_focus = false;
             if let Some(app_id) = id {
                 self.focused_id = Some(app_id.clone());
                 self.scroll_to_focused = true;
@@ -418,8 +444,12 @@ impl AppModel {
                 self.pending_commands.push(Command::Install { app: app_id });
             }
             PrimaryAction::Update => {
+                if self.active_updates.contains(&app_id) {
+                    return;
+                }
                 self.canceled_apps.remove(&app_id);
                 self.app_errors.remove(&app_id);
+                self.active_updates.insert(app_id.clone());
                 self.pending_commands.push(Command::Update { app: app_id });
             }
             PrimaryAction::Open => {
@@ -429,6 +459,7 @@ impl AppModel {
                 self.select_app(Some(app_id));
             }
             PrimaryAction::CancelDownload { .. } => {
+                self.active_updates.remove(&app_id);
                 self.canceled_apps.insert(app_id.clone());
                 self.app_errors.remove(&app_id);
                 self.pending_commands.push(Command::Cancel { app: app_id });
@@ -455,6 +486,29 @@ impl AppModel {
     pub fn trigger_remove(&mut self, app_id: AppId) {
         self.confirm_remove = None;
         self.pending_commands.push(Command::Remove { app: app_id });
+    }
+
+    pub fn trigger_update_all(&mut self) {
+        let targets: Vec<usize> = self
+            .visible_entries
+            .iter()
+            .copied()
+            .filter(|&idx| {
+                let item = &self.entries[idx];
+                matches!(item.entry.state, AppState::UpdateAvailable { .. })
+                    && !self
+                        .active_updates
+                        .contains(&AppId(item.entry.app.id.clone()))
+            })
+            .collect();
+        for idx in targets {
+            self.trigger_primary_action(idx);
+        }
+    }
+
+    pub fn set_user_theme(&mut self, mode: ThemeMode) {
+        self.theme_override = Some(mode);
+        self.theme_save_requested = true;
     }
 
     pub fn move_focus(&mut self, delta: isize) {
@@ -496,9 +550,29 @@ impl AppModel {
         }
     }
 
-    /// Handles Escape in priority order: clear search -> close remove confirmation -> close details.
+    pub fn open_lightbox(&mut self) {
+        if !self.screenshot_lightbox_open {
+            self.screenshot_lightbox_open = true;
+            self.screenshot_lightbox_nav = 0;
+            self.lightbox_just_opened = true;
+            self.lightbox_restore_focus = false;
+        }
+    }
+
+    pub fn close_lightbox(&mut self) {
+        if self.screenshot_lightbox_open {
+            self.screenshot_lightbox_open = false;
+            self.screenshot_lightbox_nav = 0;
+            self.lightbox_just_opened = false;
+            self.lightbox_restore_focus = true;
+        }
+    }
+
+    /// Handles Escape in priority order: close lightbox -> clear search -> close remove confirmation -> close details.
     pub fn handle_escape(&mut self) {
-        if !self.search.is_empty() {
+        if self.screenshot_lightbox_open {
+            self.close_lightbox();
+        } else if !self.search.is_empty() {
             self.set_search(String::new());
         } else if self.confirm_remove.is_some() {
             self.confirm_remove = None;
@@ -549,7 +623,16 @@ impl AppModel {
                 item.entry.state,
                 AppState::Installed { .. } | AppState::UpdateAvailable { .. }
             ),
-            FilterKind::Updates => matches!(item.entry.state, AppState::UpdateAvailable { .. }),
+            FilterKind::Updates => {
+                matches!(item.entry.state, AppState::UpdateAvailable { .. })
+                    || (self
+                        .active_updates
+                        .contains(&AppId(item.entry.app.id.clone()))
+                        && matches!(
+                            item.entry.state,
+                            AppState::Downloading { .. } | AppState::Checking
+                        ))
+            }
             FilterKind::Category(cat) => item.entry.app.category == cat,
         }
     }
