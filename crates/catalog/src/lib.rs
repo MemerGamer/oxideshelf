@@ -177,6 +177,9 @@ pub struct Media {
 pub struct MediaScreenshot {
     pub path: String,
     pub alt: String,
+    /// Which picture of a GIF to show, counted from 0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame: Option<u32>,
 }
 fn date_value<'de, D: serde::Deserializer<'de>>(d: D) -> Result<NaiveDate, D::Error> {
     #[derive(Deserialize)]
@@ -298,6 +301,12 @@ pub fn validate(a: &App, filename: &str) -> Result<(), String> {
             if !valid_media_path(&s.path, false) {
                 return bad("media screenshot path must be a safe relative image path");
             }
+            if is_gif(&s.path) != s.frame.is_some() {
+                return bad("media screenshot needs frame for a GIF, and only for a GIF");
+            }
+            if s.frame.is_some_and(|f| f > MAX_GIF_FRAME) {
+                return bad("media screenshot frame is too high");
+            }
             let trimmed = s.alt.trim();
             let chars = trimmed.chars().count();
             if s.alt != trimmed
@@ -310,7 +319,13 @@ pub fn validate(a: &App, filename: &str) -> Result<(), String> {
     }
     Ok(())
 }
-fn valid_media_path(path: &str, allow_svg: bool) -> bool {
+pub const MAX_GIF_FRAME: u32 = 2000;
+fn is_gif(path: &str) -> bool {
+    Path::new(path)
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("gif"))
+}
+fn valid_media_path(path: &str, is_icon: bool) -> bool {
     if path.is_empty()
         || path.starts_with('/')
         || path.contains('\\')
@@ -328,7 +343,8 @@ fn valid_media_path(path: &str, allow_svg: bool) -> bool {
     };
     match ext.to_ascii_lowercase().as_str() {
         "png" | "jpg" | "jpeg" | "webp" => true,
-        "svg" => allow_svg,
+        "svg" => is_icon,
+        "gif" => !is_icon,
         _ => false,
     }
 }

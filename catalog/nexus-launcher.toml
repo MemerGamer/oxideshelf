@@ -33,3 +33,22 @@ package = "nexus-launcher-bin"
 kind = "aur"
 arch = "x86_64"
 package = "nexus-launcher"
+
+[media]
+commit = "a2d80195e936c3476e3f8eea9dd1645569e7c8e5"
+icon = "assets/icon.png"
+
+[[media.screenshots]]
+path = "docs/screenshots/demo.gif"
+frame = 0
+alt = "Nexus Launcher home page with recently played games and suggestions."
+
+[[media.screenshots]]
+path = "docs/screenshots/demo.gif"
+frame = 2
+alt = "Game page with a Play button, play time, achievements and a description."
+
+[[media.screenshots]]
+path = "docs/screenshots/demo.gif"
+frame = 4
+alt = "Store page with featured games and a list of trending games."
