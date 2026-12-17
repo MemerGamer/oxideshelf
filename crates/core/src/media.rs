@@ -216,7 +216,9 @@ pub(crate) fn valid_picture(bytes: &[u8], picture: &Picture) -> bool {
     {
         return false;
     }
-    let size = reader.output_buffer_size();
+    let Some(size) = reader.output_buffer_size() else {
+        return false;
+    };
     if size > 16 * 1024 * 1024 {
         return false;
     }

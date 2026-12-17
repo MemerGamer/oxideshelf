@@ -6,6 +6,8 @@ use std::{
     fs::{self, File, OpenOptions},
     io::Write,
     path::{Path, PathBuf},
+    thread,
+    time::{Duration, Instant},
 };
 
 const MAX_INSTALLED_BYTES: u64 = 1024 * 1024;
@@ -99,57 +101,66 @@ impl Store {
     pub fn acquire_lock(&self) -> Result<FileLock, String> {
         ensure_dir(&self.base)?;
         let path = self.base.join("launcher.lock");
-        #[cfg(unix)]
-        {
-            use std::os::fd::AsRawFd;
-            use std::os::unix::fs::OpenOptionsExt;
-            let mut options = OpenOptions::new();
-            options
-                .write(true)
-                .create(true)
-                .truncate(false)
-                .mode(0o600)
-                .custom_flags(libc::O_CLOEXEC | libc::O_NOFOLLOW);
-            let file = options
-                .open(&path)
-                .map_err(|_| "Oxideshelf could not open its data-folder lock")?;
-            let meta = file
-                .metadata()
-                .map_err(|_| "Oxideshelf could not inspect its data-folder lock")?;
-            if !meta.file_type().is_file() {
-                return Err("The data-folder lock is not a regular file".into());
-            }
-            let result = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
-            if result != 0 {
-                if std::io::Error::last_os_error().kind() == std::io::ErrorKind::WouldBlock {
-                    return Err(
-                        "Another Oxideshelf launcher is changing files; try again when it finishes"
-                            .into(),
-                    );
-                }
-                return Err("Oxideshelf could not lock its data folder".into());
-            }
-            Ok(FileLock {
-                path,
-                _file: file,
-                remove_on_drop: false,
-            })
+        lock_file(
+            path,
+            Duration::ZERO,
+            "The data-folder lock is not a regular file",
+            "Oxideshelf could not open its data-folder lock",
+            "Oxideshelf could not inspect its data-folder lock",
+            "Oxideshelf could not lock its data folder",
+        )?
+        .ok_or_else(|| {
+            "Another Oxideshelf launcher is changing files; try again when it finishes".into()
+        })
+    }
+    pub fn acquire_lock_wait(&self) -> Result<FileLock, String> {
+        ensure_dir(&self.base)?;
+        lock_file(
+            self.base.join("launcher.lock"),
+            Duration::from_secs(5),
+            "The data-folder lock is not a regular file",
+            "Oxideshelf could not open its data-folder lock",
+            "Oxideshelf could not inspect its data-folder lock",
+            "Oxideshelf could not lock its data folder",
+        )?
+        .ok_or_else(|| {
+            "Another Oxideshelf launcher is changing files; try again when it finishes".into()
+        })
+    }
+    pub fn acquire_app_lock(&self, id: &AppId) -> Result<FileLock, String> {
+        if !id.is_valid() {
+            return Err("The app id is invalid".into());
         }
-        #[cfg(not(unix))]
-        {
-            match OpenOptions::new().write(true).create_new(true).open(&path) {
-                Ok(file) => Ok(FileLock {
-                    path,
-                    _file: file,
-                    remove_on_drop: true,
-                }),
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Err(
-                    "Another Oxideshelf launcher is changing files; try again when it finishes"
-                        .into(),
-                ),
-                Err(_) => Err("Oxideshelf could not create its data-folder lock".into()),
-            }
+        ensure_dir(&self.base)?;
+        let locks = self.base.join("locks");
+        ensure_dir(&locks)?;
+        lock_file(
+            locks.join(format!("{}.lock", id.0)),
+            Duration::ZERO,
+            "An app-operation lock is not a regular file",
+            "Oxideshelf could not open an app-operation lock",
+            "Oxideshelf could not inspect an app-operation lock",
+            "Oxideshelf could not lock an app folder",
+        )?
+        .ok_or_else(|| {
+            "This app already has a file operation in progress; wait for it to finish".into()
+        })
+    }
+    pub fn try_acquire_app_lock(&self, id: &AppId) -> Result<Option<FileLock>, String> {
+        if !id.is_valid() {
+            return Err("The app id is invalid".into());
         }
+        ensure_dir(&self.base)?;
+        let locks = self.base.join("locks");
+        ensure_dir(&locks)?;
+        lock_file(
+            locks.join(format!("{}.lock", id.0)),
+            Duration::ZERO,
+            "An app-operation lock is not a regular file",
+            "Oxideshelf could not open an app-operation lock",
+            "Oxideshelf could not inspect an app-operation lock",
+            "Oxideshelf could not lock an app folder",
+        )
     }
     pub fn recover(&self) -> Result<(), String> {
         let _lock = self.acquire_lock()?;
@@ -274,6 +285,75 @@ impl Store {
             }
         }
         Ok(path)
+    }
+}
+
+fn lock_file(
+    path: PathBuf,
+    wait: Duration,
+    not_regular: &'static str,
+    open_error: &'static str,
+    inspect_error: &'static str,
+    lock_error: &'static str,
+) -> Result<Option<FileLock>, String> {
+    #[cfg(unix)]
+    {
+        use std::os::fd::AsRawFd;
+        use std::os::unix::fs::OpenOptionsExt;
+        let mut options = OpenOptions::new();
+        options
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .mode(0o600)
+            .custom_flags(libc::O_CLOEXEC | libc::O_NOFOLLOW);
+        let file = options.open(&path).map_err(|_| open_error)?;
+        let meta = file.metadata().map_err(|_| inspect_error)?;
+        if !meta.file_type().is_file() {
+            return Err(not_regular.into());
+        }
+        let started = Instant::now();
+        loop {
+            let result = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
+            if result == 0 {
+                return Ok(Some(FileLock {
+                    path,
+                    _file: file,
+                    remove_on_drop: false,
+                }));
+            }
+            if std::io::Error::last_os_error().kind() != std::io::ErrorKind::WouldBlock {
+                return Err(lock_error.into());
+            }
+            let elapsed = started.elapsed();
+            if elapsed >= wait {
+                return Ok(None);
+            }
+            thread::sleep((wait - elapsed).min(Duration::from_millis(25)));
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let started = Instant::now();
+        loop {
+            match OpenOptions::new().write(true).create_new(true).open(&path) {
+                Ok(file) => {
+                    return Ok(Some(FileLock {
+                        path,
+                        _file: file,
+                        remove_on_drop: true,
+                    }))
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                    let elapsed = started.elapsed();
+                    if elapsed >= wait {
+                        return Ok(None);
+                    }
+                    thread::sleep((wait - elapsed).min(Duration::from_millis(25)));
+                }
+                Err(_) => return Err(open_error.into()),
+            }
+        }
     }
 }
 

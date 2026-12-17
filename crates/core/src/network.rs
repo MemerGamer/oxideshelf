@@ -1,4 +1,6 @@
+use std::sync::Arc;
 use std::{io::Read, time::Duration};
+use ureq::tls::{TlsConfig, TlsProvider};
 use url::Url;
 
 pub(crate) const CATALOG_URL: &str = "https://memergamer.github.io/oxideshelf/catalog.json";
@@ -43,10 +45,23 @@ fn build_agent(total_timeout: Option<Duration>) -> ureq::Agent {
         .timeout_resolve(Some(Duration::from_secs(10)))
         .timeout_connect(Some(Duration::from_secs(10)))
         .timeout_per_read(Some(Duration::from_secs(30)))
+        .tls_config(
+            TlsConfig::builder()
+                .provider(TlsProvider::Rustls)
+                .unversioned_rustls_crypto_provider(ring_provider())
+                .build(),
+        )
         .user_agent("Oxideshelf/0.1")
         .build()
         .into()
 }
+
+fn ring_provider() -> Arc<rustls::crypto::CryptoProvider> {
+    // Ring is selected to avoid pulling in the much larger aws-lc provider.
+    #[allow(deprecated)]
+    Arc::new(rustls::crypto::ring::default_provider())
+}
+
 pub(crate) fn fetch(
     agent: &ureq::Agent,
     raw_url: &str,

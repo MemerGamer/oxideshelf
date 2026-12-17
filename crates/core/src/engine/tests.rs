@@ -175,9 +175,12 @@ fn rule_01_catalog_schema_and_bad_refresh_do_not_replace_good_cache() {
 #[test]
 fn catalog_ignores_unknown_catalog_and_live_fields() {
     let mut value: serde_json::Value = serde_json::from_slice(&fixture_json()).unwrap();
-    value["apps"][0]["catalog"]["other_systems"] = serde_json::json!([
-        {"os":"windows","downloads":[{"url":"https://example.org/app.exe"}]}
-    ]);
+    value["apps"][0]["catalog"]["other_systems"] = serde_json::json!([{
+        "system":"windows",
+        "arch":"x86_64",
+        "asset":"^sample-[0-9.]+\\.exe$",
+        "future_other_system_field":"ignored"
+    }]);
     value["apps"][0]["catalog"]["future_catalog_field"] = serde_json::json!({"nested":true});
     value["apps"][0]["catalog"]["verify"]["future_verify_field"] = true.into();
     value["apps"][0]["catalog"]["install"][0]["future_install_field"] = "ignored".into();
@@ -194,6 +197,12 @@ fn catalog_ignores_unknown_catalog_and_live_fields() {
     });
     value["apps"][0]["live"]["future_live_field"] = serde_json::json!([1, 2, 3]);
     value["apps"][0]["live"]["installs"][0]["future_asset_field"] = "ignored".into();
+    value["apps"][0]["live"]["other_systems"] = serde_json::json!([{
+        "name":"sample.exe",
+        "url":"https://github.com/example/sample/releases/download/v1/sample.exe",
+        "size":12,
+        "future_live_system_field":true
+    }]);
     value["apps"][0]["live"]["media"] = serde_json::json!({
         "icon":null,
         "screenshots":[{
@@ -210,6 +219,7 @@ fn catalog_ignores_unknown_catalog_and_live_fields() {
 
     let parsed = Catalog::parse(&serde_json::to_vec(&value).unwrap()).unwrap();
     assert_eq!(parsed.apps.len(), 1);
+    assert_eq!(parsed.apps[0].app.other_systems.len(), 1);
     assert_eq!(
         parsed.apps[0].app.media.as_ref().unwrap().screenshots[0].frame,
         Some(0)
