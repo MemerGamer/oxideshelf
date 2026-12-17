@@ -421,6 +421,10 @@ input[type="search"] {
   gap: 0.35rem;
 }
 
+.filter-group[hidden] {
+  display: none;
+}
+
 .filter-label {
   font-size: 0.82rem;
   font-weight: 650;

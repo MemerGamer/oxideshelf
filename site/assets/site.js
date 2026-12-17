@@ -2,6 +2,7 @@ const search = document.querySelector('#search');
 const catButtons = [...document.querySelectorAll('.cat-btn')];
 const systemButtons = [...document.querySelectorAll('.filter-btn[data-system]')];
 const packageButtons = [...document.querySelectorAll('.filter-btn[data-package]')];
+const packageFilter = document.querySelector('#package-filter');
 const catalog = document.querySelector('#catalog');
 const flatResults = document.querySelector('#flat-results');
 const count = document.querySelector('#result-count');
@@ -46,7 +47,18 @@ if (search && catButtons.length && catalog && flatResults && count && nothing) {
     selectedSystem = validSystems.has(sys) ? sys : '';
     selectedPackage = validPackages.has(pkg) ? pkg : '';
 
+    // A link with only a package is a link for Linux.
+    if (selectedPackage && !selectedSystem) selectedSystem = 'linux';
+
     syncPressed(catButtons, 'category', selectedCategory);
+    syncSystem();
+  }
+
+  // The package types exist only on Linux, so the choice is shown only there.
+  function syncSystem() {
+    const linux = selectedSystem === 'linux';
+    if (!linux) selectedPackage = '';
+    if (packageFilter) packageFilter.hidden = !linux;
     syncPressed(systemButtons, 'system', selectedSystem);
     syncPressed(packageButtons, 'package', selectedPackage);
   }
@@ -123,7 +135,7 @@ if (search && catButtons.length && catalog && flatResults && count && nothing) {
   systemButtons.forEach(btn => {
     btn.addEventListener('click', () => {
       selectedSystem = btn.dataset.system || '';
-      syncPressed(systemButtons, 'system', selectedSystem);
+      syncSystem();
       filterCards(true);
     });
   });
