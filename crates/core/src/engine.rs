@@ -337,14 +337,11 @@ fn warm_icons(shared: &Shared) {
                 &shared.store,
             )
         });
-        match result {
-            Ok(bytes) => {
-                if let Ok(mut icons) = shared.icons.lock() {
-                    icons.insert(id.0.clone(), bytes.clone());
-                }
-                loaded.push((id, bytes));
+        if let Ok(bytes) = result {
+            if let Ok(mut icons) = shared.icons.lock() {
+                icons.insert(id.0.clone(), bytes.clone());
             }
-            Err(_) => {}
+            loaded.push((id, bytes));
         }
     }
     if !loaded.is_empty() {
@@ -634,7 +631,7 @@ fn install(
         let _ = fs::remove_file(&temp_path);
         let _ = shared.store.write(record_old);
     };
-    if let Err(_) = fs::rename(&temp_path, &final_path) {
+    if fs::rename(&temp_path, &final_path).is_err() {
         if has_previous {
             let _ = fs::remove_file(&old_path);
         }

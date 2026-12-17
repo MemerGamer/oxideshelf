@@ -25,6 +25,7 @@ fn run() -> Result<(), String> {
         Some("site") => site::run(&catalog_dir()),
         Some("snapshot") => {
             live::run(&catalog_dir())?;
+            media::run(&catalog_dir())?;
             site::run(&catalog_dir())?;
             let catalog = std::fs::read("dist/catalog.json")
                 .map_err(|e| format!("could not read the generated catalog: {e}"))?;

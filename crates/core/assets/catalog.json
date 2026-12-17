@@ -1,1 +1,3842 @@
-{"schema_version":1,"generated_at":"2026-12-17T00:00:00Z","apps":[]}
+{
+  "apps": [
+    {
+      "catalog": {
+        "account": "none",
+        "category": "system",
+        "caveats": [
+          "Covers a subset of PowerToys modules (Color Picker, Text Extractor, Screen Ruler, Awake, FancyZones)."
+        ],
+        "checked": "2026-12-17",
+        "homepage": null,
+        "id": "archtoys",
+        "install": [
+          {
+            "arch": "x86_64",
+            "asset": "^Archtoys-[0-9.]+-x86_64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^archtoys_[0-9.]+_amd64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^fedora-45-x86_64-archtoys-[0-9.]+-1\\.fc45\\.x86_64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^archtoys-linux-x86_64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": null,
+            "kind": "aur",
+            "package": "archtoys-bin"
+          },
+          {
+            "arch": "x86_64",
+            "asset": null,
+            "kind": "aur",
+            "package": "archtoys"
+          }
+        ],
+        "license": "MIT",
+        "media": {
+          "commit": "94d75706e329b2247bf716831b406936a7ab0eb7",
+          "icon": "packaging/archtoys-256.png",
+          "screenshots": [
+            {
+              "alt": "Archtoys main window listing tools such as Color Picker, Text Extractor, and Screen Ruler.",
+              "path": "docs/screenshots/home.png"
+            },
+            {
+              "alt": "Color Picker module in light theme showing hex, RGB, and contrast values.",
+              "path": "docs/screenshots/main-light.png"
+            },
+            {
+              "alt": "Color Picker module in dark theme showing shades and color formats.",
+              "path": "docs/screenshots/main-dark.png"
+            },
+            {
+              "alt": "Screen magnifier and color picker sampling a pixel from the desktop.",
+              "path": "docs/screenshots/picker.png"
+            }
+          ]
+        },
+        "name": "Archtoys",
+        "replaces": [
+          "Microsoft PowerToys"
+        ],
+        "repo": "Mujtaba1i/Archtoys",
+        "status": "usable",
+        "status_reason": "Post-1.0 v1.0.2 releases ship tested Linux packages across X11, KDE Plasma, and GNOME without alpha warnings.",
+        "summary": "PowerToys-inspired desktop utility suite in Rust and Slint for Linux Wayland and X11.",
+        "verify": {
+          "checksums": "SHA256SUMS",
+          "signature": "none",
+          "signature_note": ""
+        }
+      },
+      "live": {
+        "checksum_file": null,
+        "installs": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "last_commit": null,
+        "media": {
+          "icon": {
+            "height": 96,
+            "path": "media/archtoys/icon.png",
+            "sha256": "1689e125d86dc15c8fb7c8ba70346b9b0aa4b0d2f289f19108788e65364644c7",
+            "size": 9931,
+            "width": 96
+          },
+          "screenshots": [
+            {
+              "alt": "Archtoys main window listing tools such as Color Picker, Text Extractor, and Screen Ruler.",
+              "height": 748,
+              "path": "media/archtoys/1.png",
+              "sha256": "26d89d40abfd79aea5c80b9de58b7addb1015ad4d350200e0c17226ab26953f6",
+              "size": 80705,
+              "source": "https://github.com/Mujtaba1i/Archtoys/blob/94d75706e329b2247bf716831b406936a7ab0eb7/docs/screenshots/home.png",
+              "width": 965
+            },
+            {
+              "alt": "Color Picker module in light theme showing hex, RGB, and contrast values.",
+              "height": 746,
+              "path": "media/archtoys/2.png",
+              "sha256": "f517b7d1f761c19b0ec0e33b7ce4b4b7c90245021a232c0e97c8177724d83e99",
+              "size": 77031,
+              "source": "https://github.com/Mujtaba1i/Archtoys/blob/94d75706e329b2247bf716831b406936a7ab0eb7/docs/screenshots/main-light.png",
+              "width": 964
+            },
+            {
+              "alt": "Color Picker module in dark theme showing shades and color formats.",
+              "height": 749,
+              "path": "media/archtoys/3.png",
+              "sha256": "28c18ca356cb66c39007627a0d0764f6f0d68c232281698c33114d0aa7f9baa8",
+              "size": 78925,
+              "source": "https://github.com/Mujtaba1i/Archtoys/blob/94d75706e329b2247bf716831b406936a7ab0eb7/docs/screenshots/main-dark.png",
+              "width": 961
+            },
+            {
+              "alt": "Screen magnifier and color picker sampling a pixel from the desktop.",
+              "height": 743,
+              "path": "media/archtoys/4.png",
+              "sha256": "ec91ecfbb16dbcd268adc1d0daff95298ba9f1f467cfa97c68489f9b73298925",
+              "size": 221497,
+              "source": "https://github.com/Mujtaba1i/Archtoys/blob/94d75706e329b2247bf716831b406936a7ab0eb7/docs/screenshots/picker.png",
+              "width": 1254
+            }
+          ]
+        },
+        "problems": [
+          "Repository check failed: https://api.github.com/repos/Mujtaba1i/Archtoys: status code 403",
+          "Latest commit could not be read",
+          "Latest stable release could not be read: https://api.github.com/repos/Mujtaba1i/Archtoys/releases/latest: status code 403",
+          "Install choice 1: pattern matched 0 assets",
+          "Install choice 2: pattern matched 0 assets",
+          "Install choice 3: pattern matched 0 assets",
+          "Install choice 4: pattern matched 0 assets",
+          "Checksum file SHA256SUMS is missing from latest release"
+        ],
+        "released": null,
+        "stars": null,
+        "version": null
+      }
+    },
+    {
+      "catalog": {
+        "account": "none",
+        "category": "office",
+        "caveats": [
+          "Pre-1.0 software: expect breaking changes.",
+          "Jet3 .mdb files, native saved queries, macros, and VBA are read-only."
+        ],
+        "checked": "2026-12-17",
+        "homepage": null,
+        "id": "datacraft",
+        "install": [
+          {
+            "arch": "x86_64",
+            "asset": "^datacraft-[0-9.]+-x86_64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^datacraft-[0-9.]+-x86_64-unknown-linux-gnu\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          }
+        ],
+        "license": "MIT OR Apache-2.0",
+        "media": {
+          "commit": "06f993f1e5e1a4321e374311c0fcf6386447bbed",
+          "icon": "assets/app-icon/datacraft-256.png",
+          "screenshots": [
+            {
+              "alt": "DataCraft main window showing a database table and navigation sidebar.",
+              "path": "docs/user/images/shell.png"
+            },
+            {
+              "alt": "Relationships editor displaying linked tables and foreign keys.",
+              "path": "docs/user/images/relationships.png"
+            },
+            {
+              "alt": "Visual query designer with table columns, criteria, and SQL view.",
+              "path": "docs/user/images/query-design.png"
+            },
+            {
+              "alt": "Form design view with layout grid and property controls.",
+              "path": "docs/user/images/form-design.png"
+            }
+          ]
+        },
+        "name": "DataCraft",
+        "replaces": [
+          "Microsoft Access"
+        ],
+        "repo": "RealRauch/datacraft",
+        "status": "early",
+        "status_reason": "The README states DataCraft is pre-1.0 at v0.2.4 and warns users to expect breaking changes.",
+        "summary": "Microsoft Access alternative in Rust for .mdb, .accdb, SQLite, and CSV databases.",
+        "verify": {
+          "checksums": "checksums-sha256.txt",
+          "signature": "none",
+          "signature_note": ""
+        }
+      },
+      "live": {
+        "checksum_file": null,
+        "installs": [
+          null,
+          null
+        ],
+        "last_commit": null,
+        "media": {
+          "icon": {
+            "height": 96,
+            "path": "media/datacraft/icon.png",
+            "sha256": "17065b2af16ed70e9fa17992634d8dcb3a58f2d34db1d11a8b009aea6a701de2",
+            "size": 10082,
+            "width": 96
+          },
+          "screenshots": [
+            {
+              "alt": "DataCraft main window showing a database table and navigation sidebar.",
+              "height": 800,
+              "path": "media/datacraft/1.png",
+              "sha256": "211e0a52f5db35471a5a08f14ffff2e44ffca53b8b943aacee72890374aeee1e",
+              "size": 131129,
+              "source": "https://github.com/RealRauch/datacraft/blob/06f993f1e5e1a4321e374311c0fcf6386447bbed/docs/user/images/shell.png",
+              "width": 1280
+            },
+            {
+              "alt": "Relationships editor displaying linked tables and foreign keys.",
+              "height": 800,
+              "path": "media/datacraft/2.png",
+              "sha256": "ae1b5aea09187c8182bc6a105b95911ce4b7f3f9d417815721347e67849c20aa",
+              "size": 93095,
+              "source": "https://github.com/RealRauch/datacraft/blob/06f993f1e5e1a4321e374311c0fcf6386447bbed/docs/user/images/relationships.png",
+              "width": 1280
+            },
+            {
+              "alt": "Visual query designer with table columns, criteria, and SQL view.",
+              "height": 800,
+              "path": "media/datacraft/3.png",
+              "sha256": "43004327bd5edb81ec0df832f84141272814a009d1d82f7f8da46bd844810c6e",
+              "size": 103496,
+              "source": "https://github.com/RealRauch/datacraft/blob/06f993f1e5e1a4321e374311c0fcf6386447bbed/docs/user/images/query-design.png",
+              "width": 1280
+            },
+            {
+              "alt": "Form design view with layout grid and property controls.",
+              "height": 800,
+              "path": "media/datacraft/4.png",
+              "sha256": "8a1e471bb55602dd1155d6e104dd8467767685dc112f10a4adb1714df7760678",
+              "size": 128851,
+              "source": "https://github.com/RealRauch/datacraft/blob/06f993f1e5e1a4321e374311c0fcf6386447bbed/docs/user/images/form-design.png",
+              "width": 1280
+            }
+          ]
+        },
+        "problems": [
+          "Repository check failed: https://api.github.com/repos/RealRauch/datacraft: status code 403",
+          "Latest commit could not be read",
+          "Latest stable release could not be read: https://api.github.com/repos/RealRauch/datacraft/releases/latest: status code 403",
+          "Install choice 1: pattern matched 0 assets",
+          "Install choice 2: pattern matched 0 assets",
+          "Checksum file checksums-sha256.txt is missing from latest release"
+        ],
+        "released": null,
+        "stars": null,
+        "version": null
+      }
+    },
+    {
+      "catalog": {
+        "account": "none",
+        "category": "office",
+        "caveats": [
+          "Alpha software: legacy .ppt, .pot, and .pps files are import-only and PowerPoint parity is incomplete."
+        ],
+        "checked": "2026-12-17",
+        "homepage": "https://getartcraft.com/apps/slidecraft",
+        "id": "deckcraft",
+        "install": [
+          {
+            "arch": "x86_64",
+            "asset": "^deckcraft-[0-9.]+-linux-x86_64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^deckcraft-[0-9.]+-linux-aarch64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^deckcraft-[0-9.]+-linux-x86_64\\.flatpak$",
+            "kind": "flatpak-bundle",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^deckcraft-[0-9.]+-linux-aarch64\\.flatpak$",
+            "kind": "flatpak-bundle",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^deckcraft-[0-9.]+-linux-x86_64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^deckcraft-[0-9.]+-linux-aarch64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^deckcraft-[0-9.]+-linux-x86_64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^deckcraft-[0-9.]+-linux-aarch64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^deckcraft-[0-9.]+-linux-x86_64\\.pkg\\.tar\\.zst$",
+            "kind": "arch-package",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^deckcraft-[0-9.]+-linux-aarch64\\.pkg\\.tar\\.zst$",
+            "kind": "arch-package",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^deckcraft-[0-9.]+-linux-x86_64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^deckcraft-[0-9.]+-linux-aarch64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          },
+          {
+            "arch": "any",
+            "asset": null,
+            "kind": "aur",
+            "package": "deckcraft-bin"
+          },
+          {
+            "arch": "any",
+            "asset": null,
+            "kind": "aur",
+            "package": "deckcraft"
+          }
+        ],
+        "license": "MIT OR Apache-2.0",
+        "media": {
+          "commit": "92476e1c4eb05a5f6a1424f7d1fd01b460ee9114",
+          "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.deckcraft.png",
+          "screenshots": [
+            {
+              "alt": "DeckCraft slide editor with ribbon toolbar, slide list, and diagram canvas.",
+              "path": "docs/images/editor.png"
+            },
+            {
+              "alt": "Slide editor with the shape formatting sidebar open.",
+              "path": "docs/images/format-pane.png"
+            },
+            {
+              "alt": "Slide sorter grid showing thumbnails of all slides in a deck.",
+              "path": "docs/images/slide-sorter.png"
+            },
+            {
+              "alt": "DeckCraft presentation editor in dark mode displaying a bar chart slide.",
+              "path": "docs/images/dark-mode.png"
+            }
+          ]
+        },
+        "name": "DeckCraft",
+        "replaces": [
+          "Microsoft PowerPoint"
+        ],
+        "repo": "storytold/deckcraft",
+        "status": "early",
+        "status_reason": "The README badge marks DeckCraft as early development and the text states it is in alpha at v0.20.0.",
+        "summary": "Presentation and slide editor written in Rust with .pptx support.",
+        "verify": {
+          "checksums": "SHA256SUMS.txt",
+          "signature": "gpg",
+          "signature_note": "Detached GPG signature SHA256SUMS.txt.asc; public key attached to each release as release-signing-key.asc."
+        }
+      },
+      "live": {
+        "checksum_file": null,
+        "installs": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "last_commit": null,
+        "media": {
+          "icon": {
+            "height": 96,
+            "path": "media/deckcraft/icon.png",
+            "sha256": "10e95c55326dd33bc341e43df3166c97d908f7cc45cfe75b0c718b51d392c534",
+            "size": 4370,
+            "width": 96
+          },
+          "screenshots": [
+            {
+              "alt": "DeckCraft slide editor with ribbon toolbar, slide list, and diagram canvas.",
+              "height": 800,
+              "path": "media/deckcraft/1.png",
+              "sha256": "ae4ff7596fbac3f69a1f1f12b2c4cdb20eef7718fe533e88ac8bb54e58e86f44",
+              "size": 181205,
+              "source": "https://github.com/storytold/deckcraft/blob/92476e1c4eb05a5f6a1424f7d1fd01b460ee9114/docs/images/editor.png",
+              "width": 1280
+            },
+            {
+              "alt": "Slide editor with the shape formatting sidebar open.",
+              "height": 800,
+              "path": "media/deckcraft/2.png",
+              "sha256": "75cac64d350c263dd41c91293a40ed216758368f7b9148785572b90a638e73f7",
+              "size": 232916,
+              "source": "https://github.com/storytold/deckcraft/blob/92476e1c4eb05a5f6a1424f7d1fd01b460ee9114/docs/images/format-pane.png",
+              "width": 1280
+            },
+            {
+              "alt": "Slide sorter grid showing thumbnails of all slides in a deck.",
+              "height": 800,
+              "path": "media/deckcraft/3.png",
+              "sha256": "a2182c39a175219eacd4ef2bd1166189449deb54a4dcdc81ff7b06cd8700ff4b",
+              "size": 129320,
+              "source": "https://github.com/storytold/deckcraft/blob/92476e1c4eb05a5f6a1424f7d1fd01b460ee9114/docs/images/slide-sorter.png",
+              "width": 1280
+            },
+            {
+              "alt": "DeckCraft presentation editor in dark mode displaying a bar chart slide.",
+              "height": 800,
+              "path": "media/deckcraft/4.png",
+              "sha256": "6bb9387a2870a3814f22493cb888008118e19527937a46bfe274365da70feddb",
+              "size": 171457,
+              "source": "https://github.com/storytold/deckcraft/blob/92476e1c4eb05a5f6a1424f7d1fd01b460ee9114/docs/images/dark-mode.png",
+              "width": 1280
+            }
+          ]
+        },
+        "problems": [
+          "Repository check failed: https://api.github.com/repos/storytold/deckcraft: status code 403",
+          "Latest commit could not be read",
+          "Latest stable release could not be read: https://api.github.com/repos/storytold/deckcraft/releases/latest: status code 403",
+          "Install choice 1: pattern matched 0 assets",
+          "Install choice 2: pattern matched 0 assets",
+          "Install choice 3: pattern matched 0 assets",
+          "Install choice 4: pattern matched 0 assets",
+          "Install choice 5: pattern matched 0 assets",
+          "Install choice 6: pattern matched 0 assets",
+          "Install choice 7: pattern matched 0 assets",
+          "Install choice 8: pattern matched 0 assets",
+          "Install choice 9: pattern matched 0 assets",
+          "Install choice 10: pattern matched 0 assets",
+          "Install choice 11: pattern matched 0 assets",
+          "Install choice 12: pattern matched 0 assets",
+          "Checksum file SHA256SUMS.txt is missing from latest release"
+        ],
+        "released": null,
+        "stars": null,
+        "version": null
+      }
+    },
+    {
+      "catalog": {
+        "account": "none",
+        "category": "remote",
+        "caveats": [
+          "Pre-1.0 software: stored host profiles and IPC contracts may change between minor versions."
+        ],
+        "checked": "2026-12-17",
+        "homepage": null,
+        "id": "deskvnc",
+        "install": [
+          {
+            "arch": "x86_64",
+            "asset": "^DeskVNCViewer_[0-9.]+_amd64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^DeskVNCViewer_[0-9.]+_aarch64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^DeskVNCViewer_[0-9.]+_amd64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^DeskVNCViewer_[0-9.]+_arm64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^DeskVNCViewer-[0-9.]+-1\\.x86_64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^DeskVNCViewer-[0-9.]+-1\\.aarch64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          }
+        ],
+        "license": "MIT OR Apache-2.0",
+        "media": {
+          "commit": "9b2e101bc59d28f9212e9dcb7f9d92f0fc071a0d",
+          "icon": "crates/boundary-app/linux/deskvnc-support.png",
+          "screenshots": [
+            {
+              "alt": "DeskVNC host library showing saved VNC, RDP, and SSH connections.",
+              "path": "docs/images/library.png"
+            },
+            {
+              "alt": "Active remote desktop session inside DeskVNC.",
+              "path": "docs/images/session.png"
+            },
+            {
+              "alt": "Split view displaying two remote desktop sessions side by side.",
+              "path": "docs/images/split.png"
+            },
+            {
+              "alt": "DeskVNC desktop host library alongside the companion mobile client.",
+              "path": "docs/images/desktop-and-phone.png"
+            }
+          ]
+        },
+        "name": "DeskVNC",
+        "replaces": [
+          "Microsoft Remote Desktop"
+        ],
+        "repo": "psmux/DeskVNC",
+        "status": "early",
+        "status_reason": "The README states DeskVNC is pre-1.0 at v0.37.6 and warns that stored data and IPC contracts may change.",
+        "summary": "Cross-platform VNC, RDP, and SSH client with Rust protocol cores and a Tauri 2 interface.",
+        "verify": {
+          "checksums": "SHA256SUMS.txt",
+          "signature": "none",
+          "signature_note": ""
+        }
+      },
+      "live": {
+        "checksum_file": null,
+        "installs": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "last_commit": null,
+        "media": {
+          "icon": {
+            "height": 96,
+            "path": "media/deskvnc/icon.png",
+            "sha256": "80f140a2ce56f316401479a5e09e90a301f0bd15ace6c72ee684e7dd4b2bdb5c",
+            "size": 3306,
+            "width": 96
+          },
+          "screenshots": [
+            {
+              "alt": "DeskVNC host library showing saved VNC, RDP, and SSH connections.",
+              "height": 906,
+              "path": "media/deskvnc/1.png",
+              "sha256": "cdacc87d8a0e65e8636a093afdcfd30011cf73438fa42ee415754788aaf19a6a",
+              "size": 487272,
+              "source": "https://github.com/psmux/DeskVNC/blob/9b2e101bc59d28f9212e9dcb7f9d92f0fc071a0d/docs/images/library.png",
+              "width": 1280
+            },
+            {
+              "alt": "Active remote desktop session inside DeskVNC.",
+              "height": 869,
+              "path": "media/deskvnc/2.png",
+              "sha256": "206ad7b70262eeb23e2520b40aebb52036c99535d2febe63eb3f9d77ab8e04e4",
+              "size": 526499,
+              "source": "https://github.com/psmux/DeskVNC/blob/9b2e101bc59d28f9212e9dcb7f9d92f0fc071a0d/docs/images/session.png",
+              "width": 1280
+            },
+            {
+              "alt": "Split view displaying two remote desktop sessions side by side.",
+              "height": 541,
+              "path": "media/deskvnc/3.png",
+              "sha256": "7163b496a4ced39c22af20965ad0223f4d5bcee3a64c819bd54eea580358765b",
+              "size": 335737,
+              "source": "https://github.com/psmux/DeskVNC/blob/9b2e101bc59d28f9212e9dcb7f9d92f0fc071a0d/docs/images/split.png",
+              "width": 1280
+            },
+            {
+              "alt": "DeskVNC desktop host library alongside the companion mobile client.",
+              "height": 686,
+              "path": "media/deskvnc/4.png",
+              "sha256": "5c2ceec353de1ad2932b844ec625aa654009e5e2d6a16ac2704beb53c6110e3e",
+              "size": 432625,
+              "source": "https://github.com/psmux/DeskVNC/blob/9b2e101bc59d28f9212e9dcb7f9d92f0fc071a0d/docs/images/desktop-and-phone.png",
+              "width": 1280
+            }
+          ]
+        },
+        "problems": [
+          "Repository check failed: https://api.github.com/repos/psmux/DeskVNC: status code 403",
+          "Latest commit could not be read",
+          "Latest stable release could not be read: https://api.github.com/repos/psmux/DeskVNC/releases/latest: status code 403",
+          "Install choice 1: pattern matched 0 assets",
+          "Install choice 2: pattern matched 0 assets",
+          "Install choice 3: pattern matched 0 assets",
+          "Install choice 4: pattern matched 0 assets",
+          "Install choice 5: pattern matched 0 assets",
+          "Install choice 6: pattern matched 0 assets",
+          "Checksum file SHA256SUMS.txt is missing from latest release"
+        ],
+        "released": null,
+        "stars": null,
+        "version": null
+      }
+    },
+    {
+      "catalog": {
+        "account": "required",
+        "category": "files",
+        "caveats": [
+          "Requires a cloud storage account and relies on rclone for synchronization.",
+          "OneDrive Personal Vault does not sync, and file-manager status badges are not planned.",
+          "No release checksums or signatures are published with v0.25.0."
+        ],
+        "checked": "2026-12-17",
+        "homepage": "https://drivecraft.fabrizioballiano.com/",
+        "id": "drivecraft",
+        "install": [
+          {
+            "arch": "x86_64",
+            "asset": "^DriveCraft-[0-9.]+-x86_64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^DriveCraft-[0-9.]+-aarch64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^DriveCraft-[0-9.]+-linux-x64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^DriveCraft-[0-9.]+-linux-arm64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          }
+        ],
+        "license": "MIT OR Apache-2.0",
+        "media": {
+          "commit": "ffa97f2cd8d219d437d82797c4b29136abd574e8",
+          "icon": "docs/icon.png",
+          "screenshots": [
+            {
+              "alt": "DriveCraft overview showing connected cloud accounts and sync status.",
+              "path": "docs/screenshots/overview.png"
+            },
+            {
+              "alt": "Folder selection screen for choosing which directories sync locally.",
+              "path": "docs/screenshots/account-folders.png"
+            },
+            {
+              "alt": "Activity log listing recent file uploads, downloads, and conflicts.",
+              "path": "docs/screenshots/activity.png"
+            }
+          ]
+        },
+        "name": "DriveCraft",
+        "replaces": [
+          "Microsoft OneDrive"
+        ],
+        "repo": "fballiano/drivecraft",
+        "status": "early",
+        "status_reason": "Pre-1.0 v0.25.0 provides selective rclone folder sync and conflict handling while lacking Personal Vault and file badges.",
+        "summary": "Rust desktop tray app built on rclone to replace OneDrive and other cloud sync clients.",
+        "verify": {
+          "checksums": null,
+          "signature": "none",
+          "signature_note": ""
+        }
+      },
+      "live": {
+        "checksum_file": null,
+        "installs": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "last_commit": null,
+        "media": {
+          "icon": {
+            "height": 96,
+            "path": "media/drivecraft/icon.png",
+            "sha256": "14b4dd9e31afd8e3afa43e3f067a6b71de264abb5c0399d6df1266eaf9dae799",
+            "size": 6773,
+            "width": 96
+          },
+          "screenshots": [
+            {
+              "alt": "DriveCraft overview showing connected cloud accounts and sync status.",
+              "height": 853,
+              "path": "media/drivecraft/1.png",
+              "sha256": "7968edc101a20b2120f8e13d21e5f6e02e7d57df9c710eaf6719c285db715f43",
+              "size": 169958,
+              "source": "https://github.com/fballiano/drivecraft/blob/ffa97f2cd8d219d437d82797c4b29136abd574e8/docs/screenshots/overview.png",
+              "width": 1280
+            },
+            {
+              "alt": "Folder selection screen for choosing which directories sync locally.",
+              "height": 853,
+              "path": "media/drivecraft/2.png",
+              "sha256": "4c368645a434c46c0f44425b9ab9d7f5436c993170fc14d512bb22424f8c7e35",
+              "size": 165009,
+              "source": "https://github.com/fballiano/drivecraft/blob/ffa97f2cd8d219d437d82797c4b29136abd574e8/docs/screenshots/account-folders.png",
+              "width": 1280
+            },
+            {
+              "alt": "Activity log listing recent file uploads, downloads, and conflicts.",
+              "height": 853,
+              "path": "media/drivecraft/3.png",
+              "sha256": "bd5ea5243c0b73b794677d0b289d748623746a554f45e913e5f155f32d1fc1c2",
+              "size": 168898,
+              "source": "https://github.com/fballiano/drivecraft/blob/ffa97f2cd8d219d437d82797c4b29136abd574e8/docs/screenshots/activity.png",
+              "width": 1280
+            }
+          ]
+        },
+        "problems": [
+          "Repository check failed: https://api.github.com/repos/fballiano/drivecraft: status code 403",
+          "Latest commit could not be read",
+          "Latest stable release could not be read: https://api.github.com/repos/fballiano/drivecraft/releases/latest: status code 403",
+          "Install choice 1: pattern matched 0 assets",
+          "Install choice 2: pattern matched 0 assets",
+          "Install choice 3: pattern matched 0 assets",
+          "Install choice 4: pattern matched 0 assets"
+        ],
+        "released": null,
+        "stars": null,
+        "version": null
+      }
+    },
+    {
+      "catalog": {
+        "account": "required",
+        "category": "files",
+        "caveats": [
+          "Unofficial GUI frontend that requires the external abraunegg/onedrive sync client (v2.5+) and systemd.",
+          "Requires a Microsoft OneDrive or Microsoft 365 account."
+        ],
+        "checked": "2026-12-17",
+        "homepage": null,
+        "id": "drivedeck",
+        "install": [
+          {
+            "arch": "x86_64",
+            "asset": "^DriveDeck-[0-9.]+-x86_64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^DriveDeck-[0-9.]+-aarch64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^drivedeck_[0-9.]+_amd64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^drivedeck_[0-9.]+_arm64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^drivedeck-[0-9.]+-1\\.x86_64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^drivedeck-[0-9.]+-1\\.aarch64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          }
+        ],
+        "license": "GPL-3.0-or-later",
+        "media": {
+          "commit": "18c770ba827d2a779d1eb3907f3a961cd601c5fd",
+          "icon": "assets/drivedeck.png",
+          "screenshots": [
+            {
+              "alt": "DriveDeck status window showing sync state, storage use, and file conflicts.",
+              "path": "docs/screenshots/status-light.png"
+            },
+            {
+              "alt": "Folder selection settings in dark theme for syncing OneDrive directories.",
+              "path": "docs/screenshots/folders-dark.png"
+            },
+            {
+              "alt": "Recent file sync activity list in DriveDeck.",
+              "path": "docs/screenshots/activity-light.png"
+            },
+            {
+              "alt": "Sync preferences and file exclusion options in dark mode.",
+              "path": "docs/screenshots/options-dark.png"
+            }
+          ]
+        },
+        "name": "DriveDeck",
+        "replaces": [
+          "Microsoft OneDrive",
+          "Microsoft SharePoint"
+        ],
+        "repo": "sweatshopking/DriveDeck",
+        "status": "usable",
+        "status_reason": "Post-1.0 v1.7.6 ships multi-arch Linux packages for daily OneDrive and SharePoint syncing without alpha warnings.",
+        "summary": "Rust and Slint desktop GUI and tray icon for OneDrive and SharePoint on Linux.",
+        "verify": {
+          "checksums": "SHA256SUMS.txt",
+          "signature": "none",
+          "signature_note": ""
+        }
+      },
+      "live": {
+        "checksum_file": null,
+        "installs": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "last_commit": null,
+        "media": {
+          "icon": {
+            "height": 96,
+            "path": "media/drivedeck/icon.png",
+            "sha256": "61e975c8f8ee0931a0cb3fbe5eac9f8318e0c4e8abeb42549c2ed47369eafd7c",
+            "size": 8513,
+            "width": 96
+          },
+          "screenshots": [
+            {
+              "alt": "DriveDeck status window showing sync state, storage use, and file conflicts.",
+              "height": 924,
+              "path": "media/drivedeck/1.png",
+              "sha256": "88c400fd6759e5fe47cc129faf05489d4013f09428a60c082b6095f0d41b89cd",
+              "size": 111884,
+              "source": "https://github.com/sweatshopking/DriveDeck/blob/18c770ba827d2a779d1eb3907f3a961cd601c5fd/docs/screenshots/status-light.png",
+              "width": 1172
+            },
+            {
+              "alt": "Folder selection settings in dark theme for syncing OneDrive directories.",
+              "height": 924,
+              "path": "media/drivedeck/2.png",
+              "sha256": "6e79dd812d7e0cee81518de52e83eecfc2daa865cc4dacaad712a8e481a155af",
+              "size": 106413,
+              "source": "https://github.com/sweatshopking/DriveDeck/blob/18c770ba827d2a779d1eb3907f3a961cd601c5fd/docs/screenshots/folders-dark.png",
+              "width": 1172
+            },
+            {
+              "alt": "Recent file sync activity list in DriveDeck.",
+              "height": 924,
+              "path": "media/drivedeck/3.png",
+              "sha256": "055ffefe080bad64bc663f9d329cccd4da4ebf0d245afe564d1a0da3750d5747",
+              "size": 114984,
+              "source": "https://github.com/sweatshopking/DriveDeck/blob/18c770ba827d2a779d1eb3907f3a961cd601c5fd/docs/screenshots/activity-light.png",
+              "width": 1172
+            },
+            {
+              "alt": "Sync preferences and file exclusion options in dark mode.",
+              "height": 700,
+              "path": "media/drivedeck/4.png",
+              "sha256": "c6f716c0f0529d013548de6f4200570ec79ca56e9c93050e5c2d6108a5ea829f",
+              "size": 86998,
+              "source": "https://github.com/sweatshopking/DriveDeck/blob/18c770ba827d2a779d1eb3907f3a961cd601c5fd/docs/screenshots/options-dark.png",
+              "width": 1020
+            }
+          ]
+        },
+        "problems": [
+          "Repository check failed: https://api.github.com/repos/sweatshopking/DriveDeck: status code 403",
+          "Latest commit could not be read",
+          "Latest stable release could not be read: https://api.github.com/repos/sweatshopking/DriveDeck/releases/latest: status code 403",
+          "Install choice 1: pattern matched 0 assets",
+          "Install choice 2: pattern matched 0 assets",
+          "Install choice 3: pattern matched 0 assets",
+          "Install choice 4: pattern matched 0 assets",
+          "Install choice 5: pattern matched 0 assets",
+          "Install choice 6: pattern matched 0 assets",
+          "Checksum file SHA256SUMS.txt is missing from latest release"
+        ],
+        "released": null,
+        "stars": null,
+        "version": null
+      }
+    },
+    {
+      "catalog": {
+        "account": "none",
+        "category": "office",
+        "caveats": [
+          "Alpha software: formula, chart, and Excel file compatibility are not yet complete."
+        ],
+        "checked": "2026-12-17",
+        "homepage": null,
+        "id": "gridcraft",
+        "install": [
+          {
+            "arch": "x86_64",
+            "asset": "^gridcraft-[0-9.]+-linux-x86_64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^gridcraft-[0-9.]+-linux-aarch64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^gridcraft-[0-9.]+-linux-x86_64\\.flatpak$",
+            "kind": "flatpak-bundle",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^gridcraft-[0-9.]+-linux-aarch64\\.flatpak$",
+            "kind": "flatpak-bundle",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^gridcraft-[0-9.]+-linux-x86_64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^gridcraft-[0-9.]+-linux-aarch64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^gridcraft-[0-9.]+-linux-x86_64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^gridcraft-[0-9.]+-linux-aarch64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^gridcraft-[0-9.]+-linux-x86_64\\.pkg\\.tar\\.zst$",
+            "kind": "arch-package",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^gridcraft-[0-9.]+-linux-aarch64\\.pkg\\.tar\\.zst$",
+            "kind": "arch-package",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^gridcraft-[0-9.]+-linux-x86_64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^gridcraft-[0-9.]+-linux-aarch64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          },
+          {
+            "arch": "any",
+            "asset": null,
+            "kind": "aur",
+            "package": "gridcraft-bin"
+          },
+          {
+            "arch": "any",
+            "asset": null,
+            "kind": "aur",
+            "package": "gridcraft"
+          }
+        ],
+        "license": "MIT OR Apache-2.0",
+        "media": {
+          "commit": "d7a994a35de978f65b665c9e8f7a1f7e03bbe370",
+          "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.gridcraft.png",
+          "screenshots": [
+            {
+              "alt": "GridCraft spreadsheet editor showing a sales table and embedded charts.",
+              "path": "docs/images/hero-sales.png"
+            },
+            {
+              "alt": "Monthly household budget workbook with formulas and summary totals.",
+              "path": "docs/images/budget.png"
+            },
+            {
+              "alt": "Pivot table view with field configuration sidebar.",
+              "path": "docs/images/pivot.png"
+            },
+            {
+              "alt": "GridCraft dark mode showing spreadsheet cells and charts.",
+              "path": "docs/images/dark-insert.png"
+            }
+          ]
+        },
+        "name": "GridCraft",
+        "replaces": [
+          "Microsoft Excel"
+        ],
+        "repo": "storytold/gridcraft",
+        "status": "early",
+        "status_reason": "The README explicitly states GridCraft is in alpha at v0.20.0 with depth, fidelity, and file compatibility still expanding.",
+        "summary": "Spreadsheet application in Rust with ribbon controls, formulas, and charts.",
+        "verify": {
+          "checksums": "SHA256SUMS.txt",
+          "signature": "gpg",
+          "signature_note": "Detached GPG signature SHA256SUMS.txt.asc; public key attached to each release as release-signing-key.asc."
+        }
+      },
+      "live": {
+        "checksum_file": null,
+        "installs": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "last_commit": null,
+        "media": {
+          "icon": {
+            "height": 96,
+            "path": "media/gridcraft/icon.png",
+            "sha256": "965e9edd6b48c4b87ccfadea161969eaa8c05b0f12d06bd0cd2c7681fb435818",
+            "size": 10998,
+            "width": 96
+          },
+          "screenshots": [
+            {
+              "alt": "GridCraft spreadsheet editor showing a sales table and embedded charts.",
+              "height": 800,
+              "path": "media/gridcraft/1.png",
+              "sha256": "d2223e38e9fcd8671398d260db970c0d736c6f12b16ae0d44434f1a2ad37b884",
+              "size": 245070,
+              "source": "https://github.com/storytold/gridcraft/blob/d7a994a35de978f65b665c9e8f7a1f7e03bbe370/docs/images/hero-sales.png",
+              "width": 1280
+            },
+            {
+              "alt": "Monthly household budget workbook with formulas and summary totals.",
+              "height": 800,
+              "path": "media/gridcraft/2.png",
+              "sha256": "2e31681022c14762f9fcad4c54ddee95fd3964d1538f305274e392a0a11e0b4a",
+              "size": 194551,
+              "source": "https://github.com/storytold/gridcraft/blob/d7a994a35de978f65b665c9e8f7a1f7e03bbe370/docs/images/budget.png",
+              "width": 1280
+            },
+            {
+              "alt": "Pivot table view with field configuration sidebar.",
+              "height": 800,
+              "path": "media/gridcraft/3.png",
+              "sha256": "28dd9db0eb8a6ef8e6cdba41579a4a8fc455f2cfffce6d1c73f48d7acb4b61b3",
+              "size": 187418,
+              "source": "https://github.com/storytold/gridcraft/blob/d7a994a35de978f65b665c9e8f7a1f7e03bbe370/docs/images/pivot.png",
+              "width": 1280
+            },
+            {
+              "alt": "GridCraft dark mode showing spreadsheet cells and charts.",
+              "height": 800,
+              "path": "media/gridcraft/4.png",
+              "sha256": "8d8b8a35db977cbb92bab0d42c55e336db4d2b2aca2940eb9e9244a19b604495",
+              "size": 241245,
+              "source": "https://github.com/storytold/gridcraft/blob/d7a994a35de978f65b665c9e8f7a1f7e03bbe370/docs/images/dark-insert.png",
+              "width": 1280
+            }
+          ]
+        },
+        "problems": [
+          "Repository check failed: https://api.github.com/repos/storytold/gridcraft: status code 403",
+          "Latest commit could not be read",
+          "Latest stable release could not be read: https://api.github.com/repos/storytold/gridcraft/releases/latest: status code 403",
+          "Install choice 1: pattern matched 0 assets",
+          "Install choice 2: pattern matched 0 assets",
+          "Install choice 3: pattern matched 0 assets",
+          "Install choice 4: pattern matched 0 assets",
+          "Install choice 5: pattern matched 0 assets",
+          "Install choice 6: pattern matched 0 assets",
+          "Install choice 7: pattern matched 0 assets",
+          "Install choice 8: pattern matched 0 assets",
+          "Install choice 9: pattern matched 0 assets",
+          "Install choice 10: pattern matched 0 assets",
+          "Install choice 11: pattern matched 0 assets",
+          "Install choice 12: pattern matched 0 assets",
+          "Checksum file SHA256SUMS.txt is missing from latest release"
+        ],
+        "released": null,
+        "stars": null,
+        "version": null
+      }
+    },
+    {
+      "catalog": {
+        "account": "optional",
+        "category": "notes",
+        "caveats": [
+          "Pre-1.0 software under rapid development.",
+          "No release checksums or signatures are published with v0.7.0."
+        ],
+        "checked": "2026-12-17",
+        "homepage": null,
+        "id": "kritzel",
+        "install": [
+          {
+            "arch": "x86_64",
+            "asset": "^Kritzel-x86_64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^Kritzel-x86_64\\.flatpak$",
+            "kind": "flatpak-bundle",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^kritzel-linux-x64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          }
+        ],
+        "license": "GPL-3.0-only",
+        "media": {
+          "commit": "386cd2fff53bf988920ebabb27fd22e848c940a3",
+          "icon": "kritzel-desktop/assets/icon.png",
+          "screenshots": [
+            {
+              "alt": "Kritzel notebook library with subject list and new notebook menu.",
+              "path": "docs/media/library-new.png"
+            },
+            {
+              "alt": "OneNote notebook import dialog in Kritzel.",
+              "path": "docs/media/notebook-import.png"
+            },
+            {
+              "alt": "Backup and cloud sync dialog supporting Nextcloud and OneDrive.",
+              "path": "docs/media/cloud.png"
+            }
+          ]
+        },
+        "name": "Kritzel",
+        "replaces": [
+          "Microsoft OneNote"
+        ],
+        "repo": "DukeDuneMessiah/Kritzel",
+        "status": "early",
+        "status_reason": "Pre-1.0 v0.7.0 ships native Wayland/X11 pen input and OneNote import while core crates remain at 0.1.0.",
+        "summary": "Pen-first note and PDF annotation app in Rust with infinite canvas and OneNote import.",
+        "verify": {
+          "checksums": null,
+          "signature": "none",
+          "signature_note": ""
+        }
+      },
+      "live": {
+        "checksum_file": null,
+        "installs": [
+          null,
+          null,
+          null
+        ],
+        "last_commit": null,
+        "media": {
+          "icon": {
+            "height": 96,
+            "path": "media/kritzel/icon.png",
+            "sha256": "71e922412c064c84e4a305d566c341cc1fa786aa9c1c04c7aebd2ae350e4f6c1",
+            "size": 2821,
+            "width": 96
+          },
+          "screenshots": [
+            {
+              "alt": "Kritzel notebook library with subject list and new notebook menu.",
+              "height": 540,
+              "path": "media/kritzel/1.png",
+              "sha256": "b060689737ceaa80af71e334e905b08274a18f2ed57bce6e96a8e1c76e0a5218",
+              "size": 94048,
+              "source": "https://github.com/DukeDuneMessiah/Kritzel/blob/386cd2fff53bf988920ebabb27fd22e848c940a3/docs/media/library-new.png",
+              "width": 960
+            },
+            {
+              "alt": "OneNote notebook import dialog in Kritzel.",
+              "height": 540,
+              "path": "media/kritzel/2.png",
+              "sha256": "199f48a0eaade7f7c51af2f02c8adbd44915b684d62fcdaf31c16ac0b10afc3c",
+              "size": 117320,
+              "source": "https://github.com/DukeDuneMessiah/Kritzel/blob/386cd2fff53bf988920ebabb27fd22e848c940a3/docs/media/notebook-import.png",
+              "width": 960
+            },
+            {
+              "alt": "Backup and cloud sync dialog supporting Nextcloud and OneDrive.",
+              "height": 540,
+              "path": "media/kritzel/3.png",
+              "sha256": "78fff16293dc1b546113dd3791ed09b32a2ca9e6b360599e9370800c1a39f201",
+              "size": 92039,
+              "source": "https://github.com/DukeDuneMessiah/Kritzel/blob/386cd2fff53bf988920ebabb27fd22e848c940a3/docs/media/cloud.png",
+              "width": 960
+            }
+          ]
+        },
+        "problems": [
+          "Repository check failed: https://api.github.com/repos/DukeDuneMessiah/Kritzel: status code 403",
+          "Latest commit could not be read",
+          "Latest stable release could not be read: https://api.github.com/repos/DukeDuneMessiah/Kritzel/releases/latest: status code 403",
+          "Install choice 1: pattern matched 0 assets",
+          "Install choice 2: pattern matched 0 assets",
+          "Install choice 3: pattern matched 0 assets"
+        ],
+        "released": null,
+        "stars": null,
+        "version": null
+      }
+    },
+    {
+      "catalog": {
+        "account": "optional",
+        "category": "mail",
+        "caveats": [
+          "Public beta: CalDAV and CardDAV support is read-only preview.",
+          "Unofficial Microsoft Graph and Exchange client; some newer personal Outlook.com accounts cannot send over SMTP if disabled by Microsoft."
+        ],
+        "checked": "2026-12-17",
+        "homepage": "https://mailcraft.work",
+        "id": "ucslabs-mailcraft",
+        "install": [
+          {
+            "arch": "x86_64",
+            "asset": "^mailcraft-[0-9.]+-linux-x86_64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^mailcraft-[0-9.]+-linux-aarch64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^mailcraft-[0-9.]+-linux-x86_64\\.flatpak$",
+            "kind": "flatpak-bundle",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^mailcraft-[0-9.]+-linux-aarch64\\.flatpak$",
+            "kind": "flatpak-bundle",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^mailcraft-[0-9.]+-linux-x86_64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^mailcraft-[0-9.]+-linux-aarch64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^mailcraft-[0-9.]+-linux-x86_64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^mailcraft-[0-9.]+-linux-aarch64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^mailcraft-[0-9.]+-linux-x86_64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^mailcraft-[0-9.]+-linux-aarch64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          },
+          {
+            "arch": "any",
+            "asset": null,
+            "kind": "aur",
+            "package": "mailcraft-bin"
+          },
+          {
+            "arch": "any",
+            "asset": null,
+            "kind": "aur",
+            "package": "mailcraft"
+          }
+        ],
+        "license": "MIT OR Apache-2.0",
+        "media": {
+          "commit": "a3f95476ab2183328edd482ae164eba396959e31",
+          "icon": "assets/app-icon/hicolor/256x256/apps/io.github.billsecond.mailcraft.png",
+          "screenshots": [
+            {
+              "alt": "MailCraft inbox and message reader in light theme.",
+              "path": "docs/images/mail-light.png"
+            },
+            {
+              "alt": "MailCraft inbox and message reader in dark theme.",
+              "path": "docs/images/mail-dark.png"
+            },
+            {
+              "alt": "Weekly calendar view showing scheduled meetings.",
+              "path": "docs/images/calendar-week.png"
+            },
+            {
+              "alt": "Rich HTML email preview inside MailCraft.",
+              "path": "docs/images/html-mail.png"
+            }
+          ]
+        },
+        "name": "MailCraft (UCSLabs)",
+        "replaces": [
+          "Microsoft Outlook"
+        ],
+        "repo": "UCSLabs/mailcraft",
+        "status": "early",
+        "status_reason": "The repository description and v0.18.0 release notes describe MailCraft as a public beta.",
+        "summary": "Mail, calendar, contacts, and tasks client in Rust for Microsoft 365, Outlook.com, and IMAP.",
+        "verify": {
+          "checksums": "SHA256SUMS.txt",
+          "signature": "other",
+          "signature_note": "Raw Ed25519 signature SHA256SUMS.txt.sig over SHA256SUMS.txt; public key compiled into the binary for update checks."
+        }
+      },
+      "live": {
+        "checksum_file": null,
+        "installs": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "last_commit": null,
+        "media": {
+          "icon": {
+            "height": 96,
+            "path": "media/ucslabs-mailcraft/icon.png",
+            "sha256": "8a0ee9ae6da6bb779781595d72800f9aa0c8a34e6e55a549287071e1c8ea49bc",
+            "size": 13145,
+            "width": 96
+          },
+          "screenshots": [
+            {
+              "alt": "MailCraft inbox and message reader in light theme.",
+              "height": 800,
+              "path": "media/ucslabs-mailcraft/1.png",
+              "sha256": "6ef62acc9a39f06140d75d99221f9988bbe41910740d3606db3f4952d4810438",
+              "size": 302596,
+              "source": "https://github.com/UCSLabs/mailcraft/blob/a3f95476ab2183328edd482ae164eba396959e31/docs/images/mail-light.png",
+              "width": 1280
+            },
+            {
+              "alt": "MailCraft inbox and message reader in dark theme.",
+              "height": 800,
+              "path": "media/ucslabs-mailcraft/2.png",
+              "sha256": "304f2b3afad6f6d189e54e0818279526ea4c0c8227d81a5fec5fdff9396a4464",
+              "size": 337105,
+              "source": "https://github.com/UCSLabs/mailcraft/blob/a3f95476ab2183328edd482ae164eba396959e31/docs/images/mail-dark.png",
+              "width": 1280
+            },
+            {
+              "alt": "Weekly calendar view showing scheduled meetings.",
+              "height": 800,
+              "path": "media/ucslabs-mailcraft/3.png",
+              "sha256": "b17fa134a1b5420956356d1d5f3192d7d277a849d80b58b62769b7f87c2f55e7",
+              "size": 240047,
+              "source": "https://github.com/UCSLabs/mailcraft/blob/a3f95476ab2183328edd482ae164eba396959e31/docs/images/calendar-week.png",
+              "width": 1280
+            },
+            {
+              "alt": "Rich HTML email preview inside MailCraft.",
+              "height": 1627,
+              "path": "media/ucslabs-mailcraft/4.png",
+              "sha256": "4917424ffd196406ba80dad413f0e0e670511729d4aa5edfc65ba073d2cc67c3",
+              "size": 766818,
+              "source": "https://github.com/UCSLabs/mailcraft/blob/a3f95476ab2183328edd482ae164eba396959e31/docs/images/html-mail.png",
+              "width": 1280
+            }
+          ]
+        },
+        "problems": [
+          "Repository check failed: https://api.github.com/repos/UCSLabs/mailcraft: status code 403",
+          "Latest commit could not be read",
+          "Latest stable release could not be read: https://api.github.com/repos/UCSLabs/mailcraft/releases/latest: status code 403",
+          "Install choice 1: pattern matched 0 assets",
+          "Install choice 2: pattern matched 0 assets",
+          "Install choice 3: pattern matched 0 assets",
+          "Install choice 4: pattern matched 0 assets",
+          "Install choice 5: pattern matched 0 assets",
+          "Install choice 6: pattern matched 0 assets",
+          "Install choice 7: pattern matched 0 assets",
+          "Install choice 8: pattern matched 0 assets",
+          "Install choice 9: pattern matched 0 assets",
+          "Install choice 10: pattern matched 0 assets",
+          "Checksum file SHA256SUMS.txt is missing from latest release"
+        ],
+        "released": null,
+        "stars": null,
+        "version": null
+      }
+    },
+    {
+      "catalog": {
+        "account": "optional",
+        "category": "mail",
+        "caveats": [
+          "Pre-1.0 software with feature gaps documented in docs/gaps.md.",
+          "Unofficial Microsoft Graph and Exchange client; Microsoft service behavior can change."
+        ],
+        "checked": "2026-12-17",
+        "homepage": "https://mailcraft.dev",
+        "id": "mailcraft",
+        "install": [
+          {
+            "arch": "x86_64",
+            "asset": "^mailcraft-[0-9.]+-linux-x86_64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^mailcraft-[0-9.]+-linux-aarch64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^mailcraft-[0-9.]+-linux-x86_64\\.flatpak$",
+            "kind": "flatpak-bundle",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^mailcraft-[0-9.]+-linux-aarch64\\.flatpak$",
+            "kind": "flatpak-bundle",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^mailcraft-[0-9.]+-linux-x86_64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^mailcraft-[0-9.]+-linux-aarch64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^mailcraft-[0-9.]+-linux-x86_64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^mailcraft-[0-9.]+-linux-aarch64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^mailcraft-[0-9.]+-linux-x86_64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^mailcraft-[0-9.]+-linux-aarch64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          }
+        ],
+        "license": "MIT OR Apache-2.0",
+        "media": {
+          "commit": "1283a75927b62cad98a3ccdc39b03ed8271251cf",
+          "icon": "assets/app-icon/hicolor/256x256/apps/io.github.zidan44.MailCraft.png",
+          "screenshots": [
+            {
+              "alt": "MailCraft three-pane window showing folders, message list, and reading pane.",
+              "path": "docs/images/reading.png"
+            },
+            {
+              "alt": "Email composer open inside the MailCraft window.",
+              "path": "docs/images/compose.png"
+            },
+            {
+              "alt": "MailCraft in dark theme displaying message search results.",
+              "path": "docs/images/search-dark.png"
+            }
+          ]
+        },
+        "name": "MailCraft (ZIDAN44)",
+        "replaces": [
+          "Microsoft Outlook"
+        ],
+        "repo": "ZIDAN44/mailcraft",
+        "status": "early",
+        "status_reason": "Pre-1.0 v0.46.0 ships regular Linux releases with offline mail and PST support while tracking remaining gaps in docs/gaps.md.",
+        "summary": "Local-first Outlook-style mail, calendar, and contacts client in Rust.",
+        "verify": {
+          "checksums": "SHA256SUMS.txt",
+          "signature": "minisign",
+          "signature_note": "Minisign signature SHA256SUMS.txt.minisig over SHA256SUMS.txt; public key embedded in crates/net/src/updates/signed.rs."
+        }
+      },
+      "live": {
+        "checksum_file": null,
+        "installs": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "last_commit": null,
+        "media": {
+          "icon": {
+            "height": 96,
+            "path": "media/mailcraft/icon.png",
+            "sha256": "d5e9ffbe7aab70bd1e38e84ec0879b4508af4a1d8df24a3191359b77ea1e0b70",
+            "size": 4538,
+            "width": 96
+          },
+          "screenshots": [
+            {
+              "alt": "MailCraft three-pane window showing folders, message list, and reading pane.",
+              "height": 795,
+              "path": "media/mailcraft/1.png",
+              "sha256": "60278172d62c6b5f38376e318409f4710ec1f6081fa22db7acbfd8b9e2c2967f",
+              "size": 348866,
+              "source": "https://github.com/ZIDAN44/mailcraft/blob/1283a75927b62cad98a3ccdc39b03ed8271251cf/docs/images/reading.png",
+              "width": 1280
+            },
+            {
+              "alt": "Email composer open inside the MailCraft window.",
+              "height": 795,
+              "path": "media/mailcraft/2.png",
+              "sha256": "24ea216cea442fd3fe272f1bec834e9c6c600b4d04a94be2500f1c12b73454a3",
+              "size": 394937,
+              "source": "https://github.com/ZIDAN44/mailcraft/blob/1283a75927b62cad98a3ccdc39b03ed8271251cf/docs/images/compose.png",
+              "width": 1280
+            },
+            {
+              "alt": "MailCraft in dark theme displaying message search results.",
+              "height": 795,
+              "path": "media/mailcraft/3.png",
+              "sha256": "a713f3bbeefcf7cdac657ff9e1b085e3347a4522525c235230f95391a303a754",
+              "size": 294434,
+              "source": "https://github.com/ZIDAN44/mailcraft/blob/1283a75927b62cad98a3ccdc39b03ed8271251cf/docs/images/search-dark.png",
+              "width": 1280
+            }
+          ]
+        },
+        "problems": [
+          "Repository check failed: https://api.github.com/repos/ZIDAN44/mailcraft: status code 403",
+          "Latest commit could not be read",
+          "Latest stable release could not be read: https://api.github.com/repos/ZIDAN44/mailcraft/releases/latest: status code 403",
+          "Install choice 1: pattern matched 0 assets",
+          "Install choice 2: pattern matched 0 assets",
+          "Install choice 3: pattern matched 0 assets",
+          "Install choice 4: pattern matched 0 assets",
+          "Install choice 5: pattern matched 0 assets",
+          "Install choice 6: pattern matched 0 assets",
+          "Install choice 7: pattern matched 0 assets",
+          "Install choice 8: pattern matched 0 assets",
+          "Install choice 9: pattern matched 0 assets",
+          "Install choice 10: pattern matched 0 assets",
+          "Checksum file SHA256SUMS.txt is missing from latest release"
+        ],
+        "released": null,
+        "stars": null,
+        "version": null
+      }
+    },
+    {
+      "catalog": {
+        "account": "required",
+        "category": "office",
+        "caveats": [
+          "Unofficial: uses Microsoft Graph To Do APIs, which cannot expose native list groups or preserve My Day order from official apps.",
+          "Requires a Microsoft account; building from source requires your own Entra app ID.",
+          "Publishes a per-archive .sha256 sidecar rather than a combined checksums file."
+        ],
+        "checked": "2026-12-17",
+        "homepage": null,
+        "id": "ms-todo",
+        "install": [
+          {
+            "arch": "x86_64",
+            "asset": "^ms-todo-v[0-9.]+-linux-x86_64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          }
+        ],
+        "license": "MIT OR Apache-2.0",
+        "media": null,
+        "name": "ms-todo",
+        "replaces": [
+          "Microsoft To Do"
+        ],
+        "repo": "planetaryescape/ms-todo",
+        "status": "early",
+        "status_reason": "Pre-1.0 v0.1.42 provides an offline-capable TUI and CLI while noting Microsoft Graph To Do API limits in the README.",
+        "summary": "Local-first terminal and CLI client in Rust for syncing with Microsoft To Do.",
+        "verify": {
+          "checksums": null,
+          "signature": "none",
+          "signature_note": ""
+        }
+      },
+      "live": {
+        "checksum_file": null,
+        "installs": [
+          null
+        ],
+        "last_commit": null,
+        "problems": [
+          "Repository check failed: https://api.github.com/repos/planetaryescape/ms-todo: status code 403",
+          "Latest commit could not be read",
+          "Latest stable release could not be read: https://api.github.com/repos/planetaryescape/ms-todo/releases/latest: status code 403",
+          "Install choice 1: pattern matched 0 assets"
+        ],
+        "released": null,
+        "stars": null,
+        "version": null
+      }
+    },
+    {
+      "catalog": {
+        "account": "required",
+        "category": "gaming",
+        "caveats": [
+          "Unofficial Microsoft Store and Xbox client built on Xodus; game compatibility depends on managed Proton/Wine runtimes.",
+          "Requires a Microsoft account that owns or subscribes to supported PC games.",
+          "Publishes a SHA-512 checksum file (.sha512sum) rather than SHA-256 checksums."
+        ],
+        "checked": "2026-12-17",
+        "homepage": null,
+        "id": "nexus-launcher",
+        "install": [
+          {
+            "arch": "x86_64",
+            "asset": "^Nexus-x86_64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": null,
+            "kind": "aur",
+            "package": "nexus-launcher-bin"
+          },
+          {
+            "arch": "x86_64",
+            "asset": null,
+            "kind": "aur",
+            "package": "nexus-launcher"
+          }
+        ],
+        "license": "MIT",
+        "media": null,
+        "name": "Nexus Launcher",
+        "replaces": [
+          "Xbox",
+          "Microsoft Store"
+        ],
+        "repo": "domsvoboda/nexus-launcher",
+        "status": "early",
+        "status_reason": "SECURITY.md describes Nexus Launcher as an early compatibility project at v0.6.2 with title-dependent game support.",
+        "summary": "Rust and Slint launcher for downloading and running supported Microsoft Store PC games on Linux.",
+        "verify": {
+          "checksums": null,
+          "signature": "none",
+          "signature_note": ""
+        }
+      },
+      "live": {
+        "checksum_file": null,
+        "installs": [
+          null,
+          null,
+          null
+        ],
+        "last_commit": null,
+        "problems": [
+          "Repository check failed: https://api.github.com/repos/domsvoboda/nexus-launcher: status code 403",
+          "Latest commit could not be read",
+          "Latest stable release could not be read: https://api.github.com/repos/domsvoboda/nexus-launcher/releases/latest: status code 403",
+          "Install choice 1: pattern matched 0 assets"
+        ],
+        "released": null,
+        "stars": null,
+        "version": null
+      }
+    },
+    {
+      "catalog": {
+        "account": "none",
+        "category": "notes",
+        "caveats": [
+          "Alpha nightly releases: the on-disk notebook format may still change.",
+          "OneNote import does not read password-protected sections or page dates."
+        ],
+        "checked": "2026-12-17",
+        "homepage": "https://notecraft.cloud/",
+        "id": "notecraft",
+        "install": [
+          {
+            "arch": "x86_64",
+            "asset": "^notecraft-[0-9.]+-linux-x86_64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^notecraft-[0-9.]+-linux-aarch64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^notecraft-[0-9.]+-linux-x86_64\\.flatpak$",
+            "kind": "flatpak-bundle",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^notecraft-[0-9.]+-linux-aarch64\\.flatpak$",
+            "kind": "flatpak-bundle",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^notecraft-[0-9.]+-linux-x86_64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^notecraft-[0-9.]+-linux-aarch64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^notecraft-[0-9.]+-linux-x86_64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^notecraft-[0-9.]+-linux-aarch64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^notecraft-[0-9.]+-linux-x86_64\\.pkg\\.tar\\.zst$",
+            "kind": "arch-package",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^notecraft-[0-9.]+-linux-aarch64\\.pkg\\.tar\\.zst$",
+            "kind": "arch-package",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^notecraft-[0-9.]+-linux-x86_64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^notecraft-[0-9.]+-linux-aarch64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          },
+          {
+            "arch": "any",
+            "asset": null,
+            "kind": "aur",
+            "package": "notecraft-bin"
+          }
+        ],
+        "license": "MIT OR Apache-2.0",
+        "media": {
+          "commit": "85c9a40b492082f47edea4d1e1a78200446ae90a",
+          "icon": "assets/brand/notecraft-256.png",
+          "screenshots": [
+            {
+              "alt": "NoteCraft window showing notebooks, sections, pages, and formatted notes.",
+              "path": "docs/images/hero.png"
+            },
+            {
+              "alt": "Note page displaying an embedded chart diagram.",
+              "path": "docs/images/diagrams.png"
+            },
+            {
+              "alt": "Note editor rendering mathematical equations.",
+              "path": "docs/images/equations.png"
+            },
+            {
+              "alt": "NoteCraft dark theme showing tagged notes.",
+              "path": "docs/images/dark-default.png"
+            }
+          ]
+        },
+        "name": "NoteCraft",
+        "replaces": [
+          "Microsoft OneNote"
+        ],
+        "repo": "AlienTechSoftware/notecraft",
+        "status": "early",
+        "status_reason": "The README and v0.0.37 release notes describe NoteCraft as an alpha nightly build whose folder format can still change.",
+        "summary": "Local-first OneNote notebook recreation in Rust storing pages as ordinary folders and files.",
+        "verify": {
+          "checksums": "SHA256SUMS.txt",
+          "signature": "gpg",
+          "signature_note": "Detached GPG signature SHA256SUMS.txt.asc; public key attached to releases as notecraft-linux-signing.public.asc."
+        }
+      },
+      "live": {
+        "checksum_file": null,
+        "installs": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "last_commit": null,
+        "media": {
+          "icon": {
+            "height": 96,
+            "path": "media/notecraft/icon.png",
+            "sha256": "25f1c9e0be7bf949ae2a8dd346cfd79566f96e8082da11c36d2ae7573116570a",
+            "size": 23553,
+            "width": 96
+          },
+          "screenshots": [
+            {
+              "alt": "NoteCraft window showing notebooks, sections, pages, and formatted notes.",
+              "height": 800,
+              "path": "media/notecraft/1.png",
+              "sha256": "aee2de74dc22257970b78eb2e86cd5a1b37d696e0d0bed498d5450740e55b4f5",
+              "size": 197742,
+              "source": "https://github.com/AlienTechSoftware/notecraft/blob/85c9a40b492082f47edea4d1e1a78200446ae90a/docs/images/hero.png",
+              "width": 1280
+            },
+            {
+              "alt": "Note page displaying an embedded chart diagram.",
+              "height": 800,
+              "path": "media/notecraft/2.png",
+              "sha256": "6cc4eff027f62682eb0300ee660ab34be402727be285b142fffbed53559e4ae8",
+              "size": 183714,
+              "source": "https://github.com/AlienTechSoftware/notecraft/blob/85c9a40b492082f47edea4d1e1a78200446ae90a/docs/images/diagrams.png",
+              "width": 1280
+            },
+            {
+              "alt": "Note editor rendering mathematical equations.",
+              "height": 800,
+              "path": "media/notecraft/3.png",
+              "sha256": "a8739e99f1cd5aa9daaf6c0cbfcab4c542718c16811070cae3abdbaf7e5a7c42",
+              "size": 148563,
+              "source": "https://github.com/AlienTechSoftware/notecraft/blob/85c9a40b492082f47edea4d1e1a78200446ae90a/docs/images/equations.png",
+              "width": 1280
+            },
+            {
+              "alt": "NoteCraft dark theme showing tagged notes.",
+              "height": 800,
+              "path": "media/notecraft/4.png",
+              "sha256": "3304db7bf5d18d920aa0b5f16c0a8a94947acc5f4d9dd0d8a3a3db8c10698b69",
+              "size": 152245,
+              "source": "https://github.com/AlienTechSoftware/notecraft/blob/85c9a40b492082f47edea4d1e1a78200446ae90a/docs/images/dark-default.png",
+              "width": 1280
+            }
+          ]
+        },
+        "problems": [
+          "Repository check failed: https://api.github.com/repos/AlienTechSoftware/notecraft: status code 403",
+          "Latest commit could not be read",
+          "Latest stable release could not be read: https://api.github.com/repos/AlienTechSoftware/notecraft/releases/latest: status code 403",
+          "Install choice 1: pattern matched 0 assets",
+          "Install choice 2: pattern matched 0 assets",
+          "Install choice 3: pattern matched 0 assets",
+          "Install choice 4: pattern matched 0 assets",
+          "Install choice 5: pattern matched 0 assets",
+          "Install choice 6: pattern matched 0 assets",
+          "Install choice 7: pattern matched 0 assets",
+          "Install choice 8: pattern matched 0 assets",
+          "Install choice 9: pattern matched 0 assets",
+          "Install choice 10: pattern matched 0 assets",
+          "Install choice 11: pattern matched 0 assets",
+          "Install choice 12: pattern matched 0 assets",
+          "Checksum file SHA256SUMS.txt is missing from latest release"
+        ],
+        "released": null,
+        "stars": null,
+        "version": null
+      }
+    },
+    {
+      "catalog": {
+        "account": "none",
+        "category": "system",
+        "caveats": [
+          "Linux support is newer and less tested than Windows; window-capture mode works on X11 only, not Wayland."
+        ],
+        "checked": "2026-12-17",
+        "homepage": "https://ohsnap.codepawl.com",
+        "id": "oh-snap",
+        "install": [
+          {
+            "arch": "x86_64",
+            "asset": "^oh-snap-linux-x86_64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^oh-snap-linux-aarch64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          }
+        ],
+        "license": "MIT",
+        "media": {
+          "commit": "cebc141274574c70e2e4cddfa149d408a23f0c74",
+          "icon": "assets/oh-snap.png",
+          "screenshots": [
+            {
+              "alt": "oh-snap screenshot editor with rectangle, arrow, text, and blur tools.",
+              "path": "docs/editor.png"
+            },
+            {
+              "alt": "Screen capture selection overlay with pixel magnifier.",
+              "path": "docs/overlay.png"
+            },
+            {
+              "alt": "Capture, recording, shortcut, and output settings in oh-snap.",
+              "path": "docs/settings.png"
+            }
+          ]
+        },
+        "name": "oh-snap",
+        "replaces": [
+          "Snipping Tool"
+        ],
+        "repo": "anxuanng/oh-snap",
+        "status": "early",
+        "status_reason": "The README states at v0.15.4 that the Linux and macOS versions are new and less tested than Windows.",
+        "summary": "Lightweight screen snipping tool written in Rust for Windows, macOS, and Linux.",
+        "verify": {
+          "checksums": "SHA256SUMS.txt",
+          "signature": "none",
+          "signature_note": ""
+        }
+      },
+      "live": {
+        "checksum_file": null,
+        "installs": [
+          null,
+          null
+        ],
+        "last_commit": null,
+        "media": {
+          "icon": {
+            "height": 96,
+            "path": "media/oh-snap/icon.png",
+            "sha256": "41306915ef9cd0f6d50c7dbbbbe530a0f4bd07a3b8d0b40bc4f0ed1552e196d1",
+            "size": 4023,
+            "width": 96
+          },
+          "screenshots": [
+            {
+              "alt": "oh-snap screenshot editor with rectangle, arrow, text, and blur tools.",
+              "height": 800,
+              "path": "media/oh-snap/1.png",
+              "sha256": "62a8b46a74596b0ced0e8f5a80e3423c145418cfe9a5f3b5a1c4c8cb446cbcf6",
+              "size": 24873,
+              "source": "https://github.com/anxuanng/oh-snap/blob/cebc141274574c70e2e4cddfa149d408a23f0c74/docs/editor.png",
+              "width": 1280
+            },
+            {
+              "alt": "Screen capture selection overlay with pixel magnifier.",
+              "height": 720,
+              "path": "media/oh-snap/2.png",
+              "sha256": "5a9e2694d41347a09df812e1eae004fc16fc7193c160df29ea693238d35d54d7",
+              "size": 41021,
+              "source": "https://github.com/anxuanng/oh-snap/blob/cebc141274574c70e2e4cddfa149d408a23f0c74/docs/overlay.png",
+              "width": 1280
+            },
+            {
+              "alt": "Capture, recording, shortcut, and output settings in oh-snap.",
+              "height": 776,
+              "path": "media/oh-snap/3.png",
+              "sha256": "b4d40114db100e5ded0d0875d9b946297e59b5546b0d80a59b04e26fb243b719",
+              "size": 64011,
+              "source": "https://github.com/anxuanng/oh-snap/blob/cebc141274574c70e2e4cddfa149d408a23f0c74/docs/settings.png",
+              "width": 1160
+            }
+          ]
+        },
+        "problems": [
+          "Repository check failed: https://api.github.com/repos/anxuanng/oh-snap: status code 403",
+          "Latest commit could not be read",
+          "Latest stable release could not be read: https://api.github.com/repos/anxuanng/oh-snap/releases/latest: status code 403",
+          "Install choice 1: pattern matched 0 assets",
+          "Install choice 2: pattern matched 0 assets",
+          "Checksum file SHA256SUMS.txt is missing from latest release"
+        ],
+        "released": null,
+        "stars": null,
+        "version": null
+      }
+    },
+    {
+      "catalog": {
+        "account": "none",
+        "category": "notes",
+        "caveats": [
+          "Read-only viewer for local OneNote notebooks; editing and Microsoft account sync are not supported.",
+          "ARM64 Linux packages are marked experimental/beta in the README."
+        ],
+        "checked": "2026-12-17",
+        "homepage": null,
+        "id": "onenote-viewer",
+        "install": [
+          {
+            "arch": "x86_64",
+            "asset": "^OneNoteViewer-[0-9.]+-linux-x86_64\\.flatpak$",
+            "kind": "flatpak-bundle",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^OneNoteViewer-[0-9.]+-linux-aarch64\\.flatpak$",
+            "kind": "flatpak-bundle",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^OneNoteViewer-[0-9.]+-x86_64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^OneNoteViewer-[0-9.]+-aarch64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          }
+        ],
+        "license": "GPL-3.0-or-later",
+        "media": {
+          "commit": "15ec80806fd3b848682258ce12f16938db9b721b",
+          "icon": null,
+          "screenshots": [
+            {
+              "alt": "OneNote Viewer in light theme showing notebook sections and page content.",
+              "path": "docs/images/onenote-viewer-light.png"
+            },
+            {
+              "alt": "OneNote Viewer in dark theme showing notebook sections and page content.",
+              "path": "docs/images/onenote-viewer-dark.png"
+            }
+          ]
+        },
+        "name": "OneNote Viewer",
+        "replaces": [
+          "Microsoft OneNote"
+        ],
+        "repo": "emsi/OneNoteViewer",
+        "status": "early",
+        "status_reason": "The README states two missing capabilities block a 1.0 release at v0.4.0 and marks ARM64 builds as experimental/beta.",
+        "summary": "Native Linux viewer and search tool for local Microsoft OneNote notebooks and .onepkg archives.",
+        "verify": {
+          "checksums": "SHA256SUMS",
+          "signature": "none",
+          "signature_note": ""
+        }
+      },
+      "live": {
+        "checksum_file": null,
+        "installs": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "last_commit": null,
+        "media": {
+          "screenshots": [
+            {
+              "alt": "OneNote Viewer in light theme showing notebook sections and page content.",
+              "height": 789,
+              "path": "media/onenote-viewer/1.png",
+              "sha256": "9e9b296c4662c566c221894f4810586bd958ecdf537e44576eca581da5418126",
+              "size": 334579,
+              "source": "https://github.com/emsi/OneNoteViewer/blob/15ec80806fd3b848682258ce12f16938db9b721b/docs/images/onenote-viewer-light.png",
+              "width": 1280
+            },
+            {
+              "alt": "OneNote Viewer in dark theme showing notebook sections and page content.",
+              "height": 787,
+              "path": "media/onenote-viewer/2.png",
+              "sha256": "580d34b8287de06f93f6d58980853e353e612d349a902ab1a70f53384fe1db9b",
+              "size": 342649,
+              "source": "https://github.com/emsi/OneNoteViewer/blob/15ec80806fd3b848682258ce12f16938db9b721b/docs/images/onenote-viewer-dark.png",
+              "width": 1280
+            }
+          ]
+        },
+        "problems": [
+          "Repository check failed: https://api.github.com/repos/emsi/OneNoteViewer: status code 403",
+          "Latest commit could not be read",
+          "Latest stable release could not be read: https://api.github.com/repos/emsi/OneNoteViewer/releases/latest: status code 403",
+          "Install choice 1: pattern matched 0 assets",
+          "Install choice 2: pattern matched 0 assets",
+          "Install choice 3: pattern matched 0 assets",
+          "Install choice 4: pattern matched 0 assets",
+          "Checksum file SHA256SUMS is missing from latest release"
+        ],
+        "released": null,
+        "stars": null,
+        "version": null
+      }
+    },
+    {
+      "catalog": {
+        "account": "required",
+        "category": "chat",
+        "caveats": [
+          "Unofficial: uses Microsoft Teams web and calling endpoints, which can change without notice.",
+          "Requires a Microsoft work, school, or personal account."
+        ],
+        "checked": "2026-12-17",
+        "homepage": "https://github.com/RandyNorthrup/ost/wiki",
+        "id": "ost",
+        "install": [
+          {
+            "arch": "x86_64",
+            "asset": "^OST-[0-9.]+-x86_64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^OST-[0-9.]+-x86_64\\.flatpak$",
+            "kind": "flatpak-bundle",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^ost-[0-9.]+-linux-x86_64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^ost-desktop_[0-9.]+-1\\.ubuntu26\\.04_amd64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^ost-desktop-[0-9.]+-1\\.fc45\\.x86_64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          }
+        ],
+        "license": "MIT",
+        "media": {
+          "commit": "bfd10501553310c07ba782cb9d97043baec8a0b0",
+          "icon": "desktop/assets/logo.png",
+          "screenshots": [
+            {
+              "alt": "OST desktop client showing a chat thread with reactions and attachments.",
+              "path": "docs/screenshots/chat.png"
+            },
+            {
+              "alt": "Channel posts view in the OST desktop client.",
+              "path": "docs/screenshots/channel.png"
+            },
+            {
+              "alt": "Weekly calendar grid displaying scheduled meetings.",
+              "path": "docs/screenshots/calendar.png"
+            },
+            {
+              "alt": "OST terminal client showing a live chat session.",
+              "path": "docs/screenshots/tui.png"
+            }
+          ]
+        },
+        "name": "OST",
+        "replaces": [
+          "Microsoft Teams"
+        ],
+        "repo": "RandyNorthrup/ost",
+        "status": "early",
+        "status_reason": "Pre-1.0 v0.6.0 desktop and terminal clients implement chat, channels, calls, calendar, and files under active development.",
+        "summary": "Native Linux desktop and terminal client for Microsoft Teams built with Rust and Qt Quick.",
+        "verify": {
+          "checksums": "SHA256SUMS",
+          "signature": "other",
+          "signature_note": "ML-DSA-87 signature SHA512SUMS.mldsa87.sig over SHA512SUMS; public key in keys/ost-release-mldsa87.pub.pem and ost-release-mldsa87.pub.pem on each release."
+        }
+      },
+      "live": {
+        "checksum_file": null,
+        "installs": [
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "last_commit": null,
+        "media": {
+          "icon": {
+            "height": 96,
+            "path": "media/ost/icon.png",
+            "sha256": "d1cf727d5e271e78b8354dec452eec488a652338053e4ee299c4f2df445525c0",
+            "size": 9922,
+            "width": 96
+          },
+          "screenshots": [
+            {
+              "alt": "OST desktop client showing a chat thread with reactions and attachments.",
+              "height": 800,
+              "path": "media/ost/1.png",
+              "sha256": "026990fcb34a7a9c91de53f5a8a52e7da475573600a4ffe878e974ec0a4ad640",
+              "size": 186543,
+              "source": "https://github.com/RandyNorthrup/ost/blob/bfd10501553310c07ba782cb9d97043baec8a0b0/docs/screenshots/chat.png",
+              "width": 1280
+            },
+            {
+              "alt": "Channel posts view in the OST desktop client.",
+              "height": 800,
+              "path": "media/ost/2.png",
+              "sha256": "e38dfc645561cdd40db4c63cf8dae821a6edbdc55fb2241a98ee9acb3628329f",
+              "size": 175403,
+              "source": "https://github.com/RandyNorthrup/ost/blob/bfd10501553310c07ba782cb9d97043baec8a0b0/docs/screenshots/channel.png",
+              "width": 1280
+            },
+            {
+              "alt": "Weekly calendar grid displaying scheduled meetings.",
+              "height": 800,
+              "path": "media/ost/3.png",
+              "sha256": "550091572b329cffddda02da6cccd300e1398505387fe883edd4ae659145120f",
+              "size": 82534,
+              "source": "https://github.com/RandyNorthrup/ost/blob/bfd10501553310c07ba782cb9d97043baec8a0b0/docs/screenshots/calendar.png",
+              "width": 1280
+            },
+            {
+              "alt": "OST terminal client showing a live chat session.",
+              "height": 685,
+              "path": "media/ost/4.png",
+              "sha256": "85f2161c9953b957cb176cad801a79ff316390ad213f030e6a7395c120973cef",
+              "size": 193798,
+              "source": "https://github.com/RandyNorthrup/ost/blob/bfd10501553310c07ba782cb9d97043baec8a0b0/docs/screenshots/tui.png",
+              "width": 1280
+            }
+          ]
+        },
+        "problems": [
+          "Repository check failed: https://api.github.com/repos/RandyNorthrup/ost: status code 403",
+          "Latest commit could not be read",
+          "Latest stable release could not be read: https://api.github.com/repos/RandyNorthrup/ost/releases/latest: status code 403",
+          "Install choice 1: pattern matched 0 assets",
+          "Install choice 2: pattern matched 0 assets",
+          "Install choice 3: pattern matched 0 assets",
+          "Install choice 4: pattern matched 0 assets",
+          "Install choice 5: pattern matched 0 assets",
+          "Checksum file SHA256SUMS is missing from latest release"
+        ],
+        "released": null,
+        "stars": null,
+        "version": null
+      }
+    },
+    {
+      "catalog": {
+        "account": "none",
+        "category": "system",
+        "caveats": [
+          "Pre-1.0 software; prebuilt Linux packages target x86_64 only."
+        ],
+        "checked": "2026-12-17",
+        "homepage": null,
+        "id": "paintbox",
+        "install": [
+          {
+            "arch": "x86_64",
+            "asset": "^paintbox-[0-9.]+-x86_64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^paintbox-[0-9.]+-x86_64\\.flatpak$",
+            "kind": "flatpak-bundle",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^paintbox_[0-9.]+-1_amd64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^paintbox-[0-9.]+-1\\.x86_64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^paintbox-[0-9.]+-x86_64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          }
+        ],
+        "license": "MIT",
+        "media": {
+          "commit": "22a784814f3e1b3ac8b22a95b3d269d339d870a7",
+          "icon": "assets/io.github.addition_official.Paintbox.png",
+          "screenshots": [
+            {
+              "alt": "Paintbox canvas showing a drawing with brush, shape, and color tools.",
+              "path": "docs/screenshot.png"
+            },
+            {
+              "alt": "Paintbox editor in dark theme.",
+              "path": "docs/screenshot-dark.png"
+            },
+            {
+              "alt": "Paintbox using the classic ribbon toolbar theme.",
+              "path": "docs/screenshot-win10.png"
+            },
+            {
+              "alt": "Paintbox using the classic multi-row toolbar theme.",
+              "path": "docs/screenshot-win7.png"
+            }
+          ]
+        },
+        "name": "Paintbox",
+        "replaces": [
+          "Microsoft Paint"
+        ],
+        "repo": "addition-official/paintbox",
+        "status": "early",
+        "status_reason": "Pre-1.0 v0.5.2 ships Linux packages for all major distributions while remaining under pre-1.0 development.",
+        "summary": "Linux raster paint app in Rust and egui styled after Windows 11, 10, and 7 Paint.",
+        "verify": {
+          "checksums": "SHA256SUMS",
+          "signature": "none",
+          "signature_note": ""
+        }
+      },
+      "live": {
+        "checksum_file": null,
+        "installs": [
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "last_commit": null,
+        "media": {
+          "icon": {
+            "height": 96,
+            "path": "media/paintbox/icon.png",
+            "sha256": "e7940912b6919ea67ac8a8ba4e3c2d7bf734a08bddb4f9c8957d7695eed092dd",
+            "size": 10633,
+            "width": 96
+          },
+          "screenshots": [
+            {
+              "alt": "Paintbox canvas showing a drawing with brush, shape, and color tools.",
+              "height": 880,
+              "path": "media/paintbox/1.png",
+              "sha256": "f2ba4d3281f18d011d0034e7df99030dda91db59a70c32f1d5884204a41af5c7",
+              "size": 84316,
+              "source": "https://github.com/addition-official/paintbox/blob/22a784814f3e1b3ac8b22a95b3d269d339d870a7/docs/screenshot.png",
+              "width": 1280
+            },
+            {
+              "alt": "Paintbox editor in dark theme.",
+              "height": 880,
+              "path": "media/paintbox/2.png",
+              "sha256": "49c6a64d4144a5c2c2868203ecf015c841022e9b62bbf600f9779d04b5909cd1",
+              "size": 81619,
+              "source": "https://github.com/addition-official/paintbox/blob/22a784814f3e1b3ac8b22a95b3d269d339d870a7/docs/screenshot-dark.png",
+              "width": 1280
+            },
+            {
+              "alt": "Paintbox using the classic ribbon toolbar theme.",
+              "height": 880,
+              "path": "media/paintbox/3.png",
+              "sha256": "78ca5bcb61ce4687417152427b591285ab98e31a7ac06db3b03bd21233e7f33b",
+              "size": 74027,
+              "source": "https://github.com/addition-official/paintbox/blob/22a784814f3e1b3ac8b22a95b3d269d339d870a7/docs/screenshot-win10.png",
+              "width": 1280
+            },
+            {
+              "alt": "Paintbox using the classic multi-row toolbar theme.",
+              "height": 880,
+              "path": "media/paintbox/4.png",
+              "sha256": "264eb9109a030afd52ceaf8093a7f817f44b21cc2959f713b466568853e882ee",
+              "size": 106566,
+              "source": "https://github.com/addition-official/paintbox/blob/22a784814f3e1b3ac8b22a95b3d269d339d870a7/docs/screenshot-win7.png",
+              "width": 1280
+            }
+          ]
+        },
+        "problems": [
+          "Repository check failed: https://api.github.com/repos/addition-official/paintbox: status code 403",
+          "Latest commit could not be read",
+          "Latest stable release could not be read: https://api.github.com/repos/addition-official/paintbox/releases/latest: status code 403",
+          "Install choice 1: pattern matched 0 assets",
+          "Install choice 2: pattern matched 0 assets",
+          "Install choice 3: pattern matched 0 assets",
+          "Install choice 4: pattern matched 0 assets",
+          "Install choice 5: pattern matched 0 assets",
+          "Checksum file SHA256SUMS is missing from latest release"
+        ],
+        "released": null,
+        "stars": null,
+        "version": null
+      }
+    },
+    {
+      "catalog": {
+        "account": "required",
+        "category": "system",
+        "caveats": [
+          "Unofficial: connects through Microsoft's Link to Windows Android app and requires a Microsoft account.",
+          "Linux UI is tested only on KDE Plasma with Ubuntu 26.10 and lacks speaker-call echo cancellation.",
+          "No release checksums or signatures are published with v0.6.0."
+        ],
+        "checked": "2026-12-17",
+        "homepage": null,
+        "id": "phone-link",
+        "install": [
+          {
+            "arch": "x86_64",
+            "asset": "^phonelink_[0-9.]+-1_amd64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^phonelink-[0-9.]+-1\\.x86_64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          }
+        ],
+        "license": "MIT",
+        "media": {
+          "commit": "546da92b926b6862b140f30963acf00328cab4de",
+          "icon": "gui/linux/data/phonelink.png",
+          "screenshots": [
+            {
+              "alt": "Phone Link for Linux showing SMS and RCS conversations.",
+              "path": "docs/images/messages.png"
+            },
+            {
+              "alt": "Phone calls history and dial pad view.",
+              "path": "docs/images/calls.png"
+            },
+            {
+              "alt": "Synced phone notifications panel with quick reply actions.",
+              "path": "docs/images/notifications.png"
+            },
+            {
+              "alt": "Recent phone photos gallery grid.",
+              "path": "docs/images/photos.png"
+            }
+          ]
+        },
+        "name": "Phone Link for Linux",
+        "replaces": [
+          "Microsoft Phone Link"
+        ],
+        "repo": "nnnlog/phone-link",
+        "status": "early",
+        "status_reason": "Pre-1.0 v0.6.0 states in gui/linux/README.md that Linux support is tested only on KDE Plasma with Ubuntu 26.10.",
+        "summary": "Unofficial Rust and Qt/QML Linux client connecting to Android via Microsoft Link to Windows.",
+        "verify": {
+          "checksums": null,
+          "signature": "none",
+          "signature_note": ""
+        }
+      },
+      "live": {
+        "checksum_file": null,
+        "installs": [
+          null,
+          null
+        ],
+        "last_commit": null,
+        "media": {
+          "icon": {
+            "height": 96,
+            "path": "media/phone-link/icon.png",
+            "sha256": "d2b6b591fece96c43bb18c8132743b994f8635cd79f9f23900e95b457514497d",
+            "size": 5706,
+            "width": 96
+          },
+          "screenshots": [
+            {
+              "alt": "Phone Link for Linux showing SMS and RCS conversations.",
+              "height": 947,
+              "path": "media/phone-link/1.png",
+              "sha256": "da2a6dc0010f32f6ae8406cb505bd3deeafd584537f73a58177f3ec21e325b8d",
+              "size": 422818,
+              "source": "https://github.com/nnnlog/phone-link/blob/546da92b926b6862b140f30963acf00328cab4de/docs/images/messages.png",
+              "width": 1280
+            },
+            {
+              "alt": "Phone calls history and dial pad view.",
+              "height": 947,
+              "path": "media/phone-link/2.png",
+              "sha256": "676159a280d736ed78bf54afc3adf016b7d65d3a82a24bb251b5887ac477265e",
+              "size": 430017,
+              "source": "https://github.com/nnnlog/phone-link/blob/546da92b926b6862b140f30963acf00328cab4de/docs/images/calls.png",
+              "width": 1280
+            },
+            {
+              "alt": "Synced phone notifications panel with quick reply actions.",
+              "height": 947,
+              "path": "media/phone-link/3.png",
+              "sha256": "87bb7a09268fe911efcebb188d359ef47b30fde3f1f1cc5bb2b87bf31b028be5",
+              "size": 432595,
+              "source": "https://github.com/nnnlog/phone-link/blob/546da92b926b6862b140f30963acf00328cab4de/docs/images/notifications.png",
+              "width": 1280
+            },
+            {
+              "alt": "Recent phone photos gallery grid.",
+              "height": 947,
+              "path": "media/phone-link/4.png",
+              "sha256": "aa091065ad120731e77be6861542cb3521283b68fc1f4746d49ce1ddae9ed1ea",
+              "size": 565890,
+              "source": "https://github.com/nnnlog/phone-link/blob/546da92b926b6862b140f30963acf00328cab4de/docs/images/photos.png",
+              "width": 1280
+            }
+          ]
+        },
+        "problems": [
+          "Repository check failed: https://api.github.com/repos/nnnlog/phone-link: status code 403",
+          "Latest commit could not be read",
+          "Latest stable release could not be read: https://api.github.com/repos/nnnlog/phone-link/releases/latest: status code 403",
+          "Install choice 1: pattern matched 0 assets",
+          "Install choice 2: pattern matched 0 assets"
+        ],
+        "released": null,
+        "stars": null,
+        "version": null
+      }
+    },
+    {
+      "catalog": {
+        "account": "none",
+        "category": "system",
+        "caveats": [
+          "Implements only Color Picker and Screen Ruler from PowerToys (plus magnifier and QR/barcode scanner).",
+          "Wayland capture and global shortcuts depend on xdg-desktop-portal support."
+        ],
+        "checked": "2026-12-17",
+        "homepage": null,
+        "id": "pixelkit",
+        "install": [
+          {
+            "arch": "x86_64",
+            "asset": "^pixelkit_[0-9.]+-1_amd64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^pixelkit-[0-9.]+-1\\.fc44\\.x86_64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^pixelkit-[0-9.]+-linux-x86_64\\.tar\\.xz$",
+            "kind": "tarball",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": null,
+            "kind": "aur",
+            "package": "pixelkit"
+          }
+        ],
+        "license": "MIT",
+        "media": {
+          "commit": "86895c1ff88f6f8e48f2b640a62d397557d8e208",
+          "icon": "packaging/linux/512x512/io.github.Kuucheen.PixelKit.png",
+          "screenshots": [
+            {
+              "alt": "PixelKit color editor showing RGBA, HSL, and color format controls.",
+              "path": "docs/screenshots/editor.png"
+            },
+            {
+              "alt": "PixelKit overview with color picker and screen ruler tools.",
+              "path": "docs/screenshots/settings.png"
+            }
+          ]
+        },
+        "name": "PixelKit",
+        "replaces": [
+          "Microsoft PowerToys"
+        ],
+        "repo": "Kuucheen/PixelKit",
+        "status": "early",
+        "status_reason": "Pre-1.0 v0.5.0 implements PowerToys Color Picker and Screen Ruler workflows with portal-dependent Wayland behavior.",
+        "summary": "Rust screen color picker, screen ruler, magnifier, and barcode scanner modeled on PowerToys.",
+        "verify": {
+          "checksums": "SHA256SUMS",
+          "signature": "none",
+          "signature_note": ""
+        }
+      },
+      "live": {
+        "checksum_file": null,
+        "installs": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "last_commit": null,
+        "media": {
+          "icon": {
+            "height": 96,
+            "path": "media/pixelkit/icon.png",
+            "sha256": "c0fc2e8bf8d4340478eade16ad810126224ab5be0dc74fc49511760123327c47",
+            "size": 5842,
+            "width": 96
+          },
+          "screenshots": [
+            {
+              "alt": "PixelKit color editor showing RGBA, HSL, and color format controls.",
+              "height": 720,
+              "path": "media/pixelkit/1.png",
+              "sha256": "d73bcccaf0f730a8e8ceb81a907140a1a0f975dde78bcdde108383357e688f9d",
+              "size": 52730,
+              "source": "https://github.com/Kuucheen/PixelKit/blob/86895c1ff88f6f8e48f2b640a62d397557d8e208/docs/screenshots/editor.png",
+              "width": 1280
+            },
+            {
+              "alt": "PixelKit overview with color picker and screen ruler tools.",
+              "height": 720,
+              "path": "media/pixelkit/2.png",
+              "sha256": "6f477cfafe803db735079ea9faaacbf759d17d870ac6f22dabc248468fb7dfad",
+              "size": 63996,
+              "source": "https://github.com/Kuucheen/PixelKit/blob/86895c1ff88f6f8e48f2b640a62d397557d8e208/docs/screenshots/settings.png",
+              "width": 1280
+            }
+          ]
+        },
+        "problems": [
+          "Repository check failed: https://api.github.com/repos/Kuucheen/PixelKit: status code 403",
+          "Latest commit could not be read",
+          "Latest stable release could not be read: https://api.github.com/repos/Kuucheen/PixelKit/releases/latest: status code 403",
+          "Install choice 1: pattern matched 0 assets",
+          "Install choice 2: pattern matched 0 assets",
+          "Install choice 3: pattern matched 0 assets",
+          "Checksum file SHA256SUMS is missing from latest release"
+        ],
+        "released": null,
+        "stars": null,
+        "version": null
+      }
+    },
+    {
+      "catalog": {
+        "account": "none",
+        "category": "office",
+        "caveats": [
+          "Automated nightly build: unfinished features are tracked in docs/gaps.md.",
+          "Opens .pub files with partial coverage and saves in its own .pubx format."
+        ],
+        "checked": "2026-12-17",
+        "homepage": null,
+        "id": "pubcraft",
+        "install": [
+          {
+            "arch": "x86_64",
+            "asset": "^pubcraft-[0-9.]+-linux-x86_64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^pubcraft-[0-9.]+-linux-aarch64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^pubcraft-[0-9.]+-linux-x86_64\\.flatpak$",
+            "kind": "flatpak-bundle",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^pubcraft-[0-9.]+-linux-aarch64\\.flatpak$",
+            "kind": "flatpak-bundle",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^pubcraft-[0-9.]+-linux-x86_64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^pubcraft-[0-9.]+-linux-aarch64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^pubcraft-[0-9.]+-linux-x86_64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^pubcraft-[0-9.]+-linux-aarch64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^pubcraft-[0-9.]+-linux-x86_64\\.pkg\\.tar\\.zst$",
+            "kind": "arch-package",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^pubcraft-[0-9.]+-linux-aarch64\\.pkg\\.tar\\.zst$",
+            "kind": "arch-package",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^pubcraft-[0-9.]+-linux-x86_64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^pubcraft-[0-9.]+-linux-aarch64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          }
+        ],
+        "license": "MIT OR Apache-2.0",
+        "media": {
+          "commit": "20dd8e3c0963746309fa33a65c7c1e7894623692",
+          "icon": "assets/app-icon/pubcraft-256.png",
+          "screenshots": [
+            {
+              "alt": "Pubcraft desktop publishing editor displaying a multi-column newsletter.",
+              "path": "docs/images/newsletter.png"
+            },
+            {
+              "alt": "Print preview and page layout options in Pubcraft.",
+              "path": "docs/images/print.png"
+            }
+          ]
+        },
+        "name": "Pubcraft",
+        "replaces": [
+          "Microsoft Publisher"
+        ],
+        "repo": "AlienTechSoftware/Pubcraft",
+        "status": "early",
+        "status_reason": "The v0.1.2 release notes state it is an automated nightly build and that Pubcraft is not finished.",
+        "summary": "Desktop publishing app in Rust built with egui that imports Microsoft Publisher .pub files.",
+        "verify": {
+          "checksums": "SHA256SUMS.txt",
+          "signature": "none",
+          "signature_note": ""
+        }
+      },
+      "live": {
+        "checksum_file": null,
+        "installs": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "last_commit": null,
+        "media": {
+          "icon": {
+            "height": 96,
+            "path": "media/pubcraft/icon.png",
+            "sha256": "f97ec39c79070a48f5598e3bbc39b107c4f5d67805720a8a3ddd7513025a5f62",
+            "size": 10527,
+            "width": 96
+          },
+          "screenshots": [
+            {
+              "alt": "Pubcraft desktop publishing editor displaying a multi-column newsletter.",
+              "height": 809,
+              "path": "media/pubcraft/1.png",
+              "sha256": "6eedde30118c555e58fc92f023ed4f4e35e12ae1e70203563a4979a1262a68c7",
+              "size": 306324,
+              "source": "https://github.com/AlienTechSoftware/Pubcraft/blob/20dd8e3c0963746309fa33a65c7c1e7894623692/docs/images/newsletter.png",
+              "width": 1280
+            },
+            {
+              "alt": "Print preview and page layout options in Pubcraft.",
+              "height": 809,
+              "path": "media/pubcraft/2.png",
+              "sha256": "52561c25900760e9990efce7615085d0ed958abcc21d604a89ec0f76b72119a5",
+              "size": 215436,
+              "source": "https://github.com/AlienTechSoftware/Pubcraft/blob/20dd8e3c0963746309fa33a65c7c1e7894623692/docs/images/print.png",
+              "width": 1280
+            }
+          ]
+        },
+        "problems": [
+          "Repository check failed: https://api.github.com/repos/AlienTechSoftware/Pubcraft: status code 403",
+          "Latest commit could not be read",
+          "Latest stable release could not be read: https://api.github.com/repos/AlienTechSoftware/Pubcraft/releases/latest: status code 403",
+          "Install choice 1: pattern matched 0 assets",
+          "Install choice 2: pattern matched 0 assets",
+          "Install choice 3: pattern matched 0 assets",
+          "Install choice 4: pattern matched 0 assets",
+          "Install choice 5: pattern matched 0 assets",
+          "Install choice 6: pattern matched 0 assets",
+          "Install choice 7: pattern matched 0 assets",
+          "Install choice 8: pattern matched 0 assets",
+          "Install choice 9: pattern matched 0 assets",
+          "Install choice 10: pattern matched 0 assets",
+          "Install choice 11: pattern matched 0 assets",
+          "Install choice 12: pattern matched 0 assets",
+          "Checksum file SHA256SUMS.txt is missing from latest release"
+        ],
+        "released": null,
+        "stars": null,
+        "version": null
+      }
+    },
+    {
+      "catalog": {
+        "account": "none",
+        "category": "office",
+        "caveats": [
+          "No sync between devices yet; Microsoft To Do integration is one-way import.",
+          "No release checksums or signatures are published with v0.6.9."
+        ],
+        "checked": "2026-12-17",
+        "homepage": null,
+        "id": "rustdo",
+        "install": [
+          {
+            "arch": "x86_64",
+            "asset": "^RustDo-[0-9.]+-x86_64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^RustDo-[0-9.]+-aarch64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^rustdo_[0-9.]+-1_amd64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^rustdo_[0-9.]+-1_arm64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^rustdo-[0-9.]+-1\\.x86_64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^rustdo-[0-9.]+-1\\.aarch64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^RustDo-[0-9.]+-linux-x86_64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^RustDo-[0-9.]+-linux-aarch64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          }
+        ],
+        "license": "MIT",
+        "media": {
+          "commit": "cec7e5719eeed7730927dc42d471d117262a47d3",
+          "icon": "assets/rustdo.png",
+          "screenshots": [
+            {
+              "alt": "RustDo main window showing My Day task list and sidebar.",
+              "path": "docs/store-screenshots/1-my-day.png"
+            },
+            {
+              "alt": "Task detail panel with subtasks, due date, and notes.",
+              "path": "docs/store-screenshots/2-task-details.png"
+            },
+            {
+              "alt": "RustDo window with floating desktop sticky notes.",
+              "path": "docs/store-screenshots/3-sticky-notes.png"
+            },
+            {
+              "alt": "Planned view grouping upcoming tasks by date.",
+              "path": "docs/store-screenshots/4-planned.png"
+            }
+          ]
+        },
+        "name": "RustDo",
+        "replaces": [
+          "Microsoft To Do"
+        ],
+        "repo": "metman2013/RustDo",
+        "status": "early",
+        "status_reason": "Pre-1.0 v0.6.9 supports local task lists and Microsoft To Do import, with device-to-device sync not yet available.",
+        "summary": "Local-first task and sticky-notes app in Rust modeled on Microsoft To Do.",
+        "verify": {
+          "checksums": null,
+          "signature": "none",
+          "signature_note": ""
+        }
+      },
+      "live": {
+        "checksum_file": null,
+        "installs": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "last_commit": null,
+        "media": {
+          "icon": {
+            "height": 96,
+            "path": "media/rustdo/icon.png",
+            "sha256": "51df190ac6e2bffd7121405994acf326e10912febcf3df85d289a6e24187a854",
+            "size": 3538,
+            "width": 96
+          },
+          "screenshots": [
+            {
+              "alt": "RustDo main window showing My Day task list and sidebar.",
+              "height": 720,
+              "path": "media/rustdo/1.png",
+              "sha256": "9802b8df904aed00108a813118d08cab6bed0558de6223289990d0a15bbd1b6b",
+              "size": 108226,
+              "source": "https://github.com/metman2013/RustDo/blob/cec7e5719eeed7730927dc42d471d117262a47d3/docs/store-screenshots/1-my-day.png",
+              "width": 1280
+            },
+            {
+              "alt": "Task detail panel with subtasks, due date, and notes.",
+              "height": 720,
+              "path": "media/rustdo/2.png",
+              "sha256": "21b5e3789e8e6d76448286d337768303a9eb84e0193e1df4702837a22be06564",
+              "size": 157499,
+              "source": "https://github.com/metman2013/RustDo/blob/cec7e5719eeed7730927dc42d471d117262a47d3/docs/store-screenshots/2-task-details.png",
+              "width": 1280
+            },
+            {
+              "alt": "RustDo window with floating desktop sticky notes.",
+              "height": 720,
+              "path": "media/rustdo/3.png",
+              "sha256": "d07b8ef3ba60dcc19542289af6cdcf6b55a981eaaf111c60718c148feba46457",
+              "size": 147774,
+              "source": "https://github.com/metman2013/RustDo/blob/cec7e5719eeed7730927dc42d471d117262a47d3/docs/store-screenshots/3-sticky-notes.png",
+              "width": 1280
+            },
+            {
+              "alt": "Planned view grouping upcoming tasks by date.",
+              "height": 720,
+              "path": "media/rustdo/4.png",
+              "sha256": "e769edbdfdf72358fcb4a8527ebdb905c47bcbac284d607dddf660ba9adea2f5",
+              "size": 121834,
+              "source": "https://github.com/metman2013/RustDo/blob/cec7e5719eeed7730927dc42d471d117262a47d3/docs/store-screenshots/4-planned.png",
+              "width": 1280
+            }
+          ]
+        },
+        "problems": [
+          "Repository check failed: https://api.github.com/repos/metman2013/RustDo: status code 403",
+          "Latest commit could not be read",
+          "Latest stable release could not be read: https://api.github.com/repos/metman2013/RustDo/releases/latest: status code 403",
+          "Install choice 1: pattern matched 0 assets",
+          "Install choice 2: pattern matched 0 assets",
+          "Install choice 3: pattern matched 0 assets",
+          "Install choice 4: pattern matched 0 assets",
+          "Install choice 5: pattern matched 0 assets",
+          "Install choice 6: pattern matched 0 assets",
+          "Install choice 7: pattern matched 0 assets",
+          "Install choice 8: pattern matched 0 assets"
+        ],
+        "released": null,
+        "stars": null,
+        "version": null
+      }
+    },
+    {
+      "catalog": {
+        "account": "required",
+        "category": "chat",
+        "caveats": [
+          "Unofficial: uses Microsoft Teams web APIs and a hidden browser sign-in session, which can break if Teams changes.",
+          "Requires a Microsoft work, school, or personal Teams account.",
+          "Calls and meetings are marked unstable in the README with potential dropped audio, video, or crashes."
+        ],
+        "checked": "2026-12-17",
+        "homepage": "https://rusty-teams.app/",
+        "id": "rusty-teams",
+        "install": [
+          {
+            "arch": "x86_64",
+            "asset": "^rusty-teams-[0-9.]+-linux-x86_64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^rusty-teams-[0-9.]+-linux-x86_64\\.flatpak$",
+            "kind": "flatpak-bundle",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^rusty-teams-[0-9.]+-linux-x86_64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^rusty-teams-[0-9.]+-linux-x86_64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^rusty-teams-[0-9.]+-linux-x86_64\\.pkg\\.tar\\.zst$",
+            "kind": "arch-package",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^rusty-teams-[0-9.]+-linux-amd64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": null,
+            "kind": "aur",
+            "package": "rusty-teams-bin"
+          }
+        ],
+        "license": "MIT",
+        "media": {
+          "commit": "537b07dc673ccecd18548e3d819544d9193e1d38",
+          "icon": "packaging/linux/hicolor/256x256/apps/rusty-teams.png",
+          "screenshots": [
+            {
+              "alt": "Rusty Teams window showing channels, threaded messages, and formatting bar.",
+              "path": "site/assets/img/hero-1600.webp"
+            },
+            {
+              "alt": "Channel feed with announcements and message reactions.",
+              "path": "site/assets/img/channels-1600.webp"
+            },
+            {
+              "alt": "Team calendar view displaying scheduled meetings.",
+              "path": "site/assets/img/calendar-800.webp"
+            },
+            {
+              "alt": "Personal chats and teams sidebar in Rusty Teams.",
+              "path": "docs/screenshots/demo-personal-main.png"
+            }
+          ]
+        },
+        "name": "Rusty Teams",
+        "replaces": [
+          "Microsoft Teams"
+        ],
+        "repo": "danieldaeschle/rusty-teams",
+        "status": "early",
+        "status_reason": "Releases at v0.10.1 cover chats, channels, and calendar, while the README marks calls and meetings as unstable.",
+        "summary": "Native Microsoft Teams desktop client built with Rust and GPUI.",
+        "verify": {
+          "checksums": null,
+          "signature": "other",
+          "signature_note": "Ed25519 .sig covers the standalone linux-amd64 binary against RELEASE_PUBLIC_KEY; release workflow also requests GitHub build provenance attestations."
+        }
+      },
+      "live": {
+        "checksum_file": null,
+        "installs": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "last_commit": null,
+        "media": {
+          "icon": {
+            "height": 96,
+            "path": "media/rusty-teams/icon.png",
+            "sha256": "22026aa5af3287e17861ecf45ddd1a5ed9a754e042469adb671466bbf5eac8a6",
+            "size": 7459,
+            "width": 96
+          },
+          "screenshots": [
+            {
+              "alt": "Rusty Teams window showing channels, threaded messages, and formatting bar.",
+              "height": 800,
+              "path": "media/rusty-teams/1.png",
+              "sha256": "053d3be23ed057462d49177d71269b643b179fd17be16b7d42ab70c55b74d8c5",
+              "size": 388003,
+              "source": "https://github.com/danieldaeschle/rusty-teams/blob/537b07dc673ccecd18548e3d819544d9193e1d38/site/assets/img/hero-1600.webp",
+              "width": 1280
+            },
+            {
+              "alt": "Channel feed with announcements and message reactions.",
+              "height": 800,
+              "path": "media/rusty-teams/2.png",
+              "sha256": "45d839bd950c0283243063deb03961e35629f63036b0501ea8622b4c79e4f970",
+              "size": 378620,
+              "source": "https://github.com/danieldaeschle/rusty-teams/blob/537b07dc673ccecd18548e3d819544d9193e1d38/site/assets/img/channels-1600.webp",
+              "width": 1280
+            },
+            {
+              "alt": "Team calendar view displaying scheduled meetings.",
+              "height": 500,
+              "path": "media/rusty-teams/3.png",
+              "sha256": "ec888a08379acb581b304053116d69e4d1f498c7dedcd720e152bca2f09e8ecb",
+              "size": 110738,
+              "source": "https://github.com/danieldaeschle/rusty-teams/blob/537b07dc673ccecd18548e3d819544d9193e1d38/site/assets/img/calendar-800.webp",
+              "width": 800
+            },
+            {
+              "alt": "Personal chats and teams sidebar in Rusty Teams.",
+              "height": 800,
+              "path": "media/rusty-teams/4.png",
+              "sha256": "06f11799891e5f2bab3d18b74e18e6b1a646553dfb6eae0701200f7a3f0807a5",
+              "size": 277105,
+              "source": "https://github.com/danieldaeschle/rusty-teams/blob/537b07dc673ccecd18548e3d819544d9193e1d38/docs/screenshots/demo-personal-main.png",
+              "width": 1280
+            }
+          ]
+        },
+        "problems": [
+          "Repository check failed: https://api.github.com/repos/danieldaeschle/rusty-teams: status code 403",
+          "Latest commit could not be read",
+          "Latest stable release could not be read: https://api.github.com/repos/danieldaeschle/rusty-teams/releases/latest: status code 403",
+          "Install choice 1: pattern matched 0 assets",
+          "Install choice 2: pattern matched 0 assets",
+          "Install choice 3: pattern matched 0 assets",
+          "Install choice 4: pattern matched 0 assets",
+          "Install choice 5: pattern matched 0 assets",
+          "Install choice 6: pattern matched 0 assets"
+        ],
+        "released": null,
+        "stars": null,
+        "version": null
+      }
+    },
+    {
+      "catalog": {
+        "account": "none",
+        "category": "office",
+        "caveats": [
+          "Pre-1.0 software: Visio macros and COM add-in hosting are not yet implemented."
+        ],
+        "checked": "2026-12-17",
+        "homepage": null,
+        "id": "tarahi",
+        "install": [
+          {
+            "arch": "x86_64",
+            "asset": "^tarahi-[0-9.]+-linux-x86_64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^tarahi-[0-9.]+-linux-aarch64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^tarahi-[0-9.]+-linux-x86_64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^tarahi-[0-9.]+-linux-aarch64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^tarahi-[0-9.]+-linux-x86_64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^tarahi-[0-9.]+-linux-aarch64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^tarahi-[0-9.]+-linux-x86_64\\.pkg\\.tar\\.zst$",
+            "kind": "arch-package",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^tarahi-[0-9.]+-linux-aarch64\\.pkg\\.tar\\.zst$",
+            "kind": "arch-package",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^tarahi-[0-9.]+-linux-x86_64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^tarahi-[0-9.]+-linux-aarch64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          }
+        ],
+        "license": "MIT OR Apache-2.0",
+        "media": {
+          "commit": "206be005bed74e3a45d489b55040661430517dae",
+          "icon": "packaging/tarahi.png",
+          "screenshots": [
+            {
+              "alt": "Tarahi diagram editor showing flowchart shapes, connectors, and style panel.",
+              "path": "Screenshot.png"
+            }
+          ]
+        },
+        "name": "Tarahi",
+        "replaces": [
+          "Microsoft Visio"
+        ],
+        "repo": "baradhili/Tarahi",
+        "status": "early",
+        "status_reason": "The README describes v0.2.23 as sort of usable while Visio macro support and add-in hosting remain planned.",
+        "summary": "Visio-style diagram editor in Rust that reads and writes .vsdx files.",
+        "verify": {
+          "checksums": "SHA256SUMS.txt",
+          "signature": "none",
+          "signature_note": ""
+        }
+      },
+      "live": {
+        "checksum_file": null,
+        "installs": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "last_commit": null,
+        "media": {
+          "icon": {
+            "height": 96,
+            "path": "media/tarahi/icon.png",
+            "sha256": "4af8c0374a0fe5dda71a0c631c1e5a7b1f433187b4a757b6ab79ebb0f6ea0d93",
+            "size": 7937,
+            "width": 96
+          },
+          "screenshots": [
+            {
+              "alt": "Tarahi diagram editor showing flowchart shapes, connectors, and style panel.",
+              "height": 862,
+              "path": "media/tarahi/1.png",
+              "sha256": "6729716c7c7530cb7830fea5b7f00ddeedd3d340131325f69493a1f9e6e9e9ee",
+              "size": 140955,
+              "source": "https://github.com/baradhili/Tarahi/blob/206be005bed74e3a45d489b55040661430517dae/Screenshot.png",
+              "width": 1280
+            }
+          ]
+        },
+        "problems": [
+          "Repository check failed: https://api.github.com/repos/baradhili/Tarahi: status code 403",
+          "Latest commit could not be read",
+          "Latest stable release could not be read: https://api.github.com/repos/baradhili/Tarahi/releases/latest: status code 403",
+          "Install choice 1: pattern matched 0 assets",
+          "Install choice 2: pattern matched 0 assets",
+          "Install choice 3: pattern matched 0 assets",
+          "Install choice 4: pattern matched 0 assets",
+          "Install choice 5: pattern matched 0 assets",
+          "Install choice 6: pattern matched 0 assets",
+          "Install choice 7: pattern matched 0 assets",
+          "Install choice 8: pattern matched 0 assets",
+          "Install choice 9: pattern matched 0 assets",
+          "Install choice 10: pattern matched 0 assets",
+          "Checksum file SHA256SUMS.txt is missing from latest release"
+        ],
+        "released": null,
+        "stars": null,
+        "version": null
+      }
+    },
+    {
+      "catalog": {
+        "account": "none",
+        "category": "system",
+        "caveats": [
+          "Requires Tetheron's companion Android app rather than Microsoft Link to Windows, and needs one-time adb setup for screen mirroring."
+        ],
+        "checked": "2026-12-17",
+        "homepage": "https://tetheron.github.io/tetheron/",
+        "id": "tetheron",
+        "install": [
+          {
+            "arch": "x86_64",
+            "asset": "^Tetheron-[0-9.]+-x86_64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^tether_[0-9.]+-1_amd64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^tether-[0-9.]+-linux-x86_64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          }
+        ],
+        "license": "GPL-3.0-or-later",
+        "media": {
+          "commit": "08c9afbbf09e554750cc33897c2d46b310f3fae8",
+          "icon": "desktop/crates/tether-gtk/data/icons/hicolor/scalable/apps/org.tether.Tether.svg",
+          "screenshots": [
+            {
+              "alt": "Tetheron overview showing connected phone battery, media playback, and calls.",
+              "path": "docs/images/desktop/overview.png"
+            },
+            {
+              "alt": "SMS conversations view inside the Tetheron desktop window.",
+              "path": "docs/images/desktop/messages.png"
+            },
+            {
+              "alt": "Call history and dialer view in Tetheron.",
+              "path": "docs/images/desktop/calls.png"
+            }
+          ]
+        },
+        "name": "Tetheron",
+        "replaces": [
+          "Microsoft Phone Link"
+        ],
+        "repo": "tetheron/tetheron",
+        "status": "early",
+        "status_reason": "Pre-1.0 v0.6.0 ships Linux and Android releases while listing remaining features under Later in the README.",
+        "summary": "Local-network Android-to-Linux desktop companion in Rust offering Phone Link workflows.",
+        "verify": {
+          "checksums": "SHA256SUMS",
+          "signature": "none",
+          "signature_note": ""
+        }
+      },
+      "live": {
+        "checksum_file": null,
+        "installs": [
+          null,
+          null,
+          null
+        ],
+        "last_commit": null,
+        "media": {
+          "icon": {
+            "height": 96,
+            "path": "media/tetheron/icon.png",
+            "sha256": "7390ad8c299b7b975c1e510f4065f5a9dbb239167663e9d46b59cf5a4e14f69e",
+            "size": 3629,
+            "width": 96
+          },
+          "screenshots": [
+            {
+              "alt": "Tetheron overview showing connected phone battery, media playback, and calls.",
+              "height": 840,
+              "path": "media/tetheron/1.png",
+              "sha256": "8b1a58e7295ddb639e09c8edb31022a2ca10b8de6f151e50bfcda8c9888f0397",
+              "size": 69023,
+              "source": "https://github.com/tetheron/tetheron/blob/08c9afbbf09e554750cc33897c2d46b310f3fae8/docs/images/desktop/overview.png",
+              "width": 1100
+            },
+            {
+              "alt": "SMS conversations view inside the Tetheron desktop window.",
+              "height": 720,
+              "path": "media/tetheron/2.png",
+              "sha256": "75d978fc3f9422de5c0133848f19375876d13ec40a583a2081f9ec3cd98de6d9",
+              "size": 113635,
+              "source": "https://github.com/tetheron/tetheron/blob/08c9afbbf09e554750cc33897c2d46b310f3fae8/docs/images/desktop/messages.png",
+              "width": 1100
+            },
+            {
+              "alt": "Call history and dialer view in Tetheron.",
+              "height": 720,
+              "path": "media/tetheron/3.png",
+              "sha256": "1fa1aa6394e4545a92a1d0dd4df5ba5a78ba3a8059c730aee10fa83d3f5f2eb3",
+              "size": 86205,
+              "source": "https://github.com/tetheron/tetheron/blob/08c9afbbf09e554750cc33897c2d46b310f3fae8/docs/images/desktop/calls.png",
+              "width": 1100
+            }
+          ]
+        },
+        "problems": [
+          "Repository check failed: https://api.github.com/repos/tetheron/tetheron: status code 403",
+          "Latest commit could not be read",
+          "Latest stable release could not be read: https://api.github.com/repos/tetheron/tetheron/releases/latest: status code 403",
+          "Install choice 1: pattern matched 0 assets",
+          "Install choice 2: pattern matched 0 assets",
+          "Install choice 3: pattern matched 0 assets",
+          "Checksum file SHA256SUMS is missing from latest release"
+        ],
+        "released": null,
+        "stars": null,
+        "version": null
+      }
+    },
+    {
+      "catalog": {
+        "account": "none",
+        "category": "office",
+        "caveats": [
+          "Alpha software: some Microsoft Word layout and compatibility features remain incomplete."
+        ],
+        "checked": "2026-12-17",
+        "homepage": "https://getartcraft.com/apps/wordcraft",
+        "id": "wordcraft",
+        "install": [
+          {
+            "arch": "x86_64",
+            "asset": "^wordcraft-[0-9.]+-linux-x86_64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^wordcraft-[0-9.]+-linux-aarch64\\.AppImage$",
+            "kind": "appimage",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^wordcraft-[0-9.]+-linux-x86_64\\.flatpak$",
+            "kind": "flatpak-bundle",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^wordcraft-[0-9.]+-linux-aarch64\\.flatpak$",
+            "kind": "flatpak-bundle",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^wordcraft-[0-9.]+-linux-x86_64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^wordcraft-[0-9.]+-linux-aarch64\\.deb$",
+            "kind": "deb",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^wordcraft-[0-9.]+-linux-x86_64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^wordcraft-[0-9.]+-linux-aarch64\\.rpm$",
+            "kind": "rpm",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^wordcraft-[0-9.]+-linux-x86_64\\.pkg\\.tar\\.zst$",
+            "kind": "arch-package",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^wordcraft-[0-9.]+-linux-aarch64\\.pkg\\.tar\\.zst$",
+            "kind": "arch-package",
+            "package": null
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^wordcraft-[0-9.]+-linux-x86_64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^wordcraft-[0-9.]+-linux-aarch64\\.tar\\.gz$",
+            "kind": "tarball",
+            "package": null
+          },
+          {
+            "arch": "any",
+            "asset": null,
+            "kind": "aur",
+            "package": "wordcraft-bin"
+          },
+          {
+            "arch": "any",
+            "asset": null,
+            "kind": "aur",
+            "package": "wordcraft"
+          }
+        ],
+        "license": "MIT OR Apache-2.0",
+        "media": {
+          "commit": "0d2bc699200f023be3fed56ebb86c69a76cd4d50",
+          "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.wordcraft.png",
+          "screenshots": [
+            {
+              "alt": "WordCraft document editor with ribbon toolbar, navigation pane, and open page.",
+              "path": "docs/images/hero.png"
+            },
+            {
+              "alt": "Review mode showing inline comments and document markup.",
+              "path": "docs/images/review.png"
+            },
+            {
+              "alt": "Design tab displaying document style and typography presets.",
+              "path": "docs/images/design.png"
+            },
+            {
+              "alt": "WordCraft document editor in dark theme.",
+              "path": "docs/images/dark.png"
+            }
+          ]
+        },
+        "name": "WordCraft",
+        "replaces": [
+          "Microsoft Word"
+        ],
+        "repo": "storytold/wordcraft",
+        "status": "early",
+        "status_reason": "The README explicitly states WordCraft is in alpha at v0.21.0, covering about 63% of everyday essentials.",
+        "summary": "Word processor in Rust with .docx support and a ribbon interface.",
+        "verify": {
+          "checksums": "SHA256SUMS.txt",
+          "signature": "gpg",
+          "signature_note": "Detached GPG signature SHA256SUMS.txt.asc; public key attached to each release as release-signing-key.asc."
+        }
+      },
+      "live": {
+        "checksum_file": null,
+        "installs": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "last_commit": null,
+        "media": {
+          "icon": {
+            "height": 96,
+            "path": "media/wordcraft/icon.png",
+            "sha256": "bdeed4d4895147505b6060c9de85bdb519af2131e8b2b94b8c27ee45a1225f33",
+            "size": 7817,
+            "width": 96
+          },
+          "screenshots": [
+            {
+              "alt": "WordCraft document editor with ribbon toolbar, navigation pane, and open page.",
+              "height": 800,
+              "path": "media/wordcraft/1.png",
+              "sha256": "33c7dceafbe672b38585598da6f38bc7f82758738b97d529353a0dbb0c34ee68",
+              "size": 257411,
+              "source": "https://github.com/storytold/wordcraft/blob/0d2bc699200f023be3fed56ebb86c69a76cd4d50/docs/images/hero.png",
+              "width": 1280
+            },
+            {
+              "alt": "Review mode showing inline comments and document markup.",
+              "height": 800,
+              "path": "media/wordcraft/2.png",
+              "sha256": "3aa61f5ea282504f3c188a7c6bfe5136ecca97f15667c125e50e36381775d9b1",
+              "size": 274836,
+              "source": "https://github.com/storytold/wordcraft/blob/0d2bc699200f023be3fed56ebb86c69a76cd4d50/docs/images/review.png",
+              "width": 1280
+            },
+            {
+              "alt": "Design tab displaying document style and typography presets.",
+              "height": 800,
+              "path": "media/wordcraft/3.png",
+              "sha256": "69364c7a153be41cfacc63065d16faf0f4e962380d523041ff420b8333562db5",
+              "size": 238570,
+              "source": "https://github.com/storytold/wordcraft/blob/0d2bc699200f023be3fed56ebb86c69a76cd4d50/docs/images/design.png",
+              "width": 1280
+            },
+            {
+              "alt": "WordCraft document editor in dark theme.",
+              "height": 800,
+              "path": "media/wordcraft/4.png",
+              "sha256": "98105455775e5bfa86c28a7bc0ff408d11aefb2c36b88476d83e4f67353d7012",
+              "size": 258484,
+              "source": "https://github.com/storytold/wordcraft/blob/0d2bc699200f023be3fed56ebb86c69a76cd4d50/docs/images/dark.png",
+              "width": 1280
+            }
+          ]
+        },
+        "problems": [
+          "Repository check failed: https://api.github.com/repos/storytold/wordcraft: status code 403",
+          "Latest commit could not be read",
+          "Latest stable release could not be read: https://api.github.com/repos/storytold/wordcraft/releases/latest: status code 403",
+          "Install choice 1: pattern matched 0 assets",
+          "Install choice 2: pattern matched 0 assets",
+          "Install choice 3: pattern matched 0 assets",
+          "Install choice 4: pattern matched 0 assets",
+          "Install choice 5: pattern matched 0 assets",
+          "Install choice 6: pattern matched 0 assets",
+          "Install choice 7: pattern matched 0 assets",
+          "Install choice 8: pattern matched 0 assets",
+          "Install choice 9: pattern matched 0 assets",
+          "Install choice 10: pattern matched 0 assets",
+          "Install choice 11: pattern matched 0 assets",
+          "Install choice 12: pattern matched 0 assets",
+          "Checksum file SHA256SUMS.txt is missing from latest release"
+        ],
+        "released": null,
+        "stars": null,
+        "version": null
+      }
+    }
+  ],
+  "generated_at": "2026-12-17T17:18:39.674530446+00:00",
+  "schema_version": 1
+}
