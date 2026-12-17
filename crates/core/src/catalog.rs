@@ -391,6 +391,7 @@ fn clean_catalog(catalog: &mut Value) {
             "checked",
             "verify",
             "install",
+            "other_systems",
             "media",
         ],
     );
@@ -400,6 +401,14 @@ fn clean_catalog(catalog: &mut Value) {
     if let Some(installs) = catalog.get_mut("install").and_then(Value::as_array_mut) {
         for install in installs {
             keep_only(install, &["kind", "arch", "asset", "package"]);
+        }
+    }
+    if let Some(systems) = catalog
+        .get_mut("other_systems")
+        .and_then(Value::as_array_mut)
+    {
+        for system in systems {
+            keep_only(system, &["system", "arch", "asset"]);
         }
     }
     if let Some(media) = catalog.get_mut("media") {
@@ -431,6 +440,7 @@ fn clean_live(live: &mut Value) {
             "released",
             "last_commit",
             "installs",
+            "other_systems",
             "checksum_file",
             "problems",
             "media",
@@ -441,6 +451,11 @@ fn clean_live(live: &mut Value) {
     }
     if let Some(installs) = live.get_mut("installs").and_then(Value::as_array_mut) {
         for fact in installs {
+            clean_release_fact(fact);
+        }
+    }
+    if let Some(systems) = live.get_mut("other_systems").and_then(Value::as_array_mut) {
+        for fact in systems {
             clean_release_fact(fact);
         }
     }
