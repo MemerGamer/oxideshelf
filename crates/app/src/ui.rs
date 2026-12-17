@@ -1745,6 +1745,7 @@ fn draw_details(
                     .corner_radius(CornerRadius::same(8))
                     .inner_margin(Margin::symmetric(12, 10))
                     .show(ui, |ui| {
+                        ui.set_min_width(ui.available_width());
                         ui.label(
                             RichText::new(err)
                                 .font(FontId::new(TEXT_CAPTION, FontFamily::Proportional))

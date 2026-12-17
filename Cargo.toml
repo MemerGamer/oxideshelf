@@ -23,10 +23,7 @@ opt-level = 3
 strip = "symbols"
 
 [profile.release.package.egui]
-opt-level = 3
+opt-level = "s"
 
 [profile.release.package.epaint]
-opt-level = 3
-
-[profile.release.package.egui_glow]
 opt-level = "s"
