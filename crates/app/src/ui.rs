@@ -1241,9 +1241,6 @@ fn draw_app_card(
         summary_galley,
         row3_color,
     );
-    if let Some(err) = app_error {
-        let _ = card_resp.clone().on_hover_text(err);
-    }
 
     // Re-paint the button on top of the card background so it stays crisp above the card fill
     paint_action_button_visuals(ui, btn_rect, &btn_resp, &action, &action_label, p);
@@ -1633,6 +1630,8 @@ fn draw_details(
         .id_salt("details_scroll")
         .auto_shrink([false, false])
         .show(ui, |ui| {
+            let max_w = ui.available_width().max(180.0);
+            ui.set_max_width(max_w);
             ui.spacing_mut().item_spacing.y = SPACE_SM;
 
             // Header with app icon (or letter tile stand-in) + name + replaces
@@ -1910,12 +1909,16 @@ fn draw_details(
                 }
 
                 for (sys_label, links) in other_systems {
-                    ui.horizontal(|ui| {
+                    let total_w = ui.available_width();
+                    let key_w = 104.0_f32;
+                    let val_w = (total_w - key_w - SPACE_SM).max(80.0);
+                    ui.horizontal_top(|ui| {
                         ui.allocate_ui_with_layout(
-                            Vec2::new(108.0, 20.0),
+                            Vec2::new(key_w, 20.0),
                             Layout::left_to_right(Align::Center),
                             |ui| {
-                                ui.set_min_width(108.0);
+                                ui.set_min_width(key_w);
+                                ui.set_max_width(key_w);
                                 ui.label(
                                     RichText::new(sys_label)
                                         .font(FontId::new(TEXT_CAPTION, FontFamily::Proportional))
@@ -1923,21 +1926,31 @@ fn draw_details(
                                 );
                             },
                         );
-                        ui.horizontal_wrapped(|ui| {
-                            ui.spacing_mut().item_spacing.x = 6.0;
-                            for (idx, (arch_label, url)) in links.into_iter().enumerate() {
-                                if idx > 0 {
-                                    ui.label(
-                                        RichText::new("·")
-                                            .font(FontId::new(TEXT_CAPTION, FontFamily::Proportional))
-                                            .color(p.ink_muted),
-                                    );
-                                }
-                                if compact_link_button(ui, arch_label, p).clicked() {
-                                    model.trigger_open_url(url);
-                                }
-                            }
-                        });
+                        ui.allocate_ui_with_layout(
+                            Vec2::new(val_w, 20.0),
+                            Layout::top_down(Align::Min),
+                            |ui| {
+                                ui.set_max_width(val_w);
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 6.0;
+                                    for (idx, (arch_label, url)) in links.into_iter().enumerate() {
+                                        if idx > 0 {
+                                            ui.label(
+                                                RichText::new("·")
+                                                    .font(FontId::new(
+                                                        TEXT_CAPTION,
+                                                        FontFamily::Proportional,
+                                                    ))
+                                                    .color(p.ink_muted),
+                                            );
+                                        }
+                                        if compact_link_button(ui, arch_label, p).clicked() {
+                                            model.trigger_open_url(url);
+                                        }
+                                    }
+                                });
+                            },
+                        );
                     });
                 }
             }
@@ -2112,12 +2125,16 @@ fn detail_section_heading(ui: &mut Ui, title: &str, p: &ThemePalette) {
 }
 
 fn fact_row(ui: &mut Ui, key: &str, value: &str, p: &ThemePalette) {
-    ui.horizontal(|ui| {
+    let total_w = ui.available_width();
+    let key_w = 104.0_f32;
+    let val_w = (total_w - key_w - SPACE_SM).max(80.0);
+    ui.horizontal_top(|ui| {
         ui.allocate_ui_with_layout(
-            Vec2::new(108.0, 18.0),
-            Layout::left_to_right(Align::Center),
+            Vec2::new(key_w, 18.0),
+            Layout::left_to_right(Align::Min),
             |ui| {
-                ui.set_min_width(108.0);
+                ui.set_min_width(key_w);
+                ui.set_max_width(key_w);
                 ui.label(
                     RichText::new(key)
                         .font(FontId::new(TEXT_CAPTION, FontFamily::Proportional))
@@ -2125,11 +2142,17 @@ fn fact_row(ui: &mut Ui, key: &str, value: &str, p: &ThemePalette) {
                 );
             },
         );
-        ui.label(
-            RichText::new(value)
-                .font(FontId::new(TEXT_CAPTION, semibold_family()))
-                .color(p.ink),
-        );
+        ui.allocate_ui_with_layout(Vec2::new(val_w, 18.0), Layout::top_down(Align::Min), |ui| {
+            ui.set_max_width(val_w);
+            ui.add(
+                egui::Label::new(
+                    RichText::new(value)
+                        .font(FontId::new(TEXT_CAPTION, semibold_family()))
+                        .color(p.ink),
+                )
+                .wrap(),
+            );
+        });
     });
 }
 

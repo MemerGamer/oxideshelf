@@ -29,13 +29,4 @@ opt-level = 3
 opt-level = 3
 
 [profile.release.package.egui_glow]
-opt-level = 3
-
-[profile.release.package.harfrust]
-opt-level = 3
-
-[profile.release.package.skrifa]
-opt-level = 3
-
-[profile.release.package.vello_cpu]
-opt-level = 3
+opt-level = "s"

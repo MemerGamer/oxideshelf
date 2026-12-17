@@ -43,13 +43,56 @@ fn sample_app(
             signature: Signature::None,
             signature_note: String::new(),
         },
-        install: vec![Install {
-            kind: InstallKind::Appimage,
-            arch: Arch::X86_64,
-            asset: Some(format!("^{id}-[0-9.]+\\.AppImage$")),
-            package: None,
-        }],
-        other_systems: Vec::new(),
+        install: vec![
+            Install {
+                kind: InstallKind::Appimage,
+                arch: Arch::X86_64,
+                asset: Some(format!("^{id}-[0-9.]+\\.AppImage$")),
+                package: None,
+            },
+            Install {
+                kind: InstallKind::FlatpakBundle,
+                arch: Arch::X86_64,
+                asset: Some(format!("^{id}-[0-9.]+\\.flatpak$")),
+                package: None,
+            },
+            Install {
+                kind: InstallKind::Aur,
+                arch: Arch::Any,
+                asset: None,
+                package: Some(format!("{id}-bin")),
+            },
+            Install {
+                kind: InstallKind::Deb,
+                arch: Arch::Aarch64,
+                asset: Some(format!("^{id}-[0-9.]+\\.deb$")),
+                package: None,
+            },
+            Install {
+                kind: InstallKind::Rpm,
+                arch: Arch::X86_64,
+                asset: Some(format!("^{id}-[0-9.]+\\.rpm$")),
+                package: None,
+            },
+            Install {
+                kind: InstallKind::Tarball,
+                arch: Arch::X86_64,
+                asset: Some(format!("^{id}-[0-9.]+\\.tar\\.gz$")),
+                package: None,
+            },
+        ],
+        other_systems: vec![
+            OtherSystem {
+                system: System::Macos,
+                arch: OtherArch::Universal,
+                asset: format!("^{id}\\.dmg$"),
+            },
+            OtherSystem {
+                system: System::Windows,
+                arch: OtherArch::X86_64,
+                asset: format!("^{id}\\.exe$"),
+            },
+        ],
         media: None,
     }
 }

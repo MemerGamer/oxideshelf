@@ -145,6 +145,43 @@ fn print_help() {
     println!("  -h, --help              Print this help");
 }
 
+struct WindowGeometry {
+    pos: Option<[f32; 2]>,
+    size: [f32; 2],
+}
+
+fn load_window_geometry(path: &std::path::Path) -> Option<WindowGeometry> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let nums: Vec<f32> = text
+        .split_whitespace()
+        .filter_map(|s| s.parse::<f32>().ok())
+        .collect();
+    if nums.len() == 4 && nums[2] >= 480.0 && nums[3] >= 420.0 {
+        Some(WindowGeometry {
+            pos: Some([nums[0], nums[1]]),
+            size: [nums[2], nums[3]],
+        })
+    } else if nums.len() == 2 && nums[0] >= 480.0 && nums[1] >= 420.0 {
+        Some(WindowGeometry {
+            pos: None,
+            size: [nums[0], nums[1]],
+        })
+    } else {
+        None
+    }
+}
+
+fn save_window_geometry(path: &std::path::Path, geom: &WindowGeometry) {
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let content = match geom.pos {
+        Some([x, y]) => format!("{x:.0} {y:.0} {:.0} {:.0}\n", geom.size[0], geom.size[1]),
+        None => format!("{:.0} {:.0}\n", geom.size[0], geom.size[1]),
+    };
+    let _ = std::fs::write(path, content);
+}
+
 struct OxideshelfApp {
     engine: AppEngine,
     media: MediaDecoder,
@@ -161,6 +198,8 @@ struct OxideshelfApp {
     painted_frames: u32,
     window_shown: bool,
     log_wakeups: bool,
+    geometry_path: Option<PathBuf>,
+    last_geometry: Option<WindowGeometry>,
 }
 
 impl OxideshelfApp {
@@ -169,6 +208,7 @@ impl OxideshelfApp {
         opts: &CliOptions,
         started_at: Instant,
         paths: Paths,
+        geometry_path: Option<PathBuf>,
     ) -> Self {
         fonts::install_fonts(&cc.egui_ctx);
 
@@ -235,6 +275,8 @@ impl OxideshelfApp {
             painted_frames: 0,
             window_shown: false,
             log_wakeups,
+            geometry_path,
+            last_geometry: None,
         };
         app.flush_commands();
         app
@@ -335,6 +377,20 @@ impl eframe::App for OxideshelfApp {
 
         self.painted_frames = self.painted_frames.saturating_add(1);
 
+        if self.geometry_path.is_some() {
+            let (inner, outer) = ctx.input(|i| (i.viewport().inner_rect, i.viewport().outer_rect));
+            if let Some(ir) = inner {
+                let sz = ir.size();
+                if sz.x >= 480.0 && sz.y >= 420.0 {
+                    let pos = outer.map(|o| [o.min.x, o.min.y]);
+                    self.last_geometry = Some(WindowGeometry {
+                        pos,
+                        size: [sz.x, sz.y],
+                    });
+                }
+            }
+        }
+
         if !self.window_shown {
             self.window_shown = true;
             ctx.send_viewport_cmd(ViewportCommand::Visible(true));
@@ -354,6 +410,9 @@ impl eframe::App for OxideshelfApp {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        if let (Some(path), Some(geom)) = (&self.geometry_path, &self.last_geometry) {
+            save_window_geometry(path, geom);
+        }
         if self.log_wakeups {
             eprintln!("painted_frames={}", self.painted_frames);
         }
@@ -402,10 +461,12 @@ fn main() {
     }
 
     let paths = xdg_paths();
-    let persistence_path = paths.data_dir.join("oxideshelf").join("window.ron");
-
     let custom_size = opts.width != 1040.0 || opts.height != 700.0;
-    let viewport = ViewportBuilder::default()
+    let persist_geometry = !opts.bench_startup && !custom_size;
+    let geometry_path =
+        persist_geometry.then(|| paths.data_dir.join("oxideshelf").join("window.txt"));
+
+    let mut viewport = ViewportBuilder::default()
         .with_title("Oxideshelf")
         .with_app_id("io.github.memergamer.oxideshelf")
         .with_inner_size([opts.width, opts.height])
@@ -413,18 +474,34 @@ fn main() {
         .with_icon(icon::window_icon())
         .with_visible(false);
 
+    if let Some(ref gpath) = geometry_path {
+        if let Some(saved) = load_window_geometry(gpath) {
+            viewport = viewport.with_inner_size(saved.size);
+            if let Some(pos) = saved.pos {
+                viewport = viewport.with_position(pos);
+            }
+        }
+    }
+
     let native_options = eframe::NativeOptions {
         viewport,
         renderer: eframe::Renderer::Glow,
-        persist_window: !opts.bench_startup && !custom_size,
-        persistence_path: Some(persistence_path),
+        persist_window: false,
         ..Default::default()
     };
 
     if let Err(err) = eframe::run_native(
         "Oxideshelf",
         native_options,
-        Box::new(move |cc| Ok(Box::new(OxideshelfApp::new(cc, &opts, started_at, paths)))),
+        Box::new(move |cc| {
+            Ok(Box::new(OxideshelfApp::new(
+                cc,
+                &opts,
+                started_at,
+                paths,
+                geometry_path,
+            )))
+        }),
     ) {
         eprintln!("oxideshelf: failed to start window: {err}");
         process::exit(1);
