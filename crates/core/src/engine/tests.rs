@@ -47,6 +47,7 @@ fn harness(origin: Option<String>) -> Harness {
         locations: SystemLocations {
             data_home,
             pacman_db: temp.path().join("pacman"),
+            system_applications: temp.path().join("usr/share/applications"),
             flatpak_roots: vec![temp.path().join("flatpak")],
         },
         network: origin.map(network::test_config).unwrap_or_default(),
@@ -607,6 +608,7 @@ fn package_folders_mark_an_external_install_without_touching_it() {
     let locations = SystemLocations {
         data_home: temp.path().join("data"),
         pacman_db: db,
+        system_applications: temp.path().join("usr/share/applications"),
         flatpak_roots: vec![],
     };
     assert_eq!(
@@ -629,6 +631,7 @@ fn package_folders_mark_an_external_install_without_touching_it() {
     let locations = SystemLocations {
         data_home: data_home.clone(),
         pacman_db: temp.path().join("empty-db"),
+        system_applications: temp.path().join("usr/share/applications"),
         flatpak_roots: vec![flatpak_root],
     };
     assert_eq!(process::find_external(&flatpak, &locations), Some(None));
@@ -1406,4 +1409,174 @@ fn recover_handles_each_app_separately_and_reports_the_damaged_one() {
         b"good old release"
     );
     assert!(!healthy_dir.join(".previous.part").exists());
+}
+
+#[test]
+fn pacman_external_matching_compares_exact_package_name() {
+    let temp = tempfile::tempdir().unwrap();
+    let db = temp.path().join("pacman/local");
+    fs::create_dir_all(db.join("mailcraft-web-1.0-1")).unwrap();
+    fs::write(db.join("ALPM_DB_VERSION"), "9\n").unwrap();
+
+    let mut app = Catalog::parse(&fixture_json()).unwrap().apps.remove(0);
+    app.app.install[0].kind = InstallKind::Aur;
+    app.app.install[0].package = Some("mailcraft".into());
+    app.app.install[0].asset = None;
+    let locations = SystemLocations {
+        data_home: temp.path().join("data"),
+        pacman_db: db.clone(),
+        system_applications: temp.path().join("usr/share/applications"),
+        flatpak_roots: vec![],
+    };
+    assert_eq!(process::find_external(&app, &locations), None);
+
+    fs::create_dir_all(db.join("mailcraft-0.46.0-1")).unwrap();
+    assert_eq!(
+        process::find_external(&app, &locations),
+        Some(Some("0.46.0-1".into()))
+    );
+}
+
+#[test]
+fn aur_open_reads_desktop_file_from_pacman_files_list() {
+    let temp = tempfile::tempdir().unwrap();
+    let db = temp.path().join("pacman/local");
+    let pkg_dir = db.join("wordcraft-bin-0.21.0-1");
+    fs::create_dir_all(&pkg_dir).unwrap();
+    let sys_apps = temp.path().join("usr/share/applications");
+    fs::create_dir_all(&sys_apps).unwrap();
+    let real_desktop = sys_apps.join("ai.storyteller.wordcraft.desktop");
+    fs::write(
+        &real_desktop,
+        "[Desktop Entry]\nName=WordCraft\nExec=wordcraft\n",
+    )
+    .unwrap();
+    let hidden_desktop = sys_apps.join("ai.storyteller.wordcraft-url.desktop");
+    fs::write(
+        &hidden_desktop,
+        "[Desktop Entry]\nName=WordCraft URL\nNoDisplay=true\nExec=wordcraft %u\n",
+    )
+    .unwrap();
+    fs::write(
+        pkg_dir.join("files"),
+        "%FILES%\nusr/\nusr/share/applications/\nusr/share/applications/../escape.desktop\nusr/share/applications/ai.storyteller.wordcraft-url.desktop\nusr/share/applications/ai.storyteller.wordcraft.desktop\n%BACKUP%\n",
+    )
+    .unwrap();
+
+    let mut app = Catalog::parse(&fixture_json()).unwrap().apps.remove(0);
+    app.app.install[0].kind = InstallKind::Aur;
+    app.app.install[0].package = Some("wordcraft-bin".into());
+    app.app.install[0].asset = None;
+    let locations = SystemLocations {
+        data_home: temp.path().join("data"),
+        pacman_db: db,
+        system_applications: sys_apps,
+        flatpak_roots: vec![],
+    };
+    assert_eq!(
+        process::external_desktop_path(&app, &locations),
+        Some(real_desktop)
+    );
+}
+
+#[test]
+fn offer_reflects_installability_sha256_and_architecture() {
+    use crate::Offer;
+    use oxideshelf_catalog::Arch;
+
+    // 1. Valid x86_64 AppImage with SHA-256 -> Managed on x86_64, Unavailable on aarch64.
+    let catalog = Catalog::parse(&fixture_json()).unwrap();
+    let x86_snap = catalog.snapshot_for_arch(
+        &BTreeMap::new(),
+        &BTreeMap::new(),
+        &BTreeMap::new(),
+        Arch::X86_64,
+    );
+    assert!(matches!(x86_snap.entries[0].offer, Offer::Managed { .. }));
+    let arm_snap = catalog.snapshot_for_arch(
+        &BTreeMap::new(),
+        &BTreeMap::new(),
+        &BTreeMap::new(),
+        Arch::Aarch64,
+    );
+    assert!(matches!(arm_snap.entries[0].offer, Offer::Unavailable));
+
+    // 2. AppImage without SHA-256 (even with sha512 checksum) -> Manual, not Managed.
+    let mut no_sha: serde_json::Value = serde_json::from_slice(&fixture_json()).unwrap();
+    no_sha["apps"][0]["live"]["installs"][0]["sha256"] = serde_json::Value::Null;
+    no_sha["apps"][0]["live"]["installs"][0]["checksum"] = serde_json::json!({
+        "name": "sample-1.AppImage.sha512sum",
+        "url": "https://github.com/example/sample/releases/download/v1/sample-1.AppImage.sha512sum",
+        "algorithm": "sha512"
+    });
+    let no_sha_cat = Catalog::parse(&serde_json::to_vec(&no_sha).unwrap()).unwrap();
+    let snap = no_sha_cat.snapshot_for_arch(
+        &BTreeMap::new(),
+        &BTreeMap::new(),
+        &BTreeMap::new(),
+        Arch::X86_64,
+    );
+    assert!(matches!(snap.entries[0].offer, Offer::Manual { ref choices } if !choices.is_empty()));
+
+    // 3. AppImage with sha256 checksum file URL -> Managed.
+    no_sha["apps"][0]["live"]["installs"][0]["checksum"]["algorithm"] = "sha256".into();
+    let sha_file_cat = Catalog::parse(&serde_json::to_vec(&no_sha).unwrap()).unwrap();
+    let snap = sha_file_cat.snapshot_for_arch(
+        &BTreeMap::new(),
+        &BTreeMap::new(),
+        &BTreeMap::new(),
+        Arch::X86_64,
+    );
+    assert!(matches!(snap.entries[0].offer, Offer::Managed { .. }));
+
+    // 4. AppImage missing in latest release + AUR choice for any arch -> Manual on both arches.
+    let mut missing_asset: serde_json::Value = serde_json::from_slice(&fixture_json()).unwrap();
+    missing_asset["apps"][0]["catalog"]["install"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({"kind": "aur", "arch": "any", "asset": null, "package": "sample-bin"}));
+    missing_asset["apps"][0]["live"]["installs"] = serde_json::json!([null, null]);
+    let missing_cat = Catalog::parse(&serde_json::to_vec(&missing_asset).unwrap()).unwrap();
+    let x86 = missing_cat.snapshot_for_arch(
+        &BTreeMap::new(),
+        &BTreeMap::new(),
+        &BTreeMap::new(),
+        Arch::X86_64,
+    );
+    assert!(matches!(x86.entries[0].offer, Offer::Manual { ref choices } if choices.len() == 2));
+    let arm = missing_cat.snapshot_for_arch(
+        &BTreeMap::new(),
+        &BTreeMap::new(),
+        &BTreeMap::new(),
+        Arch::Aarch64,
+    );
+    assert!(
+        matches!(arm.entries[0].offer, Offer::Manual { ref choices } if choices.len() == 1 && choices[0].label == "AUR")
+    );
+}
+
+#[test]
+fn startup_catalog_picks_newer_generated_at_between_cached_and_builtin() {
+    let temp = tempfile::tempdir().unwrap();
+    let cache_path = temp.path().join("catalog.json");
+    let older = catalog_json_with_apps(
+        "2026-01-01T00:00:00Z",
+        vec![app_entry_json("old-app", "Old App", b"old")],
+    );
+    let newer = catalog_json_with_apps(
+        "2026-12-17T12:00:00Z",
+        vec![app_entry_json("new-app", "New App", b"new")],
+    );
+
+    // Cached older than built-in -> built-in wins.
+    fs::write(&cache_path, &older).unwrap();
+    let chosen = load_startup_catalog(&cache_path, &newer);
+    assert_eq!(chosen.generated_at, "2026-12-17T12:00:00Z");
+    assert_eq!(chosen.apps[0].app.id, "new-app");
+
+    // Cached newer than built-in -> cached wins.
+    fs::write(&cache_path, &newer).unwrap();
+    let chosen = load_startup_catalog(&cache_path, &older);
+    assert_eq!(chosen.generated_at, "2026-12-17T12:00:00Z");
+    assert_eq!(chosen.apps[0].app.id, "new-app");
 }

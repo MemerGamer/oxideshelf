@@ -107,12 +107,7 @@ fn start_with_network(
     let records_result = store.read();
     let records = records_result.clone().unwrap_or_default();
     let cache_path = paths.cache_dir.join("oxideshelf/catalog.json");
-    let catalog = read_catalog(&cache_path)
-        .or_else(|_| Catalog::parse(include_bytes!("../assets/catalog.json")))
-        .unwrap_or_else(|_| Catalog {
-            generated_at: String::new(),
-            apps: Vec::new(),
-        });
+    let catalog = load_startup_catalog(&cache_path, include_bytes!("../assets/catalog.json"));
     let icons = crate::media::load_icons(&paths.cache_dir, &catalog);
     let initial = catalog.snapshot(&records, &BTreeMap::new(), &icons);
     let (commands, receiver) = mpsc::channel();
@@ -148,6 +143,25 @@ fn start_with_network(
         commands,
         events: Mutex::new(event_receiver),
         initial,
+    }
+}
+
+fn load_startup_catalog(cache_path: &Path, builtin_bytes: &[u8]) -> Catalog {
+    let cached = read_catalog(cache_path).ok();
+    let builtin_at = crate::catalog::peek_generated_at(builtin_bytes);
+    match (cached, builtin_at) {
+        (Some(cached), Some(builtin_time)) => {
+            let cached_time = chrono::DateTime::parse_from_rfc3339(&cached.generated_at).ok();
+            if cached_time.is_some_and(|time| time >= builtin_time) {
+                return cached;
+            }
+            Catalog::parse(builtin_bytes).unwrap_or(cached)
+        }
+        (Some(cached), None) => cached,
+        (None, _) => Catalog::parse(builtin_bytes).unwrap_or_else(|_| Catalog {
+            generated_at: String::new(),
+            apps: Vec::new(),
+        }),
     }
 }
 
@@ -628,28 +642,16 @@ fn install(
     if let Some(record) = &old {
         ensure_update_compatible(record, &source)?;
     }
-    let (index, choice) = source
-        .app
-        .install
-        .iter()
-        .enumerate()
-        .find(|(_, choice)| {
-            choice.kind == oxideshelf_catalog::InstallKind::Appimage && choice.arch == native_arch()
-        })
-        .or_else(|| {
-            source.app.install.iter().enumerate().find(|(_, choice)| {
-                choice.kind == oxideshelf_catalog::InstallKind::Appimage
-                    && choice.arch == oxideshelf_catalog::Arch::Any
-            })
-        })
-        .ok_or("This app has no AppImage for this computer; use the manual install choice")?;
+    let (index, choice) =
+        crate::catalog::find_appimage_choice(&source, crate::catalog::native_arch())
+            .ok_or("This app has no AppImage for this computer; use the manual install choice")?;
     let asset = source
         .assets
         .get(index)
         .and_then(|v| v.as_ref())
         .cloned()
         .ok_or("The catalog has no AppImage for this release; refresh the catalog and try again")?;
-    validate_asset(&source, choice.asset.as_deref(), &asset)?;
+    crate::catalog::validate_asset(&source, choice.asset.as_deref(), &asset)?;
     if cancel.load(Ordering::Acquire) {
         return Err("The download was canceled; the previous version is still available".into());
     }
@@ -782,40 +784,6 @@ fn install(
         *records = current;
     }
     Ok(record)
-}
-
-fn validate_asset(
-    source: &CatalogApp,
-    pattern: Option<&str>,
-    asset: &ReleaseAsset,
-) -> Result<(), String> {
-    if !network::release_url(&asset.url, &source.app.repo) {
-        return Err("The release address does not match the catalog project; refresh the catalog and try again".into());
-    }
-    let re = regex::Regex::new(pattern.ok_or("The catalog has no AppImage filename rule")?)
-        .map_err(|_| "The catalog AppImage filename rule is invalid")?;
-    if !re.is_match(&asset.name) || asset.name.contains(['/', '\\', '\n', '\r']) {
-        return Err(
-            "The release filename does not match the catalog; refresh the catalog and try again"
-                .into(),
-        );
-    }
-    if asset.size == 0 {
-        return Err(
-            "The catalog release size is invalid; refresh the catalog and try again".into(),
-        );
-    }
-    if let Some(hash) = &asset.sha256 {
-        if !valid_digest(hash) {
-            return Err("The catalog SHA-256 is invalid; refresh the catalog and try again".into());
-        }
-    }
-    if let Some(url) = &asset.checksum_url {
-        if !network::release_url(url, &source.app.repo) {
-            return Err("The checksum address does not match the catalog project; refresh the catalog and try again".into());
-        }
-    }
-    Ok(())
 }
 
 fn ensure_update_compatible(record: &InstalledRecord, source: &CatalogApp) -> Result<(), String> {
@@ -966,15 +934,6 @@ fn valid_digest(s: &str) -> bool {
 }
 fn to_hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
-}
-fn native_arch() -> oxideshelf_catalog::Arch {
-    if cfg!(target_arch = "x86_64") {
-        oxideshelf_catalog::Arch::X86_64
-    } else if cfg!(target_arch = "aarch64") {
-        oxideshelf_catalog::Arch::Aarch64
-    } else {
-        oxideshelf_catalog::Arch::Any
-    }
 }
 
 fn remove(shared: &Shared, id: AppId) {

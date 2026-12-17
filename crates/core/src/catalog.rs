@@ -89,16 +89,27 @@ impl Catalog {
         found: &std::collections::BTreeMap<String, Option<String>>,
         icons: &std::collections::BTreeMap<String, Arc<[u8]>>,
     ) -> Snapshot {
+        self.snapshot_for_arch(installed, found, icons, native_arch())
+    }
+
+    pub fn snapshot_for_arch(
+        &self,
+        installed: &std::collections::BTreeMap<String, crate::store::InstalledRecord>,
+        found: &std::collections::BTreeMap<String, Option<String>>,
+        icons: &std::collections::BTreeMap<String, Arc<[u8]>>,
+        host_arch: oxideshelf_catalog::Arch,
+    ) -> Snapshot {
         let entries = self
             .apps
             .iter()
             .map(|source| {
                 let app = &source.app;
+                let offer = offer_for(source, host_arch);
                 let installed_record = installed.get(&app.id);
                 let external_version = found.get(&app.id);
                 let state = if let Some(record) = installed_record {
-                    if let (Some(available), Some(released)) =
-                        (source.version.as_ref(), source.released.as_ref())
+                    if let (Offer::Managed { .. }, Some(available), Some(released)) =
+                        (&offer, source.version.as_ref(), source.released.as_ref())
                     {
                         let is_older = record
                             .released
@@ -132,33 +143,6 @@ impl Catalog {
                 } else {
                     AppState::NotInstalled
                 };
-                let arch = if cfg!(target_arch = "x86_64") {
-                    oxideshelf_catalog::Arch::X86_64
-                } else if cfg!(target_arch = "aarch64") {
-                    oxideshelf_catalog::Arch::Aarch64
-                } else {
-                    oxideshelf_catalog::Arch::Any
-                };
-                let appimage = app.install.iter().enumerate().find(|(_, install)| {
-                    install.kind == InstallKind::Appimage
-                        && (install.arch == arch || install.arch == oxideshelf_catalog::Arch::Any)
-                });
-                let offer = if let Some((index, _)) = appimage {
-                    if let (Some(version), Some(Some(asset))) =
-                        (source.version.as_ref(), source.assets.get(index))
-                    {
-                        Offer::Managed {
-                            version: version.clone(),
-                            size: asset.size,
-                        }
-                    } else {
-                        Offer::Unavailable
-                    }
-                } else {
-                    Offer::Manual {
-                        choices: manual_choices(source),
-                    }
-                };
                 Entry {
                     app: app.clone(),
                     icon: icons.get(&app.id).cloned(),
@@ -175,6 +159,123 @@ impl Catalog {
             entries,
             generated_at: self.generated_at.clone(),
         }
+    }
+}
+
+#[derive(serde::Deserialize)]
+struct CatalogMeta {
+    schema_version: Option<u64>,
+    generated_at: Option<String>,
+}
+
+pub(crate) fn peek_generated_at(bytes: &[u8]) -> Option<chrono::DateTime<chrono::FixedOffset>> {
+    if bytes.len() > MAX_CATALOG_BYTES {
+        return None;
+    }
+    let meta: CatalogMeta = serde_json::from_slice(bytes).ok()?;
+    if meta.schema_version != Some(1) {
+        return None;
+    }
+    chrono::DateTime::parse_from_rfc3339(meta.generated_at.as_deref()?).ok()
+}
+
+pub(crate) fn native_arch() -> oxideshelf_catalog::Arch {
+    if cfg!(target_arch = "x86_64") {
+        oxideshelf_catalog::Arch::X86_64
+    } else if cfg!(target_arch = "aarch64") {
+        oxideshelf_catalog::Arch::Aarch64
+    } else {
+        oxideshelf_catalog::Arch::Any
+    }
+}
+
+fn arch_matches(
+    choice_arch: oxideshelf_catalog::Arch,
+    host_arch: oxideshelf_catalog::Arch,
+) -> bool {
+    choice_arch == host_arch || choice_arch == oxideshelf_catalog::Arch::Any
+}
+
+pub(crate) fn find_appimage_choice(
+    source: &CatalogApp,
+    host_arch: oxideshelf_catalog::Arch,
+) -> Option<(usize, &oxideshelf_catalog::Install)> {
+    source
+        .app
+        .install
+        .iter()
+        .enumerate()
+        .find(|(_, choice)| choice.kind == InstallKind::Appimage && choice.arch == host_arch)
+        .or_else(|| {
+            source.app.install.iter().enumerate().find(|(_, choice)| {
+                choice.kind == InstallKind::Appimage && choice.arch == oxideshelf_catalog::Arch::Any
+            })
+        })
+}
+
+pub(crate) fn validate_asset(
+    source: &CatalogApp,
+    pattern: Option<&str>,
+    asset: &ReleaseAsset,
+) -> Result<(), String> {
+    if !crate::network::release_url(&asset.url, &source.app.repo) {
+        return Err("The release address does not match the catalog project; refresh the catalog and try again".into());
+    }
+    let re = regex::Regex::new(pattern.ok_or("The catalog has no AppImage filename rule")?)
+        .map_err(|_| "The catalog AppImage filename rule is invalid")?;
+    if !re.is_match(&asset.name) || asset.name.contains(['/', '\\', '\n', '\r']) {
+        return Err(
+            "The release filename does not match the catalog; refresh the catalog and try again"
+                .into(),
+        );
+    }
+    if asset.size == 0 {
+        return Err(
+            "The catalog release size is invalid; refresh the catalog and try again".into(),
+        );
+    }
+    if let Some(hash) = &asset.sha256 {
+        if !valid_digest(hash) {
+            return Err("The catalog SHA-256 is invalid; refresh the catalog and try again".into());
+        }
+    }
+    if let Some(url) = &asset.checksum_url {
+        if !crate::network::release_url(url, &source.app.repo) {
+            return Err("The checksum address does not match the catalog project; refresh the catalog and try again".into());
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn has_sha256(source: &CatalogApp, asset: &ReleaseAsset) -> bool {
+    asset.sha256.as_deref().is_some_and(valid_digest)
+        || (asset.checksum_algorithm.as_deref() == Some("sha256")
+            && asset
+                .checksum_url
+                .as_deref()
+                .is_some_and(|url| crate::network::release_url(url, &source.app.repo)))
+}
+
+fn offer_for(source: &CatalogApp, host_arch: oxideshelf_catalog::Arch) -> Offer {
+    if let Some((index, choice)) = find_appimage_choice(source, host_arch) {
+        if let (Some(version), Some(Some(asset))) =
+            (source.version.as_ref(), source.assets.get(index))
+        {
+            if validate_asset(source, choice.asset.as_deref(), asset).is_ok()
+                && has_sha256(source, asset)
+            {
+                return Offer::Managed {
+                    version: version.clone(),
+                    size: asset.size,
+                };
+            }
+        }
+    }
+    let choices = manual_choices(source, host_arch);
+    if choices.is_empty() {
+        Offer::Unavailable
+    } else {
+        Offer::Manual { choices }
     }
 }
 
@@ -555,11 +656,12 @@ fn valid_digest(s: &str) -> bool {
 fn parse_date(value: &str) -> Option<chrono::DateTime<chrono::FixedOffset>> {
     chrono::DateTime::parse_from_rfc3339(value).ok()
 }
-fn manual_choices(source: &CatalogApp) -> Vec<ManualChoice> {
+fn manual_choices(source: &CatalogApp, host_arch: oxideshelf_catalog::Arch) -> Vec<ManualChoice> {
     source
         .app
         .install
         .iter()
+        .filter(|install| arch_matches(install.arch, host_arch))
         .map(|install| {
             let package = install.package.as_deref().unwrap_or("");
             let (label, command, url) = match install.kind {
@@ -592,5 +694,5 @@ fn manual_choices(source: &CatalogApp) -> Vec<ManualChoice> {
 pub(crate) fn fixture_json() -> Vec<u8> {
     let app = include_str!("../../../fixtures/catalog/sample.toml");
     let app: App = toml::from_str(app).unwrap();
-    serde_json::to_vec(&serde_json::json!({"schema_version":1,"generated_at":"2026-12-17T00:00:00Z","apps":[{"catalog":app,"live":{"version":"v1","released":"2026-12-17T00:00:00Z","stars":1,"installs":[{"name":"sample-1.AppImage","url":"https://github.com/example/sample/releases/download/v1/sample-1.AppImage","size":3,"sha256":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","checksum":null}],"problems":[]}}]})).unwrap()
+    serde_json::to_vec(&serde_json::json!({"schema_version":1,"generated_at":"2030-01-01T00:00:00Z","apps":[{"catalog":app,"live":{"version":"v1","released":"2026-12-17T00:00:00Z","stars":1,"installs":[{"name":"sample-1.AppImage","url":"https://github.com/example/sample/releases/download/v1/sample-1.AppImage","size":3,"sha256":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","checksum":null}],"problems":[]}}]})).unwrap()
 }
