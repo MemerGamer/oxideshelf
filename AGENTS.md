@@ -58,7 +58,7 @@ path = "docs/images/main-window.png"
 alt = "The main window with an open document."
 ```
 
-- Use only the project's own pictures from its own repository, at a fixed commit, so that a picture cannot change after it was looked at.
+- Use only the project's own pictures from its own repository, at a fixed commit, so that a picture cannot change after it was looked at. The commit must be on the default branch; GitHub also serves commits of forks under the original address. SVG files are plain text, at most 1 MB.
 - Look at every picture before adding it. It must show the app itself. No pictures with personal data, real documents of people, or Microsoft logos as the main subject.
 - The build copies and resizes the pictures. The site and the launcher never load them from somewhere else. Each picture links to its source, and the page names the project it belongs to.
 

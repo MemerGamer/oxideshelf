@@ -88,6 +88,32 @@ fn req(url: &str, token: Option<&str>) -> Result<ureq::Response, String> {
 fn json(url: &str, t: Option<&str>) -> Result<serde_json::Value, String> {
     req(url, t)?.into_json().map_err(|e| e.to_string())
 }
+/// GitHub serves commits of forks under the address of the original repository.
+/// A picture commit must therefore be part of the repository's default branch.
+pub fn check_commit_origin(repo: &str, commit: &str, token: Option<&str>) -> Result<(), String> {
+    let base = format!("https://api.github.com/repos/{repo}");
+    let info = json(&base, token)?;
+    let branch = info["default_branch"]
+        .as_str()
+        .ok_or("default branch is unknown")?;
+    let comparison = json(
+        &format!(
+            "{base}/compare/{commit}...{}?per_page=1",
+            urlencoding::encode(branch)
+        ),
+        token,
+    )?;
+    if on_default_branch(&comparison) {
+        Ok(())
+    } else {
+        Err(format!(
+            "commit {commit} is not on the default branch of {repo}"
+        ))
+    }
+}
+fn on_default_branch(comparison: &serde_json::Value) -> bool {
+    matches!(comparison["status"].as_str(), Some("ahead" | "identical"))
+}
 pub fn match_assets<'a>(
     assets: &'a [serde_json::Value],
     pattern: &str,
@@ -187,6 +213,11 @@ fn check(a: &App, token: Option<&str>) -> AppFacts {
         }
     } else {
         f.problems.push("Latest commit could not be read".into());
+    }
+    if let Some(media) = &a.media {
+        if let Err(e) = check_commit_origin(&a.repo, &media.commit, token) {
+            f.problems.push(format!("Picture commit: {e}"));
+        }
     }
     let rel = json(&format!("{base}/releases/latest"), token);
     let mut assets = vec![];
@@ -332,6 +363,21 @@ mod tests {
             "pkg-1.AppImage"
         );
         assert!(match_assets(&a, "^pkg-[0-9]+\\.AppImage$").is_err());
+    }
+    #[test]
+    fn picture_commit_must_be_on_default_branch() {
+        for (status, ok) in [
+            ("ahead", true),
+            ("identical", true),
+            ("behind", false),
+            ("diverged", false),
+        ] {
+            assert_eq!(
+                on_default_branch(&serde_json::json!({ "status": status })),
+                ok
+            );
+        }
+        assert!(!on_default_branch(&serde_json::json!({})));
     }
     #[test]
     fn validates_github_sha256_digest() {
