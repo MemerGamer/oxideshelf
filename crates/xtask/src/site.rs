@@ -963,9 +963,9 @@ fn render_index(apps: &[App], live: &LiveFacts, media_map: &MediaManifest) -> St
              <div class=\"cat-bar\" role=\"group\" aria-label=\"Category\">{}</div>\
              <div class=\"filter-row\">\
                <div class=\"filter-group\">\
-                 <span class=\"filter-label\" id=\"filter-system-label\">System</span>\
+                 <span class=\"filter-label\" id=\"filter-system-label\">Also runs on</span>\
                  <div class=\"filter-bar\" role=\"group\" aria-labelledby=\"filter-system-label\">\
-                   <button type=\"button\" class=\"filter-btn\" data-system=\"\" aria-pressed=\"true\">All</button>\
+                   <button type=\"button\" class=\"filter-btn\" data-system=\"\" aria-pressed=\"true\">Any</button>\
                    <button type=\"button\" class=\"filter-btn\" data-system=\"macos\" aria-pressed=\"false\">macOS</button>\
                    <button type=\"button\" class=\"filter-btn\" data-system=\"windows\" aria-pressed=\"false\">Windows</button>\
                  </div>\
