@@ -284,10 +284,12 @@ impl Store {
                 }
             }
         } else {
-            let tombstone = folder.join(".remove.part");
-            if regular_file(&tombstone)? {
-                fs::remove_file(&tombstone)
-                    .map_err(|_| "Oxideshelf could not clear a completed removal")?;
+            for name in [".remove.part", ".previous.part"] {
+                let leftover = folder.join(name);
+                if regular_file(&leftover)? {
+                    fs::remove_file(&leftover)
+                        .map_err(|_| "Oxideshelf could not clear a leftover app file")?;
+                }
             }
             let _ = fs::remove_dir(&folder);
         }

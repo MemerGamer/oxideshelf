@@ -36,6 +36,8 @@ struct Shared {
     icons: Mutex<BTreeMap<String, std::sync::Arc<[u8]>>>,
     records: Mutex<BTreeMap<String, InstalledRecord>>,
     found: Mutex<BTreeMap<String, Option<String>>>,
+    /// States of running or queued file operations. They win over the catalog state.
+    busy: Mutex<BTreeMap<String, AppState>>,
     transfers: TransferGate,
     warming_icons: AtomicBool,
     warm_icons_again: AtomicBool,
@@ -124,6 +126,7 @@ fn start_with_network(
         icons: Mutex::new(icons),
         records: Mutex::new(records),
         found: Mutex::new(BTreeMap::new()),
+        busy: Mutex::new(BTreeMap::new()),
         transfers: TransferGate::new(),
         warming_icons: AtomicBool::new(false),
         warm_icons_again: AtomicBool::new(false),
@@ -311,6 +314,7 @@ fn dispatch(
                     .position(|cmd| action_id(cmd).as_ref() == Some(&app))
                 {
                     pending.remove(pos);
+                    clear_busy(&shared, &app);
                 }
             }
             Ok(DispatchMessage::Command(
@@ -334,6 +338,8 @@ fn dispatch(
                         "This app already has a file operation in progress; wait for it to finish",
                     );
                 } else {
+                    let total = download_size(&shared, &id);
+                    set_busy(&shared, &id, AppState::Downloading { done: 0, total });
                     pending.push_back(command);
                 }
             }
@@ -390,10 +396,78 @@ fn publish_catalog(shared: &Shared) {
     let Ok(icons) = shared.icons.lock() else {
         return;
     };
-    notify(
-        shared,
-        Event::Catalog(catalog.snapshot(&records, &found, &icons)),
-    );
+    // Held until the event is sent, so an older snapshot can not follow a newer state.
+    let Ok(busy) = shared.busy.lock() else {
+        return;
+    };
+    let mut snapshot = catalog.snapshot(&records, &found, &icons);
+    for entry in &mut snapshot.entries {
+        if let Some(state) = busy.get(&entry.app.id) {
+            entry.state = state.clone();
+        }
+    }
+    notify(shared, Event::Catalog(snapshot));
+}
+
+/// Shows a running or queued file operation.
+fn set_busy(shared: &Shared, app: &AppId, state: AppState) {
+    if let Ok(mut busy) = shared.busy.lock() {
+        busy.insert(app.0.clone(), state.clone());
+        notify(
+            shared,
+            Event::State {
+                app: app.clone(),
+                state,
+            },
+        );
+    }
+}
+
+/// Ends a file operation and shows the state from the records and the catalog.
+fn clear_busy(shared: &Shared, app: &AppId) {
+    let state = resting_state(shared, app);
+    if let Ok(mut busy) = shared.busy.lock() {
+        busy.remove(&app.0);
+        notify(
+            shared,
+            Event::State {
+                app: app.clone(),
+                state,
+            },
+        );
+    }
+}
+
+fn resting_state(shared: &Shared, app: &AppId) -> AppState {
+    let (Ok(catalog), Ok(records), Ok(found)) = (
+        shared.catalog.lock(),
+        shared.records.lock(),
+        shared.found.lock(),
+    ) else {
+        return AppState::NotInstalled;
+    };
+    catalog
+        .snapshot(&records, &found, &BTreeMap::new())
+        .entries
+        .into_iter()
+        .find(|entry| entry.app.id == app.0)
+        .map_or(AppState::NotInstalled, |entry| entry.state)
+}
+
+fn download_size(shared: &Shared, app: &AppId) -> u64 {
+    let Ok(catalog) = shared.catalog.lock() else {
+        return 0;
+    };
+    catalog
+        .apps
+        .iter()
+        .find(|source| source.app.id == app.0)
+        .and_then(|source| {
+            let (index, _) =
+                crate::catalog::find_appimage_choice(source, crate::catalog::native_arch())?;
+            source.assets.get(index)?.as_ref().map(|asset| asset.size)
+        })
+        .unwrap_or(0)
 }
 
 fn spawn_warm_icons(shared: &Arc<Shared>) {
@@ -564,53 +638,17 @@ fn run_install(
     updating: bool,
     agent: ureq::Agent,
 ) {
-    notify(
-        shared,
-        Event::State {
-            app: id.clone(),
-            state: AppState::Checking,
-        },
-    );
     let result = install(shared, id, &cancel, updating, &agent);
     let result = if cancel.load(Ordering::Acquire) && result.is_err() {
         Err("The download was canceled; the previous version is still available".to_owned())
     } else {
         result
     };
+    // The state comes first: the window clears an app's message when its state changes.
+    clear_busy(shared, id);
     match result {
-        Ok(record) => {
-            notify(
-                shared,
-                Event::State {
-                    app: id.clone(),
-                    state: AppState::Installed {
-                        version: Some(record.version),
-                        found: false,
-                    },
-                },
-            );
-            publish_catalog(shared);
-        }
-        Err(error) => {
-            fail(shared, Some(id.clone()), &error);
-            let state = shared
-                .records
-                .lock()
-                .ok()
-                .and_then(|records| records.get(&id.0).cloned())
-                .map(|r| AppState::Installed {
-                    version: Some(r.version),
-                    found: false,
-                })
-                .unwrap_or(AppState::NotInstalled);
-            notify(
-                shared,
-                Event::State {
-                    app: id.clone(),
-                    state,
-                },
-            );
-        }
+        Ok(_) => publish_catalog(shared),
+        Err(error) => fail(shared, Some(id.clone()), error),
     }
 }
 
@@ -683,6 +721,7 @@ fn install(
         temp.sync_all()
             .map_err(|_| "Oxideshelf could not finish writing the download")?;
         drop(temp);
+        set_busy(shared, id, AppState::Checking);
         if let Err(message) = validate_download_size(bytes, asset.size) {
             let _ = fs::remove_file(&temp_path);
             return Err(message);
@@ -962,14 +1001,12 @@ fn download_to_file(
         write_chunk(file, &buf[..n])?;
         hash.update(&buf[..n]);
         if last_event.elapsed() >= Duration::from_millis(100) {
-            notify(
+            set_busy(
                 shared,
-                Event::State {
-                    app: AppId(source.app.id.clone()),
-                    state: AppState::Downloading {
-                        done: total,
-                        total: asset.size,
-                    },
+                &AppId(source.app.id.clone()),
+                AppState::Downloading {
+                    done: total,
+                    total: asset.size,
                 },
             );
             last_event = Instant::now();
@@ -1025,13 +1062,7 @@ fn remove(shared: &Shared, id: AppId) {
         );
         return;
     }
-    notify(
-        shared,
-        Event::State {
-            app: id.clone(),
-            state: AppState::Removing,
-        },
-    );
+    set_busy(shared, &id, AppState::Removing);
     let result = (|| {
         let _app_lock = shared.store.acquire_app_lock(&id)?;
         let _lock = shared.store.acquire_lock_wait()?;
@@ -1137,31 +1168,10 @@ fn remove(shared: &Shared, id: AppId) {
         }
         Ok(())
     })();
+    clear_busy(shared, &id);
     match result {
-        Ok(()) => {
-            notify(
-                shared,
-                Event::State {
-                    app: id,
-                    state: AppState::NotInstalled,
-                },
-            );
-            publish_catalog(shared);
-        }
-        Err(e) => {
-            fail(shared, Some(id.clone()), e);
-            let state = shared
-                .records
-                .lock()
-                .ok()
-                .and_then(|records| records.get(&id.0).cloned())
-                .map(|r| AppState::Installed {
-                    version: Some(r.version),
-                    found: false,
-                })
-                .unwrap_or(AppState::NotInstalled);
-            notify(shared, Event::State { app: id, state });
-        }
+        Ok(()) => publish_catalog(shared),
+        Err(error) => fail(shared, Some(id), error),
     }
 }
 
@@ -1172,11 +1182,7 @@ fn open(shared: &Shared, id: AppId) {
         }
         if let Some(record) = shared.store.read()?.get(&id.0).cloned() {
             let path = shared.store.checked_app_file(&id, &record.file)?;
-            process::open_managed(&path)?;
-            return Ok(AppState::Installed {
-                version: Some(record.version),
-                found: false,
-            });
+            return process::open_managed(&path);
         }
         let catalog = shared
             .catalog
@@ -1187,18 +1193,21 @@ fn open(shared: &Shared, id: AppId) {
             .iter()
             .find(|app| app.app.id == id.0)
             .ok_or("The app is not in the catalog; refresh the catalog and try again")?;
-        if let Some(version) = process::find_external(source, &shared.locations) {
-            process::open_external(source, &shared.locations)?;
-            Ok(AppState::Installed {
-                version,
-                found: true,
-            })
+        if process::find_external(source, &shared.locations).is_some() {
+            process::open_external(source, &shared.locations)
         } else {
             Err("This app is not installed; install it before opening it".into())
         }
     })();
     match result {
-        Ok(state) => notify(shared, Event::State { app: id, state }),
+        // The same state again clears an earlier message in the window.
+        Ok(()) => {
+            let state = resting_state(shared, &id);
+            if let Ok(busy) = shared.busy.lock() {
+                let state = busy.get(&id.0).cloned().unwrap_or(state);
+                notify(shared, Event::State { app: id, state });
+            }
+        }
         Err(e) => fail(shared, Some(id), e),
     }
 }
