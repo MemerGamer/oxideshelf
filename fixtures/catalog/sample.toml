@@ -1,0 +1,22 @@
+id = "sample"
+name = "Sample Client"
+replaces = ["Microsoft Teams", "Microsoft Outlook"]
+category = "chat"
+summary = "A small fixture used to exercise the catalog and site build."
+repo = "example/sample"
+homepage = "https://example.org"
+license = "MIT"
+status = "early"
+status_reason = "The fixture describes an early sample."
+account = "optional"
+caveats = ["Fixture only; it is not a real catalog entry."]
+checked = 2026-12-17
+
+[verify]
+signature = "none"
+signature_note = ""
+
+[[install]]
+kind = "appimage"
+arch = "x86_64"
+asset = '^sample-[0-9.]+\.AppImage$'
