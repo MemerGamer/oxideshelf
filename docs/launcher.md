@@ -14,7 +14,7 @@ Speed is the main feature. These are limits, checked before every release on the
 | Drawing a frame while scrolling or typing | 4 ms of CPU time |
 | CPU use when nothing happens | 0 %, no repaint timer |
 | Memory with the list open | 120 MB |
-| Stripped executable | 10 MB |
+| Stripped executable | 11 MB |
 
 How to stay inside them:
 

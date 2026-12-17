@@ -399,6 +399,7 @@ impl eframe::App for OxideshelfApp {
         // Trigger a single background catalog refresh once the first frame has finished painting.
         if self.auto_refresh && !self.initial_refresh_sent && self.painted_frames == 1 {
             self.initial_refresh_sent = true;
+            self.model.mark_refresh_started();
             self.engine.send(Command::Refresh);
         }
 

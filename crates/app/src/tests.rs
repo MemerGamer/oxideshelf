@@ -901,3 +901,96 @@ fn real_core_initial_snapshot_includes_all_app_icons() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn canceled_download_shows_no_error_and_failed_action_persists() {
+    let mut model = AppModel::new(sample_snapshot(), Some(ThemeMode::Light));
+    let app = AppId("docwrite".into());
+
+    // Simulate a download started and canceled by the user
+    model.apply_events(vec![crate::engine::Event::State {
+        app: app.clone(),
+        state: AppState::Downloading {
+            done: 500,
+            total: 1000,
+        },
+    }]);
+    let idx = model
+        .entries
+        .iter()
+        .position(|e| e.entry.app.id == "docwrite")
+        .expect("docwrite index");
+    model.trigger_primary_action(idx);
+    let cmds = model.drain_commands();
+    assert!(cmds
+        .iter()
+        .any(|c| matches!(c, Command::Cancel { app: a } if a == &app)));
+
+    // Engine sends State first, then Failed("The download was canceled...")
+    model.apply_events(vec![
+        crate::engine::Event::State {
+            app: app.clone(),
+            state: AppState::NotInstalled,
+        },
+        crate::engine::Event::Failed {
+            app: Some(app.clone()),
+            message: "The download was canceled; the previous version is still available.".into(),
+        },
+    ]);
+    assert!(
+        !model.app_errors.contains_key(&app),
+        "canceled download must not show an error"
+    );
+
+    // Real failure (State first, then Failed) must stay visible until next action
+    model.apply_events(vec![
+        crate::engine::Event::State {
+            app: app.clone(),
+            state: AppState::NotInstalled,
+        },
+        crate::engine::Event::Failed {
+            app: Some(app.clone()),
+            message: "The network request failed.".into(),
+        },
+    ]);
+    assert_eq!(
+        model.app_errors.get(&app).map(String::as_str),
+        Some("The network request failed.")
+    );
+}
+
+#[test]
+fn offline_banner_persists_across_local_catalog_snapshots_until_refresh_succeeds() {
+    let snap = sample_snapshot();
+    let mut model = AppModel::new(snap.clone(), Some(ThemeMode::Light));
+
+    model.mark_refresh_started();
+    model.apply_events(vec![crate::engine::Event::Offline]);
+    assert!(model.offline);
+
+    // A local catalog snapshot (e.g. after install/remove, same generated_at, no refresh) keeps offline=true
+    model.apply_events(vec![crate::engine::Event::Catalog(snap.clone())]);
+    assert!(model.offline);
+
+    // An actual refresh clears offline=false
+    model.trigger_refresh();
+    model.apply_events(vec![crate::engine::Event::Catalog(snap)]);
+    assert!(!model.offline);
+}
+
+#[test]
+fn a_startup_error_stays_visible_when_the_first_list_arrives() {
+    let snap = sample_snapshot();
+    let mut model = AppModel::new(snap.clone(), Some(ThemeMode::Light));
+    model.apply_events(vec![
+        crate::engine::Event::Failed {
+            app: None,
+            message: "The installed-app record is damaged.".into(),
+        },
+        crate::engine::Event::Catalog(snap),
+    ]);
+    assert_eq!(
+        model.global_error.as_deref(),
+        Some("The installed-app record is damaged.")
+    );
+}
