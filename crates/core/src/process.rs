@@ -1,6 +1,8 @@
+#[cfg(test)]
+use crate::store::Store;
 use crate::{
     catalog::CatalogApp,
-    store::{atomic_write, ensure_dir, Store},
+    store::{atomic_write, ensure_dir},
     AppId,
 };
 use std::{
@@ -163,37 +165,47 @@ pub(crate) fn open_managed(path: &Path) -> Result<(), String> {
 }
 
 pub(crate) fn open_external(app: &CatalogApp, locations: &SystemLocations) -> Result<(), String> {
+    let path = external_desktop_path(app, locations)
+        .ok_or("No app menu file was found; install it with the package manager and try again")?;
+    launch_desktop(&path)
+}
+pub(crate) fn external_desktop_path(
+    app: &CatalogApp,
+    locations: &SystemLocations,
+) -> Option<PathBuf> {
     for choice in &app.app.install {
         let candidate = match choice.kind {
             oxideshelf_catalog::InstallKind::Flathub => {
                 let id = choice.package.as_deref().unwrap_or_default();
-                let paths = [
+                [
                     locations
                         .data_home
                         .join(format!("flatpak/exports/share/applications/{id}.desktop")),
                     PathBuf::from(format!(
                         "/var/lib/flatpak/exports/share/applications/{id}.desktop"
                     )),
-                ];
-                paths.into_iter().find(|p| p.is_file())
+                ]
+                .into_iter()
+                .find(|path| path.is_file())
             }
             oxideshelf_catalog::InstallKind::Aur => {
                 let package = choice.package.as_deref().unwrap_or_default();
-                let paths = [
+                [
                     locations
                         .data_home
                         .join(format!("applications/{package}.desktop")),
                     PathBuf::from(format!("/usr/share/applications/{package}.desktop")),
-                ];
-                paths.into_iter().find(|p| p.is_file())
+                ]
+                .into_iter()
+                .find(|path| path.is_file())
             }
             _ => None,
         };
-        if let Some(path) = candidate {
-            return launch_desktop(&path);
+        if candidate.is_some() {
+            return candidate;
         }
     }
-    Err("No app menu file was found; install it with the package manager and try again".into())
+    None
 }
 fn launch_desktop(path: &Path) -> Result<(), String> {
     let mut cmd = Command::new("gio");
@@ -209,18 +221,37 @@ fn launch_desktop(path: &Path) -> Result<(), String> {
     Ok(())
 }
 fn clean_env(command: &mut Command) {
+    let appimage_parent =
+        std::env::var_os("APPIMAGE").is_some() || std::env::var_os("APPDIR").is_some();
+    configure_appimage_env(command, fuse_available());
+    if appimage_parent {
+        command.env_remove("LD_LIBRARY_PATH");
+    }
+}
+pub(crate) fn configure_appimage_env(command: &mut Command, fuse_available: bool) {
+    for (key, _) in std::env::vars_os() {
+        if key.to_string_lossy().starts_with("APPIMAGE") {
+            command.env_remove(key);
+        }
+    }
     for key in [
         "APPIMAGE",
-        "APPDIR",
-        "OWD",
         "APPIMAGE_SILENT_INSTALL",
         "APPIMAGE_EXTRACT_AND_RUN",
+        "APPDIR",
+        "OWD",
     ] {
         command.env_remove(key);
     }
-    if !Path::new("/dev/fuse").exists() {
+    if !fuse_available {
         command.env("APPIMAGE_EXTRACT_AND_RUN", "1");
     }
+}
+fn fuse_available() -> bool {
+    let Ok(path) = std::ffi::CString::new("/dev/fuse") else {
+        return false;
+    };
+    unsafe { libc::access(path.as_ptr(), libc::R_OK | libc::W_OK) == 0 }
 }
 fn reap(mut child: Child) {
     thread::spawn(move || {
@@ -228,6 +259,7 @@ fn reap(mut child: Child) {
     });
 }
 
+#[cfg(test)]
 pub(crate) fn remove_installed_file(
     store: &Store,
     id: &AppId,

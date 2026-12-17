@@ -1,12 +1,13 @@
 use crate::{
     catalog::{Catalog, Picture},
     network::{self, NetworkConfig},
-    store, AppId, Screenshot,
+    store::{self, Store},
+    AppId, Screenshot,
 };
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeMap, fs, path::Path, sync::Arc};
 
-const MAX_SCREENSHOT_CACHE: u64 = 100 * 1024 * 1024;
+pub(crate) const MAX_SCREENSHOT_CACHE: u64 = 100 * 1024 * 1024;
 
 pub(crate) fn load_icons(cache_home: &Path, catalog: &Catalog) -> BTreeMap<String, Arc<[u8]>> {
     let embedded = parse_embedded(include_bytes!("../assets/icons.bin"));
@@ -71,11 +72,14 @@ pub(crate) fn fetch_icon(
     cache_home: &Path,
     id: &AppId,
     picture: &Picture,
+    store: &Store,
 ) -> Result<Arc<[u8]>, String> {
     let bytes = fetch_picture(agent, config, picture, 64 * 1024)?;
     let dir = cache_home.join("oxideshelf/icons");
-    store::ensure_dir(&dir)?;
-    store::atomic_write(&dir.join(format!("{}.png", id.0)), &bytes, 0o600)?;
+    if let Ok(_lock) = store.acquire_lock() {
+        store::ensure_dir(&dir)?;
+        store::atomic_write(&dir.join(format!("{}.png", id.0)), &bytes, 0o600)?;
+    }
     Ok(Arc::from(bytes))
 }
 
@@ -85,6 +89,7 @@ pub(crate) fn screenshots(
     cache_home: &Path,
     id: &AppId,
     catalog: &Catalog,
+    store: &Store,
 ) -> (Vec<Screenshot>, Option<String>) {
     let Some(app) = catalog.apps.iter().find(|app| app.app.id == id.0) else {
         return (
@@ -102,18 +107,22 @@ pub(crate) fn screenshots(
         } else {
             match fetch_picture(agent, config, picture, 1024 * 1024) {
                 Ok(bytes) => {
-                    let used = cache_size(&dir);
-                    if used.saturating_add(bytes.len() as u64) <= MAX_SCREENSHOT_CACHE {
-                        if store::ensure_dir(&dir)
-                            .and_then(|_| store::atomic_write(&path, &bytes, 0o600))
-                            .is_err()
+                    if let Ok(_lock) = store.acquire_lock() {
+                        if cache_size(&dir).saturating_add(bytes.len() as u64)
+                            <= MAX_SCREENSHOT_CACHE
                         {
-                            error.get_or_insert_with(|| {
-                                "A screenshot could not be cached; free space and try again".into()
-                            });
+                            if store::ensure_dir(&dir)
+                                .and_then(|_| store::atomic_write(&path, &bytes, 0o600))
+                                .is_err()
+                            {
+                                error.get_or_insert_with(|| {
+                                    "A screenshot could not be cached; free space and try again"
+                                        .into()
+                                });
+                            }
+                        } else {
+                            error.get_or_insert_with(|| "The screenshot cache is full; remove cached screenshots and try again".into());
                         }
-                    } else {
-                        error.get_or_insert_with(|| "The screenshot cache is full; remove cached screenshots and try again".into());
                     }
                     bytes
                 }
@@ -131,23 +140,42 @@ pub(crate) fn screenshots(
     (images, error)
 }
 
-fn cache_size(dir: &Path) -> u64 {
+pub(crate) fn cache_size(dir: &Path) -> u64 {
     let Ok(meta) = fs::symlink_metadata(dir) else {
         return 0;
     };
     if !meta.file_type().is_dir() {
         return MAX_SCREENSHOT_CACHE;
     }
-    fs::read_dir(dir)
-        .ok()
-        .into_iter()
-        .flatten()
-        .filter_map(Result::ok)
-        .filter_map(|entry| {
-            let meta = fs::symlink_metadata(entry.path()).ok()?;
-            meta.file_type().is_file().then_some(meta.len())
-        })
-        .fold(0u64, u64::saturating_add)
+    let mut pending = vec![dir.to_path_buf()];
+    let mut total = 0u64;
+    let mut visited = 0usize;
+    while let Some(folder) = pending.pop() {
+        let Ok(entries) = fs::read_dir(folder) else {
+            return MAX_SCREENSHOT_CACHE;
+        };
+        for entry in entries {
+            visited += 1;
+            if visited > 20_000 {
+                return MAX_SCREENSHOT_CACHE;
+            }
+            let Ok(entry) = entry else {
+                return MAX_SCREENSHOT_CACHE;
+            };
+            let Ok(meta) = fs::symlink_metadata(entry.path()) else {
+                return MAX_SCREENSHOT_CACHE;
+            };
+            if meta.file_type().is_dir() {
+                pending.push(entry.path());
+            } else if meta.file_type().is_file() {
+                total = total.saturating_add(meta.len());
+                if total >= MAX_SCREENSHOT_CACHE {
+                    return MAX_SCREENSHOT_CACHE;
+                }
+            }
+        }
+    }
+    total
 }
 fn read_checked(path: &Path, picture: &Picture) -> Option<Vec<u8>> {
     let meta = fs::symlink_metadata(path).ok()?;
@@ -157,7 +185,7 @@ fn read_checked(path: &Path, picture: &Picture) -> Option<Vec<u8>> {
     let bytes = fs::read(path).ok()?;
     valid_picture(&bytes, picture).then_some(bytes)
 }
-fn fetch_picture(
+pub(crate) fn fetch_picture(
     agent: &ureq::Agent,
     config: &NetworkConfig,
     picture: &Picture,
@@ -172,16 +200,28 @@ fn fetch_picture(
     }
     Ok(bytes)
 }
-fn valid_picture(bytes: &[u8], picture: &Picture) -> bool {
+pub(crate) fn valid_picture(bytes: &[u8], picture: &Picture) -> bool {
     if bytes.len() as u64 != picture.size || sha256(bytes) != picture.sha256 {
         return false;
     }
-    if bytes.get(..8) != Some(b"\x89PNG\r\n\x1a\n") || bytes.len() < 24 {
+    let decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    let Ok(mut reader) = decoder.read_info() else {
+        return false;
+    };
+    let info = reader.info();
+    if info.width != picture.width
+        || info.height != picture.height
+        || info.width > 2000
+        || info.height > 2000
+    {
         return false;
     }
-    let width = u32::from_be_bytes(bytes[16..20].try_into().unwrap_or([0; 4]));
-    let height = u32::from_be_bytes(bytes[20..24].try_into().unwrap_or([0; 4]));
-    width == picture.width && height == picture.height && width <= 2000 && height <= 2000
+    let size = reader.output_buffer_size();
+    if size > 16 * 1024 * 1024 {
+        return false;
+    }
+    let mut output = vec![0; size];
+    reader.next_frame(&mut output).is_ok()
 }
 fn sha256(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
