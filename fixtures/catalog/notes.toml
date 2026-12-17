@@ -1,0 +1,19 @@
+id = "notes"
+name = "Notes Shelf"
+replaces = ["Microsoft OneNote"]
+category = "notes"
+summary = "Fixture app using the AUR package install route."
+repo = "example/notes"
+license = "MIT"
+status = "experimental"
+status_reason = "This fixture is experimental and needs more testing."
+account = "none"
+caveats = ["Fixture only; it is not a real catalog entry."]
+checked = 2026-12-17
+[verify]
+signature = "none"
+signature_note = ""
+[[install]]
+kind = "aur"
+arch = "any"
+package = "notes-shelf-bin"

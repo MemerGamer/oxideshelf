@@ -1,0 +1,36 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: dtolnay/rust-toolchain@6d653acede28d24f02e3cd41383119e8b1b35921
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - run: cargo run -p xtask -- check
+      - run: cargo run -p xtask -- site
+        if: always()
+      - run: cargo run -p xtask -- site
+        if: always()
+        env:
+          OXIDESHELF_CATALOG_DIR: fixtures/catalog
+      - name: Build with live facts fixture
+        if: always()
+        run: |
+          mkdir -p .cache
+          cat > .cache/live.json <<'JSON'
+          {"generated_at":"2026-12-17T00:00:00Z","apps":{"sample":{"stars":1,"version":"v1.0","released":"2026-12-16T00:00:00Z","last_commit":"2026-12-16T00:00:00Z","installs":[{"name":"sample-1.0.AppImage","url":"https://github.com/example/sample/releases/download/v1.0/sample-1.0.AppImage","size":42}],"problems":["Fixture check issue"]},"notes":{"problems":["Fixture AUR issue"],"installs":[null]}}}
+          JSON
+          cargo run -p xtask -- site
+        env:
+          OXIDESHELF_CATALOG_DIR: fixtures/catalog

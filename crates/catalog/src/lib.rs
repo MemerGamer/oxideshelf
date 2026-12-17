@@ -1,0 +1,276 @@
+use chrono::NaiveDate;
+use serde::{Deserialize, Serialize};
+use std::{fs, path::Path, str::FromStr};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct App {
+    pub id: String,
+    pub name: String,
+    pub replaces: Vec<String>,
+    pub category: Category,
+    pub summary: String,
+    pub repo: String,
+    pub homepage: Option<String>,
+    pub license: String,
+    pub status: Status,
+    pub status_reason: String,
+    pub account: Account,
+    #[serde(default)]
+    pub caveats: Vec<String>,
+    #[serde(deserialize_with = "date_value")]
+    pub checked: NaiveDate,
+    pub verify: Verify,
+    pub install: Vec<Install>,
+}
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Category {
+    Office,
+    Mail,
+    Notes,
+    Chat,
+    Files,
+    Remote,
+    Gaming,
+    System,
+    Dev,
+}
+impl Category {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Office => "Office",
+            Self::Mail => "Mail",
+            Self::Notes => "Notes",
+            Self::Chat => "Chat",
+            Self::Files => "Files",
+            Self::Remote => "Remote access",
+            Self::Gaming => "Gaming",
+            Self::System => "System",
+            Self::Dev => "Development",
+        }
+    }
+}
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Status {
+    Usable,
+    Early,
+    Experimental,
+}
+impl Status {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Usable => "Usable",
+            Self::Early => "Early",
+            Self::Experimental => "Experimental",
+        }
+    }
+}
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Account {
+    None,
+    Optional,
+    Required,
+}
+impl Account {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::None => "No account needed",
+            Self::Optional => "Account optional",
+            Self::Required => "Account required",
+        }
+    }
+}
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Signature {
+    None,
+    Gpg,
+    Minisign,
+    Cosign,
+    Sigstore,
+    Other,
+}
+impl Signature {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::None => "No signature",
+            Self::Gpg => "GPG",
+            Self::Minisign => "Minisign",
+            Self::Cosign => "Cosign",
+            Self::Sigstore => "Sigstore",
+            Self::Other => "Other signature",
+        }
+    }
+}
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum InstallKind {
+    Appimage,
+    FlatpakBundle,
+    Deb,
+    Rpm,
+    ArchPackage,
+    Tarball,
+    Aur,
+    Flathub,
+}
+impl InstallKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Appimage => "AppImage",
+            Self::FlatpakBundle => "Flatpak bundle",
+            Self::Deb => "DEB package",
+            Self::Rpm => "RPM package",
+            Self::ArchPackage => "Arch package",
+            Self::Tarball => "Tarball",
+            Self::Aur => "AUR",
+            Self::Flathub => "Flathub",
+        }
+    }
+}
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Arch {
+    X86_64,
+    Aarch64,
+    Any,
+}
+impl Arch {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::X86_64 => "x86_64",
+            Self::Aarch64 => "aarch64",
+            Self::Any => "Any Linux architecture",
+        }
+    }
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Verify {
+    pub checksums: Option<String>,
+    pub signature: Signature,
+    pub signature_note: String,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Install {
+    pub kind: InstallKind,
+    pub arch: Arch,
+    pub asset: Option<String>,
+    pub package: Option<String>,
+}
+fn date_value<'de, D: serde::Deserializer<'de>>(d: D) -> Result<NaiveDate, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum V {
+        Text(String),
+        Toml(toml::value::Datetime),
+    }
+    let s = match V::deserialize(d)? {
+        V::Text(s) => s,
+        V::Toml(v) => v.to_string(),
+    };
+    NaiveDate::from_str(&s).map_err(serde::de::Error::custom)
+}
+pub fn parse(path: &Path) -> Result<App, String> {
+    let raw = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let a: App = toml::from_str(&raw).map_err(|e| format!("{}: {e}", path.display()))?;
+    validate(
+        &a,
+        path.file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or_default(),
+    )?;
+    Ok(a)
+}
+pub fn validate(a: &App, filename: &str) -> Result<(), String> {
+    let bad = |s: &str| Err(format!("{}: {s}", a.id));
+    if a.id != filename
+        || a.id.is_empty()
+        || !a
+            .id
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+    {
+        return bad("id must match lowercase-hyphen filename");
+    }
+    if a.replaces.is_empty() || a.replaces.iter().any(|s| s.trim().is_empty()) {
+        return bad("replaces must contain a Microsoft product");
+    }
+    if a.summary.trim().is_empty() || a.summary.chars().count() >= 120 {
+        return bad("summary must be non-empty and under 120 characters");
+    }
+    if spdx::Expression::parse(&a.license).is_err() {
+        return bad("license must be a valid SPDX expression");
+    }
+    let p: Vec<_> = a.repo.split('/').collect();
+    if p.len() != 2
+        || p.iter().any(|s| {
+            s.is_empty()
+                || !s
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
+        })
+    {
+        return bad("repo must be valid owner/name");
+    }
+    if a.homepage
+        .as_ref()
+        .is_some_and(|s| !s.starts_with("https://"))
+    {
+        return bad("homepage must use https");
+    }
+    if a.checked > chrono::Utc::now().date_naive() {
+        return bad("checked date is in the future");
+    }
+    if a.status_reason.trim().is_empty() {
+        return bad("status_reason must explain the status");
+    }
+    if a.install.is_empty() {
+        return bad("at least one install choice is required");
+    }
+    for i in &a.install {
+        match i.kind {
+            InstallKind::Aur | InstallKind::Flathub => {
+                if i.package.as_deref().unwrap_or("").trim().is_empty() || i.asset.is_some() {
+                    return bad("aur/flathub needs package and forbids asset");
+                }
+            }
+            _ => {
+                let pat = i.asset.as_deref().unwrap_or("");
+                if i.package.is_some()
+                    || !pat.starts_with('^')
+                    || !pat.ends_with('$')
+                    || regex::Regex::new(pat).is_err()
+                {
+                    return bad(
+                        "release asset regex must compile, be anchored, and exclude package",
+                    );
+                }
+            }
+        }
+    }
+    if a.verify.signature == Signature::None && !a.verify.signature_note.is_empty() {
+        return bad("signature_note must be empty when signature is none");
+    }
+    if a.verify.signature != Signature::None && a.verify.signature_note.trim().is_empty() {
+        return bad(
+            "signature_note must explain where signature verification information is published",
+        );
+    }
+    Ok(())
+}
+pub fn read_dir(dir: &Path) -> Result<Vec<App>, String> {
+    let mut v = vec![];
+    for e in fs::read_dir(dir).map_err(|e| e.to_string())? {
+        let p = e.map_err(|e| e.to_string())?.path();
+        if p.extension().and_then(|x| x.to_str()) == Some("toml") {
+            v.push(parse(&p)?);
+        }
+    }
+    v.sort_by_key(|a| a.name.to_lowercase());
+    Ok(v)
+}
