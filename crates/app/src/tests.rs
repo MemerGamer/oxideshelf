@@ -1118,36 +1118,40 @@ fn clicking_a_card_button_installs_and_clicking_the_card_opens_details() {
 
 #[test]
 fn theme_preference_resolves_absolute_xdg_paths_and_handles_invalid_files() {
-    use std::ffi::OsStr;
+    // The XDG rules apply only on Linux.
+    #[cfg(target_os = "linux")]
+    {
+        use std::ffi::OsStr;
 
-    // Ignores relative XDG_CONFIG_HOME and falls back to absolute HOME/.config
-    let resolved = crate::resolve_theme_path(
-        Some(OsStr::new("/tmp/test-home")),
-        Some(OsStr::new("relative/config")),
-    );
-    assert_eq!(
-        resolved,
-        Some(std::path::PathBuf::from(
-            "/tmp/test-home/.config/oxideshelf/theme.txt"
-        ))
-    );
-
-    // Ignores relative HOME when XDG_CONFIG_HOME is missing
-    assert_eq!(
-        crate::resolve_theme_path(Some(OsStr::new("relative/home")), None),
-        None
-    );
-
-    // Uses absolute XDG_CONFIG_HOME when valid
-    assert_eq!(
-        crate::resolve_theme_path(
+        // Ignores relative XDG_CONFIG_HOME and falls back to absolute HOME/.config
+        let resolved = crate::resolve_theme_path(
             Some(OsStr::new("/tmp/test-home")),
-            Some(OsStr::new("/tmp/xdg-cfg")),
-        ),
-        Some(std::path::PathBuf::from(
-            "/tmp/xdg-cfg/oxideshelf/theme.txt"
-        ))
-    );
+            Some(OsStr::new("relative/config")),
+        );
+        assert_eq!(
+            resolved,
+            Some(std::path::PathBuf::from(
+                "/tmp/test-home/.config/oxideshelf/theme.txt"
+            ))
+        );
+
+        // Ignores relative HOME when XDG_CONFIG_HOME is missing
+        assert_eq!(
+            crate::resolve_theme_path(Some(OsStr::new("relative/home")), None),
+            None
+        );
+
+        // Uses absolute XDG_CONFIG_HOME when valid
+        assert_eq!(
+            crate::resolve_theme_path(
+                Some(OsStr::new("/tmp/test-home")),
+                Some(OsStr::new("/tmp/xdg-cfg")),
+            ),
+            Some(std::path::PathBuf::from(
+                "/tmp/xdg-cfg/oxideshelf/theme.txt"
+            ))
+        );
+    }
 
     let dir = std::env::temp_dir().join(format!("oxideshelf-theme-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
