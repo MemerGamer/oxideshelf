@@ -24,6 +24,11 @@
     <binary>oxideshelf</binary>
   </provides>
   <releases>
+    <release version="0.1.1" date="2026-12-18">
+      <description>
+        <p>The launcher remembers the chosen theme, opens screenshots in full size, and shows Remove and Update on the app cards.</p>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-17">
       <description>
         <p>Initial release of the Oxideshelf desktop launcher.</p>
