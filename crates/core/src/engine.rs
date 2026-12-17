@@ -167,6 +167,7 @@ fn load_startup_catalog(cache_path: &Path, builtin_bytes: &[u8]) -> Catalog {
         (Some(cached), None) => cached,
         (None, _) => Catalog::parse(builtin_bytes).unwrap_or_else(|_| Catalog {
             generated_at: String::new(),
+            launcher: None,
             apps: Vec::new(),
         }),
     }

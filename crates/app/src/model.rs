@@ -1,8 +1,10 @@
 use crate::{
     engine::{AppId, AppState, Command, Entry, Event, Offer, Screenshot, Snapshot},
+    self_update,
     theme::ThemeMode,
 };
 use oxideshelf_catalog::{Arch, Category, Install, InstallKind, OtherArch, System};
+use oxideshelf_core::LauncherRelease;
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     sync::Arc,
@@ -230,6 +232,17 @@ pub struct AppModel {
     canceled_apps: HashSet<AppId>,
     active_updates: HashSet<AppId>,
     pub copied_command: Option<String>,
+    /// The version of this running copy; tests set another one.
+    pub running_version: &'static str,
+    /// The newest release the catalog names, whether or not it is worth a notice.
+    launcher_release: Option<LauncherRelease>,
+    /// The version the person dismissed last.
+    dismissed_update: Option<String>,
+    /// Set when a dismissal has to be written to disk.
+    update_dismissal_to_save: Option<String>,
+    /// A newer version of Oxideshelf itself, when the person should be told. Kept up to date by
+    /// `refresh_update_notice`, so drawing a frame does no version work.
+    pub update_notice: Option<LauncherRelease>,
     pub theme_override: Option<ThemeMode>,
     pub theme_save_requested: bool,
     pub focus_search_requested: bool,
@@ -267,6 +280,11 @@ impl AppModel {
             canceled_apps: HashSet::new(),
             active_updates: HashSet::new(),
             copied_command: None,
+            running_version: self_update::RUNNING_VERSION,
+            launcher_release: None,
+            dismissed_update: None,
+            update_dismissal_to_save: None,
+            update_notice: None,
             theme_override,
             theme_save_requested: false,
             focus_search_requested: false,
@@ -287,6 +305,8 @@ impl AppModel {
 
     pub fn apply_snapshot(&mut self, snapshot: Snapshot) {
         self.generated_at = snapshot.generated_at;
+        self.launcher_release = snapshot.launcher;
+        self.refresh_update_notice();
         self.entries = snapshot
             .entries
             .into_iter()
@@ -294,6 +314,35 @@ impl AppModel {
             .collect();
         self.recompute_counts();
         self.rebuild_rows();
+    }
+
+    fn refresh_update_notice(&mut self) {
+        self.update_notice = self.launcher_release.clone().filter(|release| {
+            self_update::should_notify(
+                self.running_version,
+                release,
+                self.dismissed_update.as_deref(),
+            )
+        });
+    }
+
+    /// The version dismissed in an earlier session, read from disk at start-up.
+    pub fn set_dismissed_update(&mut self, version: Option<String>) {
+        self.dismissed_update = version;
+        self.refresh_update_notice();
+    }
+
+    /// Hides the notice for this version. A newer version brings it back.
+    pub fn dismiss_update_notice(&mut self) {
+        if let Some(release) = self.update_notice.take() {
+            self.update_dismissal_to_save = Some(release.version.clone());
+            self.dismissed_update = Some(release.version);
+        }
+    }
+
+    /// The dismissed version that still has to be written to disk, once.
+    pub fn take_update_dismissal(&mut self) -> Option<String> {
+        self.update_dismissal_to_save.take()
     }
 
     pub fn mark_refresh_started(&mut self) {

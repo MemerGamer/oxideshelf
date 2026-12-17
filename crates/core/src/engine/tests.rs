@@ -659,6 +659,7 @@ fn package_folders_mark_an_external_install_without_touching_it() {
     found.insert(flatpak.app.id.clone(), None);
     let snapshot = Catalog {
         generated_at: "2026-12-17T00:00:00Z".into(),
+        launcher: None,
         apps: vec![flatpak],
     }
     .snapshot(&BTreeMap::new(), &found, &BTreeMap::new());
@@ -1616,6 +1617,87 @@ fn startup_catalog_picks_newer_generated_at_between_cached_and_builtin() {
     let chosen = load_startup_catalog(&cache_path, &older);
     assert_eq!(chosen.generated_at, "2026-12-17T12:00:00Z");
     assert_eq!(chosen.apps[0].app.id, "new-app");
+}
+
+fn catalog_json_with_launcher(launcher: Option<serde_json::Value>) -> Vec<u8> {
+    let mut root: serde_json::Value = serde_json::from_slice(&catalog_json_with_apps(
+        "2030-01-01T00:00:00Z",
+        vec![app_entry_json("other-app", "Other App", b"other")],
+    ))
+    .unwrap();
+    if let Some(launcher) = launcher {
+        root["launcher"] = launcher;
+    }
+    serde_json::to_vec(&root).unwrap()
+}
+
+fn launcher_of(bytes: &[u8]) -> Option<crate::LauncherRelease> {
+    Catalog::parse(bytes)
+        .unwrap()
+        .snapshot(&BTreeMap::new(), &BTreeMap::new(), &BTreeMap::new())
+        .launcher
+}
+
+#[test]
+fn catalog_without_launcher_object_still_loads_and_names_no_release() {
+    // This is what every catalog published before this field looks like.
+    let snapshot = Catalog::parse(&catalog_json_with_launcher(None))
+        .unwrap()
+        .snapshot(&BTreeMap::new(), &BTreeMap::new(), &BTreeMap::new());
+    assert_eq!(snapshot.entries.len(), 1);
+    assert_eq!(snapshot.launcher, None);
+}
+
+#[test]
+fn catalog_names_the_newest_launcher_release() {
+    let release = launcher_of(&catalog_json_with_launcher(Some(serde_json::json!({
+        "version": "0.1.1",
+        "released": "2026-12-18T00:00:00Z",
+        "from_a_future_schema": true
+    }))))
+    .unwrap();
+    assert_eq!(release.version, "0.1.1");
+    assert_eq!(
+        release.url,
+        "https://github.com/MemerGamer/oxideshelf/releases/tag/v0.1.1"
+    );
+}
+
+#[test]
+fn unusable_launcher_object_does_not_spoil_the_catalog() {
+    for launcher in [
+        serde_json::json!(null),
+        serde_json::json!({"version": "not a version"}),
+        serde_json::json!({"version": 3}),
+        serde_json::json!([1, 2]),
+    ] {
+        let bytes = catalog_json_with_launcher(Some(launcher));
+        let snapshot = Catalog::parse(&bytes).unwrap().snapshot(
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+        );
+        assert_eq!(snapshot.entries.len(), 1);
+        assert_eq!(snapshot.launcher, None);
+    }
+}
+
+#[test]
+fn cached_catalog_carries_the_launcher_release_to_the_first_snapshot() {
+    let temp = tempfile::tempdir().unwrap();
+    let cache_path = temp.path().join("catalog.json");
+    fs::write(
+        &cache_path,
+        catalog_json_with_launcher(Some(serde_json::json!({"version": "0.2.0"}))),
+    )
+    .unwrap();
+    let older_builtin = catalog_json_with_apps(
+        "2026-01-01T00:00:00Z",
+        vec![app_entry_json("old-app", "Old App", b"old")],
+    );
+    let chosen = load_startup_catalog(&cache_path, &older_builtin);
+    let snapshot = chosen.snapshot(&BTreeMap::new(), &BTreeMap::new(), &BTreeMap::new());
+    assert_eq!(snapshot.launcher.unwrap().version, "0.2.0");
 }
 
 #[test]

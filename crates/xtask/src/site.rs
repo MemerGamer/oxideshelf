@@ -1076,7 +1076,7 @@ fn build_catalog_export(
             serde_json::json!({"catalog": a, "live": f})
         })
         .collect::<Vec<_>>();
-    serde_json::json!({
+    let mut export = serde_json::json!({
         "schema_version": 1,
         "generated_at": if live.generated_at.is_empty() {
             chrono::Utc::now().to_rfc3339()
@@ -1084,7 +1084,12 @@ fn build_catalog_export(
             live.generated_at.clone()
         },
         "apps": rows
-    })
+    });
+    // Additive: launchers that do not know the field ignore it, and a catalog without it is valid.
+    if let Some(launcher) = &live.launcher {
+        export["launcher"] = serde_json::json!(launcher);
+    }
+    export
 }
 
 #[cfg(test)]
@@ -1359,5 +1364,32 @@ mod tests {
         );
         assert!(live_other[1].is_null());
         assert!(live_other[2].is_null());
+    }
+
+    #[test]
+    fn catalog_json_export_names_the_launcher_release_only_when_known() {
+        let mut live = LiveFacts {
+            generated_at: "2026-12-17T12:00:00Z".into(),
+            ..Default::default()
+        };
+        let none = build_catalog_export(&[], &live, &MediaManifest::default());
+        assert_eq!(none["schema_version"], 1);
+        assert!(none.get("launcher").is_none());
+
+        live.launcher = Some(crate::live::LauncherFacts {
+            version: "0.1.1".into(),
+            released: Some("2026-12-18T00:00:00Z".into()),
+        });
+        let some = build_catalog_export(&[], &live, &MediaManifest::default());
+        assert_eq!(some["schema_version"], 1);
+        assert_eq!(some["launcher"]["version"], "0.1.1");
+        assert_eq!(some["launcher"]["released"], "2026-12-18T00:00:00Z");
+    }
+
+    #[test]
+    fn older_live_facts_file_without_the_launcher_still_reads() {
+        let old = br#"{"generated_at":"2026-12-17T00:00:00Z","apps":{}}"#;
+        let live: LiveFacts = serde_json::from_slice(old).unwrap();
+        assert!(live.launcher.is_none());
     }
 }

@@ -6,6 +6,7 @@ mod fonts;
 mod icon;
 mod media;
 mod model;
+mod self_update;
 mod theme;
 mod ui;
 
@@ -302,6 +303,11 @@ impl OxideshelfApp {
         icons.ensure_uploaded(&cc.egui_ctx);
 
         let mut model = AppModel::new(initial, opts.theme.or(saved_theme));
+        model.set_dismissed_update(
+            theme_path
+                .as_deref()
+                .and_then(|theme| self_update::load_dismissed(&self_update::dismissed_path(theme))),
+        );
         model.apply_events(engine.poll());
 
         if let Some(ref q) = opts.search {
@@ -452,6 +458,12 @@ impl eframe::App for OxideshelfApp {
             self.model.theme_save_requested = false;
             if let (Some(path), Some(mode)) = (&self.theme_path, self.model.theme_override) {
                 save_theme_preference(path, mode);
+            }
+        }
+
+        if let Some(version) = self.model.take_update_dismissal() {
+            if let Some(theme) = &self.theme_path {
+                self_update::save_dismissed(&self_update::dismissed_path(theme), &version);
             }
         }
 

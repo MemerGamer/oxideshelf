@@ -4,12 +4,14 @@ use std::{path::PathBuf, sync::Arc};
 
 mod catalog;
 mod engine;
+mod launcher;
 mod media;
 mod network;
 mod platform;
 mod store;
 
 pub use engine::start;
+pub use launcher::{compare as compare_versions, is_update, LauncherRelease};
 
 /// A validated catalog identifier.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -88,6 +90,8 @@ pub enum Event {
 pub struct Snapshot {
     pub entries: Vec<Entry>,
     pub generated_at: String,
+    /// The newest stable Oxideshelf release the catalog names. `None` for a catalog without one.
+    pub launcher: Option<LauncherRelease>,
 }
 
 #[derive(Debug, Clone)]

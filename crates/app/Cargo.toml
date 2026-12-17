@@ -23,3 +23,6 @@ egui_system_font_provider = "0.38"
 oxideshelf-catalog = { path = "../catalog" }
 oxideshelf-core = { path = "../core" }
 png = { version = "0.18", default-features = false }
+
+[dev-dependencies]
+tempfile = "3"

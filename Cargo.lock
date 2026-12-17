@@ -2454,6 +2454,7 @@ dependencies = [
  "oxideshelf-catalog",
  "oxideshelf-core",
  "png",
+ "tempfile",
 ]
 
 [[package]]
