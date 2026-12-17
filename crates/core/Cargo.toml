@@ -9,6 +9,12 @@ oxideshelf-catalog = { path = "../catalog" }
 serde.workspace = true
 serde_json.workspace = true
 ureq = { version = "3", default-features = false, features = ["rustls"] }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+sha2 = "0.10"
+url = "2"
+libc = "0.2"
+regex.workspace = true
 
 [dev-dependencies]
 tempfile = "3"
+toml.workspace = true

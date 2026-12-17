@@ -36,6 +36,15 @@ The window talks to the core only through this interface:
 /// Starts the workers. Returns at once. `wake` is called after each event, from any thread.
 pub fn start(paths: Paths, wake: Box<dyn Fn() + Send + Sync>) -> Engine;
 
+/// XDG base directories; the core adds `oxideshelf` below each directory.
+pub struct Paths {
+    pub data_dir: PathBuf, // $XDG_DATA_HOME
+    pub cache_dir: PathBuf, // $XDG_CACHE_HOME
+}
+
+/// A validated catalog id.
+pub struct AppId(pub String);
+
 impl Engine {
     /// State known right now: the cached or built-in catalog and the installed apps.
     pub fn initial(&self) -> Snapshot;
