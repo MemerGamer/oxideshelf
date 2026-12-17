@@ -2,6 +2,10 @@
 
 Oxideshelf is a curated list of Rust alternatives to Microsoft apps on Linux. Browse the [catalog](https://memergamer.github.io/oxideshelf/).
 
+[![Oxideshelf in 21 seconds: search for Excel, install GridCraft, read its known limitations, open it](docs/media/promo.webp)](docs/media/promo.mp4)
+
+[Watch the video in full size](docs/media/promo.mp4) (MP4, 21 seconds, no sound).
+
 ## Desktop launcher
 
 The Linux desktop launcher (`crates/app`) browses the catalog offline-first and installs, updates, opens, and removes supported AppImage builds without root access.
