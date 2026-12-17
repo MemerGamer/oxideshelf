@@ -1,13 +1,15 @@
 use crate::live::{check_commit_origin, LiveMedia, LiveMediaFile, LiveScreenshot};
 use image::{
     codecs::{
+        gif::GifDecoder,
         jpeg::JpegEncoder,
         png::{CompressionType, FilterType, PngEncoder},
     },
     imageops::{overlay, FilterType as ResizeFilter},
-    DynamicImage, ImageEncoder, ImageFormat, ImageReader, Limits, Rgba, RgbaImage,
+    AnimationDecoder, DynamicImage, ImageDecoder, ImageEncoder, ImageFormat, ImageReader, Limits,
+    Rgba, RgbaImage,
 };
-use oxideshelf_catalog::{read_dir, App, Media};
+use oxideshelf_catalog::{read_dir, App, Media, MediaScreenshot};
 use resvg::{tiny_skia, usvg};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -26,6 +28,7 @@ const MAX_ICON_PNG_BYTES: usize = 64 * 1024;
 const MAX_SCREENSHOT_BYTES: usize = 1024 * 1024;
 const MAX_SCREENSHOT_WIDTH: u32 = 1280;
 const MAX_SCREENSHOT_HEIGHT: u32 = 2000;
+const MAX_GIF_PIXELS: u64 = 4_000_000;
 const MAX_SVG_BYTES: usize = 1024 * 1024;
 const THUMB_WIDTH: u32 = 640;
 const CACHE_VERSION: &str = "v1";
@@ -41,7 +44,7 @@ pub struct AppMediaCache {
     pub repo: String,
     pub commit: String,
     pub icon_source_path: Option<String>,
-    pub screenshot_source_paths: Vec<String>,
+    pub screenshot_sources: Vec<MediaScreenshot>,
     pub live: LiveMedia,
     pub site_icon: Option<SiteImageRef>,
     pub site_screenshots: Vec<SiteScreenshotRef>,
@@ -98,6 +101,13 @@ fn sha256_hex(bytes: &[u8]) -> String {
 fn cache_key(repo: &str, commit: &str, path: &str) -> String {
     let input = format!("{CACHE_VERSION}\0{repo}\0{commit}\0{path}");
     sha256_hex(input.as_bytes())[..32].to_string()
+}
+
+fn shot_cache_key(repo: &str, commit: &str, shot: &MediaScreenshot) -> String {
+    match shot.frame {
+        Some(frame) => cache_key(repo, commit, &format!("{}\0{frame}", shot.path)),
+        None => cache_key(repo, commit, &shot.path),
+    }
 }
 
 fn raw_github_url(repo: &str, commit: &str, path: &str) -> String {
@@ -207,6 +217,25 @@ fn decode_raster(bytes: &[u8]) -> Result<DynamicImage, String> {
     dec_reader
         .decode()
         .map_err(|e| format!("image decode failed: {e}"))
+}
+
+/// One still picture of a GIF. The site and the launcher never show animations.
+fn decode_gif_frame(bytes: &[u8], frame: u32) -> Result<DynamicImage, String> {
+    let mut decoder =
+        GifDecoder::new(Cursor::new(bytes)).map_err(|e| format!("invalid GIF: {e}"))?;
+    let (w, h) = decoder.dimensions();
+    if w == 0 || h == 0 || u64::from(w) * u64::from(h) > MAX_GIF_PIXELS {
+        return Err(format!("GIF size {w}x{h} is not supported"));
+    }
+    decoder
+        .set_limits(image_limits())
+        .map_err(|e| format!("GIF is too large: {e}"))?;
+    let picture = decoder
+        .into_frames()
+        .nth(frame as usize)
+        .ok_or_else(|| format!("GIF has no frame {frame}"))?
+        .map_err(|e| format!("GIF decode failed: {e}"))?;
+    Ok(DynamicImage::ImageRgba8(picture.into_buffer()))
 }
 
 fn render_svg_icon(bytes: &[u8], size: u32) -> Result<RgbaImage, String> {
@@ -349,8 +378,11 @@ fn encode_site_variant(img: &RgbaImage, quality: u8) -> Result<(Vec<u8>, String)
     }
 }
 
-fn process_screenshot(bytes: &[u8]) -> Result<ProcessedShot, String> {
-    let decoded = decode_raster(bytes)?;
+fn process_screenshot(bytes: &[u8], frame: Option<u32>) -> Result<ProcessedShot, String> {
+    let decoded = match frame {
+        Some(frame) => decode_gif_frame(bytes, frame)?,
+        None => decode_raster(bytes)?,
+    };
     let rgba = decoded.to_rgba8();
     let (orig_w, orig_h) = rgba.dimensions();
 
@@ -458,9 +490,9 @@ fn ensure_screenshot(
     cache_root: &Path,
     repo: &str,
     commit: &str,
-    shot_path: &str,
+    shot: &MediaScreenshot,
 ) -> Result<(PathBuf, ShotCacheMeta), String> {
-    let key = cache_key(repo, commit, shot_path);
+    let key = shot_cache_key(repo, commit, shot);
     let dir = cache_root.join(&key);
     let meta_path = dir.join("meta.json");
     let full_path = dir.join("full.png");
@@ -476,9 +508,9 @@ fn ensure_screenshot(
         }
     }
 
-    let url = raw_github_url(repo, commit, shot_path);
+    let url = raw_github_url(repo, commit, &shot.path);
     let raw = download_bytes(agent, &url)?;
-    let shot = process_screenshot(&raw)?;
+    let shot = process_screenshot(&raw, shot.frame)?;
     let meta = ShotCacheMeta {
         full_w: shot.full_w,
         full_h: shot.full_h,
@@ -578,7 +610,7 @@ fn process_app_media(
     let mut site_shots = Vec::new();
     for (idx, shot) in media.screenshots.iter().enumerate() {
         let num = idx + 1;
-        match ensure_screenshot(agent, cache_root, &app.repo, &media.commit, &shot.path) {
+        match ensure_screenshot(agent, cache_root, &app.repo, &media.commit, shot) {
             Ok((dir, meta)) => {
                 if let Err(err) = fs::create_dir_all(&dist_app_dir) {
                     eprintln!("warning: {}: cannot create media dir: {err}", app.id);
@@ -599,7 +631,7 @@ fn process_app_media(
                     fs::copy(&src_sm, dist_root.join(&dist_sm_rel)),
                 ) {
                     (Ok(full_bytes), Ok(_), Ok(_), Ok(_)) => {
-                        let key = cache_key(&app.repo, &media.commit, &shot.path);
+                        let key = shot_cache_key(&app.repo, &media.commit, shot);
                         let source = github_blob_url(&app.repo, &media.commit, &shot.path);
                         live_shots.push(LiveScreenshot {
                             path: dist_full_rel.clone(),
@@ -653,7 +685,7 @@ fn process_app_media(
         repo: app.repo.clone(),
         commit: media.commit.clone(),
         icon_source_path: media.icon.clone(),
-        screenshot_source_paths: media.screenshots.iter().map(|s| s.path.clone()).collect(),
+        screenshot_sources: media.screenshots.clone(),
         live: LiveMedia {
             icon: live_icon,
             screenshots: live_shots,
@@ -670,12 +702,7 @@ pub fn entry_matches(entry: &AppMediaCache, app: &App) -> bool {
     entry.repo == app.repo
         && entry.commit == media.commit
         && entry.icon_source_path == media.icon
-        && entry.screenshot_source_paths
-            == media
-                .screenshots
-                .iter()
-                .map(|s| s.path.clone())
-                .collect::<Vec<_>>()
+        && entry.screenshot_sources == media.screenshots
 }
 
 pub fn copy_entry_to_dist(entry: &AppMediaCache, cache_root: &Path, dist_root: &Path) -> bool {
@@ -795,6 +822,26 @@ mod tests {
     }
 
     #[test]
+    fn gif_gives_the_chosen_still_picture() {
+        use image::{codecs::gif::GifEncoder, Frame};
+        let mut gif = Vec::new();
+        {
+            let mut encoder = GifEncoder::new(&mut gif);
+            for color in [[255, 0, 0, 255], [0, 0, 255, 255]] {
+                encoder
+                    .encode_frame(Frame::new(RgbaImage::from_pixel(40, 20, Rgba(color))))
+                    .unwrap();
+            }
+        }
+        let picture = decode_gif_frame(&gif, 1).unwrap().to_rgba8();
+        assert_eq!(picture.dimensions(), (40, 20));
+        assert_eq!(picture.get_pixel(5, 5), &Rgba([0, 0, 255, 255]));
+        assert!(decode_gif_frame(&gif, 2).is_err());
+        assert!(process_screenshot(&gif, None).is_err());
+        assert!(process_icon(&gif, false).is_err());
+    }
+
+    #[test]
     fn raster_icon_preserves_alpha_and_resizes() {
         let mut img = RgbaImage::from_pixel(256, 128, Rgba([0, 0, 0, 0]));
         for y in 16..112 {
@@ -831,7 +878,7 @@ mod tests {
         with_exif.extend_from_slice(payload);
         with_exif.extend_from_slice(&jpg[2..]);
 
-        let shot = process_screenshot(&with_exif).unwrap();
+        let shot = process_screenshot(&with_exif, None).unwrap();
         assert_eq!((shot.full_w, shot.full_h), (1280, 640));
         assert_eq!((shot.web_w, shot.web_h), (1280, 640));
         assert_eq!((shot.sm_w, shot.sm_h), (640, 320));

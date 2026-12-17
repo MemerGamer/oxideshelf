@@ -23,3 +23,22 @@ signature_note = ""
 kind = "tarball"
 arch = "x86_64"
 asset = '^ms-todo-v[0-9.]+-linux-x86_64\.tar\.gz$'
+
+[media]
+commit = "4e50cd96168484d718667260266df277459ded22"
+icon = "raycast/ms-todo/assets/icon.png"
+
+[[media.screenshots]]
+path = "docs/assets/demo-tui.gif"
+frame = 84
+alt = "Terminal view with lists, planned tasks by date and the details of one task."
+
+[[media.screenshots]]
+path = "docs/assets/demo-tui.gif"
+frame = 588
+alt = "Quick add box in the terminal view with a due date written in words."
+
+[[media.screenshots]]
+path = "docs/assets/demo-cli.gif"
+frame = 166
+alt = "Command line output with all lists and the tasks of one list."

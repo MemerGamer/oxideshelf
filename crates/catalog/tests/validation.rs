@@ -107,6 +107,7 @@ fn validates_optional_media_table() {
         screenshots: vec![MediaScreenshot {
             path: "docs/images/main.png".into(),
             alt: "Main window showing a sample document.".into(),
+            frame: None,
         }],
     };
     a.media = Some(good_media.clone());
@@ -116,6 +117,23 @@ fn validates_optional_media_table() {
     let mut b = a.clone();
     b.media.as_mut().unwrap().icon = None;
     assert!(validate(&b, "sample").is_ok());
+
+    // A GIF needs a frame, other pictures must not have one
+    for (path, frame, ok) in [
+        ("docs/demo.gif", Some(3), true),
+        ("docs/demo.gif", None, false),
+        ("docs/demo.gif", Some(2001), false),
+        ("docs/demo.png", Some(0), false),
+    ] {
+        let mut b = a.clone();
+        let shot = &mut b.media.as_mut().unwrap().screenshots[0];
+        shot.path = path.into();
+        shot.frame = frame;
+        assert_eq!(validate(&b, "sample").is_ok(), ok, "{path} {frame:?}");
+    }
+    let mut b = a.clone();
+    b.media.as_mut().unwrap().icon = Some("assets/icon.gif".into());
+    assert!(validate(&b, "sample").is_err());
 
     // Bad commit (short or uppercase)
     for bad_commit in [

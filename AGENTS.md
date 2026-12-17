@@ -56,9 +56,11 @@ icon = "assets/icon.png"                              # path in the repo: PNG, S
 [[media.screenshots]]                                 # 1 to 4, the best one first
 path = "docs/images/main-window.png"
 alt = "The main window with an open document."
+# frame = 0                                           # only for a GIF, and then required: the picture to show, counted from 0
 ```
 
 - Use only the project's own pictures from its own repository, at a fixed commit, so that a picture cannot change after it was looked at. The commit must be on the default branch; GitHub also serves commits of forks under the original address. SVG files are plain text, at most 1 MB.
+- Many projects only have a GIF in their README. Use one or more still frames of it; the site and the launcher show no animations. Look for the app icon in the whole repository, also in packaging folders, before leaving it out.
 - Look at every picture before adding it. It must show the app itself. No pictures with personal data, real documents of people, or Microsoft logos as the main subject.
 - The build copies and resizes the pictures. The site and the launcher never load them from somewhere else. Each picture links to its source, and the page names the project it belongs to.
 

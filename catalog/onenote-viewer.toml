@@ -41,6 +41,7 @@ asset = '^OneNoteViewer-[0-9.]+-aarch64\.AppImage$'
 
 [media]
 commit = "15ec80806fd3b848682258ce12f16938db9b721b"
+icon = "crates/onenote-viewer/resources/icons/scalable/apps/io.github.emsi.OneNoteViewer.svg"
 
 [[media.screenshots]]
 path = "docs/images/onenote-viewer-light.png"
