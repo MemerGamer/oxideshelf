@@ -86,16 +86,44 @@
         }
       },
       "live": {
-        "checksum_file": null,
+        "checksum_file": {
+          "algorithm": "sha256",
+          "name": "SHA256SUMS",
+          "url": "https://github.com/Mujtaba1i/Archtoys/releases/download/v1.0.2/SHA256SUMS"
+        },
         "installs": [
-          null,
-          null,
-          null,
-          null,
+          {
+            "checksum": null,
+            "name": "Archtoys-1.0.2-x86_64.AppImage",
+            "sha256": "c9c56f06bc56529f61e7e35cf40b3142b76c6de4231f412e405dbf701ccc79ce",
+            "size": 13847032,
+            "url": "https://github.com/Mujtaba1i/Archtoys/releases/download/v1.0.2/Archtoys-1.0.2-x86_64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "archtoys_1.0.2_amd64.deb",
+            "sha256": "81c8879e8dc3c1ac5691612e8ad502ba8c3939a2f4f41617cbffa797bca3a1ab",
+            "size": 9863768,
+            "url": "https://github.com/Mujtaba1i/Archtoys/releases/download/v1.0.2/archtoys_1.0.2_amd64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "fedora-45-x86_64-archtoys-1.0.2-1.fc45.x86_64.rpm",
+            "sha256": "e7c3211b80ed68cba41556e04474fba65f61f6ef8e59e5e1b9493ba1ba3728ed",
+            "size": 11107706,
+            "url": "https://github.com/Mujtaba1i/Archtoys/releases/download/v1.0.2/fedora-45-x86_64-archtoys-1.0.2-1.fc45.x86_64.rpm"
+          },
+          {
+            "checksum": null,
+            "name": "archtoys-linux-x86_64.tar.gz",
+            "sha256": "25744c57da125c5c8c26b790293ba450203198adfa7c98e9009da6cd55f821fc",
+            "size": 13614093,
+            "url": "https://github.com/Mujtaba1i/Archtoys/releases/download/v1.0.2/archtoys-linux-x86_64.tar.gz"
+          },
           null,
           null
         ],
-        "last_commit": null,
+        "last_commit": "2026-12-14T11:48:06Z",
         "media": {
           "icon": {
             "height": 96,
@@ -143,19 +171,10 @@
             }
           ]
         },
-        "problems": [
-          "Repository check failed: https://api.github.com/repos/Mujtaba1i/Archtoys: status code 403",
-          "Latest commit could not be read",
-          "Latest stable release could not be read: https://api.github.com/repos/Mujtaba1i/Archtoys/releases/latest: status code 403",
-          "Install choice 1: pattern matched 0 assets",
-          "Install choice 2: pattern matched 0 assets",
-          "Install choice 3: pattern matched 0 assets",
-          "Install choice 4: pattern matched 0 assets",
-          "Checksum file SHA256SUMS is missing from latest release"
-        ],
-        "released": null,
-        "stars": null,
-        "version": null
+        "problems": [],
+        "released": "2026-12-12T08:52:15Z",
+        "stars": 73,
+        "version": "v1.0.2"
       }
     },
     {
@@ -221,12 +240,28 @@
         }
       },
       "live": {
-        "checksum_file": null,
+        "checksum_file": {
+          "algorithm": "sha256",
+          "name": "checksums-sha256.txt",
+          "url": "https://github.com/RealRauch/datacraft/releases/download/v0.2.4/checksums-sha256.txt"
+        },
         "installs": [
-          null,
-          null
+          {
+            "checksum": null,
+            "name": "datacraft-0.2.4-x86_64.AppImage",
+            "sha256": "706e08164c959a8e45a98efbe227d88bfc877ada5a4542c8b77105b2482f3e64",
+            "size": 22051320,
+            "url": "https://github.com/RealRauch/datacraft/releases/download/v0.2.4/datacraft-0.2.4-x86_64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "datacraft-0.2.4-x86_64-unknown-linux-gnu.tar.gz",
+            "sha256": "c63d0fed2749c2a5299b3257b3fdac9b7fc3bd077d0aec0436eb91abc9e6ffb4",
+            "size": 23064984,
+            "url": "https://github.com/RealRauch/datacraft/releases/download/v0.2.4/datacraft-0.2.4-x86_64-unknown-linux-gnu.tar.gz"
+          }
         ],
-        "last_commit": null,
+        "last_commit": "2026-12-17T00:33:09Z",
         "media": {
           "icon": {
             "height": 96,
@@ -274,17 +309,10 @@
             }
           ]
         },
-        "problems": [
-          "Repository check failed: https://api.github.com/repos/RealRauch/datacraft: status code 403",
-          "Latest commit could not be read",
-          "Latest stable release could not be read: https://api.github.com/repos/RealRauch/datacraft/releases/latest: status code 403",
-          "Install choice 1: pattern matched 0 assets",
-          "Install choice 2: pattern matched 0 assets",
-          "Checksum file checksums-sha256.txt is missing from latest release"
-        ],
-        "released": null,
-        "stars": null,
-        "version": null
+        "problems": [],
+        "released": "2026-12-05T19:47:40Z",
+        "stars": 16,
+        "version": "v0.2.4"
       }
     },
     {
@@ -421,24 +449,100 @@
         }
       },
       "live": {
-        "checksum_file": null,
+        "checksum_file": {
+          "algorithm": "sha256",
+          "name": "SHA256SUMS.txt",
+          "url": "https://github.com/storytold/deckcraft/releases/download/v0.20.0/SHA256SUMS.txt"
+        },
         "installs": [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
+          {
+            "checksum": null,
+            "name": "deckcraft-0.20.0-linux-x86_64.AppImage",
+            "sha256": "55343fb3b2dcb1ffca35623b0f8321cdee59639edfad2c66a30bfba960058ed0",
+            "size": 104925688,
+            "url": "https://github.com/storytold/deckcraft/releases/download/v0.20.0/deckcraft-0.20.0-linux-x86_64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "deckcraft-0.20.0-linux-aarch64.AppImage",
+            "sha256": "c56caa0b4f183a27f5efa0168a446faacb47867f5cb153ae709fdbdc2e771f46",
+            "size": 101870088,
+            "url": "https://github.com/storytold/deckcraft/releases/download/v0.20.0/deckcraft-0.20.0-linux-aarch64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "deckcraft-0.20.0-linux-x86_64.flatpak",
+            "sha256": "93906bcdf242472a8744e8a1e88e8e963a4545cf7b2c532a1d1acd22912e8297",
+            "size": 77010576,
+            "url": "https://github.com/storytold/deckcraft/releases/download/v0.20.0/deckcraft-0.20.0-linux-x86_64.flatpak"
+          },
+          {
+            "checksum": null,
+            "name": "deckcraft-0.20.0-linux-aarch64.flatpak",
+            "sha256": "a11f309a7466707b1c65aa966a18d5bff687689d6f863a778cccaef1ee06a754",
+            "size": 73750712,
+            "url": "https://github.com/storytold/deckcraft/releases/download/v0.20.0/deckcraft-0.20.0-linux-aarch64.flatpak"
+          },
+          {
+            "checksum": null,
+            "name": "deckcraft-0.20.0-linux-x86_64.deb",
+            "sha256": "523211d540a89bf9e9750ed08dfe5b00a35a7c33e8b0fba3175d542601be58b7",
+            "size": 112844680,
+            "url": "https://github.com/storytold/deckcraft/releases/download/v0.20.0/deckcraft-0.20.0-linux-x86_64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "deckcraft-0.20.0-linux-aarch64.deb",
+            "sha256": "96a66b13d075195d5cd813c1d5144b7f1db42d23b5a13889f29d2a9b2cd3c2d7",
+            "size": 110438368,
+            "url": "https://github.com/storytold/deckcraft/releases/download/v0.20.0/deckcraft-0.20.0-linux-aarch64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "deckcraft-0.20.0-linux-x86_64.rpm",
+            "sha256": "ae1ae79d9c3ec9203bc671af3c6031ca7080ffe644a0b631f1b1bd2d05d4c546",
+            "size": 112337938,
+            "url": "https://github.com/storytold/deckcraft/releases/download/v0.20.0/deckcraft-0.20.0-linux-x86_64.rpm"
+          },
+          {
+            "checksum": null,
+            "name": "deckcraft-0.20.0-linux-aarch64.rpm",
+            "sha256": "8a11f394c4f8d824d280f792201be6b0314050eac9f981687a7dfb6c18a2bc30",
+            "size": 109826229,
+            "url": "https://github.com/storytold/deckcraft/releases/download/v0.20.0/deckcraft-0.20.0-linux-aarch64.rpm"
+          },
+          {
+            "checksum": null,
+            "name": "deckcraft-0.20.0-linux-x86_64.pkg.tar.zst",
+            "sha256": "7ea716982332429fb721644b8ecc724b111569c5ea6de54c193941b100250178",
+            "size": 82523071,
+            "url": "https://github.com/storytold/deckcraft/releases/download/v0.20.0/deckcraft-0.20.0-linux-x86_64.pkg.tar.zst"
+          },
+          {
+            "checksum": null,
+            "name": "deckcraft-0.20.0-linux-aarch64.pkg.tar.zst",
+            "sha256": "6f8e28b5abcf561fa4f6ea2c33b28a9e06c7df8575dcaa1366a92f6705c85c7f",
+            "size": 80736896,
+            "url": "https://github.com/storytold/deckcraft/releases/download/v0.20.0/deckcraft-0.20.0-linux-aarch64.pkg.tar.zst"
+          },
+          {
+            "checksum": null,
+            "name": "deckcraft-0.20.0-linux-x86_64.tar.gz",
+            "sha256": "3ba276cb994b598aa20dfc3d32aaa39a025deeac59aeaba2c55c120b07d920c8",
+            "size": 111511787,
+            "url": "https://github.com/storytold/deckcraft/releases/download/v0.20.0/deckcraft-0.20.0-linux-x86_64.tar.gz"
+          },
+          {
+            "checksum": null,
+            "name": "deckcraft-0.20.0-linux-aarch64.tar.gz",
+            "sha256": "f0a66c96490484d99cdcd1c2079ee378551e45171f12e1e54beb3b8387b8fea4",
+            "size": 108231120,
+            "url": "https://github.com/storytold/deckcraft/releases/download/v0.20.0/deckcraft-0.20.0-linux-aarch64.tar.gz"
+          },
           null,
           null
         ],
-        "last_commit": null,
+        "last_commit": "2026-12-16T20:26:20Z",
         "media": {
           "icon": {
             "height": 96,
@@ -486,27 +590,10 @@
             }
           ]
         },
-        "problems": [
-          "Repository check failed: https://api.github.com/repos/storytold/deckcraft: status code 403",
-          "Latest commit could not be read",
-          "Latest stable release could not be read: https://api.github.com/repos/storytold/deckcraft/releases/latest: status code 403",
-          "Install choice 1: pattern matched 0 assets",
-          "Install choice 2: pattern matched 0 assets",
-          "Install choice 3: pattern matched 0 assets",
-          "Install choice 4: pattern matched 0 assets",
-          "Install choice 5: pattern matched 0 assets",
-          "Install choice 6: pattern matched 0 assets",
-          "Install choice 7: pattern matched 0 assets",
-          "Install choice 8: pattern matched 0 assets",
-          "Install choice 9: pattern matched 0 assets",
-          "Install choice 10: pattern matched 0 assets",
-          "Install choice 11: pattern matched 0 assets",
-          "Install choice 12: pattern matched 0 assets",
-          "Checksum file SHA256SUMS.txt is missing from latest release"
-        ],
-        "released": null,
-        "stars": null,
-        "version": null
+        "problems": [],
+        "released": "2026-11-28T20:55:59Z",
+        "stars": 5199,
+        "version": "v0.20.0"
       }
     },
     {
@@ -595,16 +682,56 @@
         }
       },
       "live": {
-        "checksum_file": null,
+        "checksum_file": {
+          "algorithm": "sha256",
+          "name": "SHA256SUMS.txt",
+          "url": "https://github.com/psmux/DeskVNC/releases/download/v0.37.6/SHA256SUMS.txt"
+        },
         "installs": [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
+          {
+            "checksum": null,
+            "name": "DeskVNCViewer_0.37.6_amd64.AppImage",
+            "sha256": "3d15cf6152714f6803fc02d26f6270e660fbae692b8be5f32c826e96c8da4cb5",
+            "size": 119499256,
+            "url": "https://github.com/psmux/DeskVNC/releases/download/v0.37.6/DeskVNCViewer_0.37.6_amd64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "DeskVNCViewer_0.37.6_aarch64.AppImage",
+            "sha256": "d59cabe18542f867aec17fe031a6234220fedb438681636699a42446b9dd2ade",
+            "size": 115661320,
+            "url": "https://github.com/psmux/DeskVNC/releases/download/v0.37.6/DeskVNCViewer_0.37.6_aarch64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "DeskVNCViewer_0.37.6_amd64.deb",
+            "sha256": "7f22538b0e06e624ee44fe3085ec1b41267295ba56bd7a8fe06be78bf1e55395",
+            "size": 46108896,
+            "url": "https://github.com/psmux/DeskVNC/releases/download/v0.37.6/DeskVNCViewer_0.37.6_amd64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "DeskVNCViewer_0.37.6_arm64.deb",
+            "sha256": "342ad72cfface4055bbf31247a89c453ac8eb756bfb5ed1e73c71bee1a809ce3",
+            "size": 44235568,
+            "url": "https://github.com/psmux/DeskVNC/releases/download/v0.37.6/DeskVNCViewer_0.37.6_arm64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "DeskVNCViewer-0.37.6-1.x86_64.rpm",
+            "sha256": "5622fe3ffb55ca3a973eefa4f6e6e267b4217d2f4d8a904c5e5a4f3a2a5966bb",
+            "size": 46118056,
+            "url": "https://github.com/psmux/DeskVNC/releases/download/v0.37.6/DeskVNCViewer-0.37.6-1.x86_64.rpm"
+          },
+          {
+            "checksum": null,
+            "name": "DeskVNCViewer-0.37.6-1.aarch64.rpm",
+            "sha256": "5d18104d977a5202f329a3014fe92c98eeef29bb41e9feae689011fb60450cc8",
+            "size": 44246757,
+            "url": "https://github.com/psmux/DeskVNC/releases/download/v0.37.6/DeskVNCViewer-0.37.6-1.aarch64.rpm"
+          }
         ],
-        "last_commit": null,
+        "last_commit": "2026-12-17T10:12:01Z",
         "media": {
           "icon": {
             "height": 96,
@@ -652,21 +779,10 @@
             }
           ]
         },
-        "problems": [
-          "Repository check failed: https://api.github.com/repos/psmux/DeskVNC: status code 403",
-          "Latest commit could not be read",
-          "Latest stable release could not be read: https://api.github.com/repos/psmux/DeskVNC/releases/latest: status code 403",
-          "Install choice 1: pattern matched 0 assets",
-          "Install choice 2: pattern matched 0 assets",
-          "Install choice 3: pattern matched 0 assets",
-          "Install choice 4: pattern matched 0 assets",
-          "Install choice 5: pattern matched 0 assets",
-          "Install choice 6: pattern matched 0 assets",
-          "Checksum file SHA256SUMS.txt is missing from latest release"
-        ],
-        "released": null,
-        "stars": null,
-        "version": null
+        "problems": [],
+        "released": "2026-12-17T12:04:03Z",
+        "stars": 173,
+        "version": "v0.37.6"
       }
     },
     {
@@ -743,12 +859,36 @@
       "live": {
         "checksum_file": null,
         "installs": [
-          null,
-          null,
-          null,
-          null
+          {
+            "checksum": null,
+            "name": "DriveCraft-0.25.0-x86_64.AppImage",
+            "sha256": "380a4238d0a13f2a4c0ecc38ce86d59743e961b711c1f3c2e09a336db5b2856a",
+            "size": 43223544,
+            "url": "https://github.com/fballiano/drivecraft/releases/download/v0.25.0/DriveCraft-0.25.0-x86_64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "DriveCraft-0.25.0-aarch64.AppImage",
+            "sha256": "42d25837fa0faf29ff1a34bbf207a5069714749a467d9337f80792bae41e071c",
+            "size": 40188424,
+            "url": "https://github.com/fballiano/drivecraft/releases/download/v0.25.0/DriveCraft-0.25.0-aarch64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "DriveCraft-0.25.0-linux-x64.tar.gz",
+            "sha256": "9f0273fc17e5a210cae00fe1606ad38f5647030114273124f3375019a8dd2826",
+            "size": 46767749,
+            "url": "https://github.com/fballiano/drivecraft/releases/download/v0.25.0/DriveCraft-0.25.0-linux-x64.tar.gz"
+          },
+          {
+            "checksum": null,
+            "name": "DriveCraft-0.25.0-linux-arm64.tar.gz",
+            "sha256": "c0cd69d16c0a6b5f77b798756d3e92e9fa0eb2df0711258ad9cda6a554297a44",
+            "size": 43641898,
+            "url": "https://github.com/fballiano/drivecraft/releases/download/v0.25.0/DriveCraft-0.25.0-linux-arm64.tar.gz"
+          }
         ],
-        "last_commit": null,
+        "last_commit": "2026-12-15T21:12:16Z",
         "media": {
           "icon": {
             "height": 96,
@@ -787,18 +927,10 @@
             }
           ]
         },
-        "problems": [
-          "Repository check failed: https://api.github.com/repos/fballiano/drivecraft: status code 403",
-          "Latest commit could not be read",
-          "Latest stable release could not be read: https://api.github.com/repos/fballiano/drivecraft/releases/latest: status code 403",
-          "Install choice 1: pattern matched 0 assets",
-          "Install choice 2: pattern matched 0 assets",
-          "Install choice 3: pattern matched 0 assets",
-          "Install choice 4: pattern matched 0 assets"
-        ],
-        "released": null,
-        "stars": null,
-        "version": null
+        "problems": [],
+        "released": "2026-12-15T21:33:16Z",
+        "stars": 451,
+        "version": "v0.25.0"
       }
     },
     {
@@ -889,16 +1021,56 @@
         }
       },
       "live": {
-        "checksum_file": null,
+        "checksum_file": {
+          "algorithm": "sha256",
+          "name": "SHA256SUMS.txt",
+          "url": "https://github.com/sweatshopking/DriveDeck/releases/download/v1.7.6/SHA256SUMS.txt"
+        },
         "installs": [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
+          {
+            "checksum": null,
+            "name": "DriveDeck-1.7.6-x86_64.AppImage",
+            "sha256": "54c0a3a96afbe6777b423329f0a4dc4da7851b49c23102b34d6c5406f32110f7",
+            "size": 16468472,
+            "url": "https://github.com/sweatshopking/DriveDeck/releases/download/v1.7.6/DriveDeck-1.7.6-x86_64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "DriveDeck-1.7.6-aarch64.AppImage",
+            "sha256": "bcda7a25bb2ec5e362ec9d57353e8e9e154472c50a9d1265926f8a4f73cad407",
+            "size": 15755784,
+            "url": "https://github.com/sweatshopking/DriveDeck/releases/download/v1.7.6/DriveDeck-1.7.6-aarch64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "drivedeck_1.7.6_amd64.deb",
+            "sha256": "451e875f6f62cab4ff6d457387d81b89c93b6feec7f6ef667360f20e8e03f26f",
+            "size": 12642686,
+            "url": "https://github.com/sweatshopking/DriveDeck/releases/download/v1.7.6/drivedeck_1.7.6_amd64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "drivedeck_1.7.6_arm64.deb",
+            "sha256": "d4e3a7ba03589577e54435134df403b6b6c8009c62c300efbaf6fd8e23d361bc",
+            "size": 11971158,
+            "url": "https://github.com/sweatshopking/DriveDeck/releases/download/v1.7.6/drivedeck_1.7.6_arm64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "drivedeck-1.7.6-1.x86_64.rpm",
+            "sha256": "b4c7a7277ef831679bc92634cac0aacd37e2d24e575857d0e5751bcdd83a8df3",
+            "size": 12548487,
+            "url": "https://github.com/sweatshopking/DriveDeck/releases/download/v1.7.6/drivedeck-1.7.6-1.x86_64.rpm"
+          },
+          {
+            "checksum": null,
+            "name": "drivedeck-1.7.6-1.aarch64.rpm",
+            "sha256": "fd41f73004bbf6ea97cb6d3398004ab7a8a3f07bc97e073366219a49fd92a703",
+            "size": 11880707,
+            "url": "https://github.com/sweatshopking/DriveDeck/releases/download/v1.7.6/drivedeck-1.7.6-1.aarch64.rpm"
+          }
         ],
-        "last_commit": null,
+        "last_commit": "2026-12-07T08:08:01Z",
         "media": {
           "icon": {
             "height": 96,
@@ -946,21 +1118,10 @@
             }
           ]
         },
-        "problems": [
-          "Repository check failed: https://api.github.com/repos/sweatshopking/DriveDeck: status code 403",
-          "Latest commit could not be read",
-          "Latest stable release could not be read: https://api.github.com/repos/sweatshopking/DriveDeck/releases/latest: status code 403",
-          "Install choice 1: pattern matched 0 assets",
-          "Install choice 2: pattern matched 0 assets",
-          "Install choice 3: pattern matched 0 assets",
-          "Install choice 4: pattern matched 0 assets",
-          "Install choice 5: pattern matched 0 assets",
-          "Install choice 6: pattern matched 0 assets",
-          "Checksum file SHA256SUMS.txt is missing from latest release"
-        ],
-        "released": null,
-        "stars": null,
-        "version": null
+        "problems": [],
+        "released": "2026-12-07T08:27:25Z",
+        "stars": 25,
+        "version": "v1.7.6"
       }
     },
     {
@@ -1097,24 +1258,100 @@
         }
       },
       "live": {
-        "checksum_file": null,
+        "checksum_file": {
+          "algorithm": "sha256",
+          "name": "SHA256SUMS.txt",
+          "url": "https://github.com/storytold/gridcraft/releases/download/v0.20.0/SHA256SUMS.txt"
+        },
         "installs": [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
+          {
+            "checksum": null,
+            "name": "gridcraft-0.20.0-linux-x86_64.AppImage",
+            "sha256": "1dbbf8f11a7a3af6dff2b7d094107a26e2ff2a5014d5fb9a9553707c0f1d2235",
+            "size": 60115448,
+            "url": "https://github.com/storytold/gridcraft/releases/download/v0.20.0/gridcraft-0.20.0-linux-x86_64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "gridcraft-0.20.0-linux-aarch64.AppImage",
+            "sha256": "28444fb0f0ab3bc6e511abf53e15d38f442c53f1f77c740ea2d7c012deec34af",
+            "size": 57661960,
+            "url": "https://github.com/storytold/gridcraft/releases/download/v0.20.0/gridcraft-0.20.0-linux-aarch64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "gridcraft-0.20.0-linux-x86_64.flatpak",
+            "sha256": "6228f93d8452f2d52fa341d05c85747ae16d5997c8328a1dd1d05dbdf028ff8c",
+            "size": 45415352,
+            "url": "https://github.com/storytold/gridcraft/releases/download/v0.20.0/gridcraft-0.20.0-linux-x86_64.flatpak"
+          },
+          {
+            "checksum": null,
+            "name": "gridcraft-0.20.0-linux-aarch64.flatpak",
+            "sha256": "b17a12bc82a1f0d0d208ac40f4bc3d4f00c2982e429d58f954347eacda055e2e",
+            "size": 41940248,
+            "url": "https://github.com/storytold/gridcraft/releases/download/v0.20.0/gridcraft-0.20.0-linux-aarch64.flatpak"
+          },
+          {
+            "checksum": null,
+            "name": "gridcraft-0.20.0-linux-x86_64.deb",
+            "sha256": "d1ef4643993a770c53bb9b884550dd991c79ba7e8f41174750b8769c6c062958",
+            "size": 64781604,
+            "url": "https://github.com/storytold/gridcraft/releases/download/v0.20.0/gridcraft-0.20.0-linux-x86_64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "gridcraft-0.20.0-linux-aarch64.deb",
+            "sha256": "691d5fb40d442123ad8a126daa4aa6b71ec75fd9d755d076f37b38e64a4235bd",
+            "size": 62977892,
+            "url": "https://github.com/storytold/gridcraft/releases/download/v0.20.0/gridcraft-0.20.0-linux-aarch64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "gridcraft-0.20.0-linux-x86_64.rpm",
+            "sha256": "0357d897d266ff0e3d129a7d2f5ce1924148e78578ef0123b748ce273a39e94f",
+            "size": 64404673,
+            "url": "https://github.com/storytold/gridcraft/releases/download/v0.20.0/gridcraft-0.20.0-linux-x86_64.rpm"
+          },
+          {
+            "checksum": null,
+            "name": "gridcraft-0.20.0-linux-aarch64.rpm",
+            "sha256": "e0299efb3ceec3a441ab2185e63368c3cdccf489e250adfcb35b91334e039898",
+            "size": 62472894,
+            "url": "https://github.com/storytold/gridcraft/releases/download/v0.20.0/gridcraft-0.20.0-linux-aarch64.rpm"
+          },
+          {
+            "checksum": null,
+            "name": "gridcraft-0.20.0-linux-x86_64.pkg.tar.zst",
+            "sha256": "08622ad815deaa6559b8d0db7b8dc5d014544daf944fb1a9d03af79aa73d597d",
+            "size": 46498287,
+            "url": "https://github.com/storytold/gridcraft/releases/download/v0.20.0/gridcraft-0.20.0-linux-x86_64.pkg.tar.zst"
+          },
+          {
+            "checksum": null,
+            "name": "gridcraft-0.20.0-linux-aarch64.pkg.tar.zst",
+            "sha256": "7f1878423f2b246f3de04a24b329b3643b800eca3b88499a27873c4f5286495b",
+            "size": 44880263,
+            "url": "https://github.com/storytold/gridcraft/releases/download/v0.20.0/gridcraft-0.20.0-linux-aarch64.pkg.tar.zst"
+          },
+          {
+            "checksum": null,
+            "name": "gridcraft-0.20.0-linux-x86_64.tar.gz",
+            "sha256": "c990bb81168d50382ac5194b09cb93db4cd37a21ccd517c190f5557f57233165",
+            "size": 63805153,
+            "url": "https://github.com/storytold/gridcraft/releases/download/v0.20.0/gridcraft-0.20.0-linux-x86_64.tar.gz"
+          },
+          {
+            "checksum": null,
+            "name": "gridcraft-0.20.0-linux-aarch64.tar.gz",
+            "sha256": "34afda8d11522185d13c54e2ca9d6d7d28d54be5c1e1894ab90fd928c36bcf53",
+            "size": 61259583,
+            "url": "https://github.com/storytold/gridcraft/releases/download/v0.20.0/gridcraft-0.20.0-linux-aarch64.tar.gz"
+          },
           null,
           null
         ],
-        "last_commit": null,
+        "last_commit": "2026-12-17T05:50:36Z",
         "media": {
           "icon": {
             "height": 96,
@@ -1162,27 +1399,10 @@
             }
           ]
         },
-        "problems": [
-          "Repository check failed: https://api.github.com/repos/storytold/gridcraft: status code 403",
-          "Latest commit could not be read",
-          "Latest stable release could not be read: https://api.github.com/repos/storytold/gridcraft/releases/latest: status code 403",
-          "Install choice 1: pattern matched 0 assets",
-          "Install choice 2: pattern matched 0 assets",
-          "Install choice 3: pattern matched 0 assets",
-          "Install choice 4: pattern matched 0 assets",
-          "Install choice 5: pattern matched 0 assets",
-          "Install choice 6: pattern matched 0 assets",
-          "Install choice 7: pattern matched 0 assets",
-          "Install choice 8: pattern matched 0 assets",
-          "Install choice 9: pattern matched 0 assets",
-          "Install choice 10: pattern matched 0 assets",
-          "Install choice 11: pattern matched 0 assets",
-          "Install choice 12: pattern matched 0 assets",
-          "Checksum file SHA256SUMS.txt is missing from latest release"
-        ],
-        "released": null,
-        "stars": null,
-        "version": null
+        "problems": [],
+        "released": "2026-11-29T04:23:55Z",
+        "stars": 8233,
+        "version": "v0.20.0"
       }
     },
     {
@@ -1252,11 +1472,29 @@
       "live": {
         "checksum_file": null,
         "installs": [
-          null,
-          null,
-          null
+          {
+            "checksum": null,
+            "name": "Kritzel-x86_64.AppImage",
+            "sha256": "c53f2981ec9d8367bc481cadc6e1bc5fb1b408800af831c4832279504c517fef",
+            "size": 19163640,
+            "url": "https://github.com/DukeDuneMessiah/Kritzel/releases/download/v0.7.0/Kritzel-x86_64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "Kritzel-x86_64.flatpak",
+            "sha256": "95521cedaee711838ff85334a88953f7ece238f6d5fe7f0cae6bac5a45af61aa",
+            "size": 13225760,
+            "url": "https://github.com/DukeDuneMessiah/Kritzel/releases/download/v0.7.0/Kritzel-x86_64.flatpak"
+          },
+          {
+            "checksum": null,
+            "name": "kritzel-linux-x64.tar.gz",
+            "sha256": "8a2b1b570f622b3ddb6ea6dd37ab9ae88e6b141c5d0222d56d10f111ea2fa6e2",
+            "size": 19824583,
+            "url": "https://github.com/DukeDuneMessiah/Kritzel/releases/download/v0.7.0/kritzel-linux-x64.tar.gz"
+          }
         ],
-        "last_commit": null,
+        "last_commit": "2026-12-17T16:09:26Z",
         "media": {
           "icon": {
             "height": 96,
@@ -1295,17 +1533,10 @@
             }
           ]
         },
-        "problems": [
-          "Repository check failed: https://api.github.com/repos/DukeDuneMessiah/Kritzel: status code 403",
-          "Latest commit could not be read",
-          "Latest stable release could not be read: https://api.github.com/repos/DukeDuneMessiah/Kritzel/releases/latest: status code 403",
-          "Install choice 1: pattern matched 0 assets",
-          "Install choice 2: pattern matched 0 assets",
-          "Install choice 3: pattern matched 0 assets"
-        ],
-        "released": null,
-        "stars": null,
-        "version": null
+        "problems": [],
+        "released": "2026-12-15T22:28:37Z",
+        "stars": 14,
+        "version": "v0.7.0"
       }
     },
     {
@@ -1431,22 +1662,86 @@
         }
       },
       "live": {
-        "checksum_file": null,
+        "checksum_file": {
+          "algorithm": "sha256",
+          "name": "SHA256SUMS.txt",
+          "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.18.0/SHA256SUMS.txt"
+        },
         "installs": [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
+          {
+            "checksum": null,
+            "name": "mailcraft-0.18.0-linux-x86_64.AppImage",
+            "sha256": "0553523a52f247d6963101e389ce2c6769be93b7996441b531f0c84bf273949d",
+            "size": 50821624,
+            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.18.0/mailcraft-0.18.0-linux-x86_64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "mailcraft-0.18.0-linux-aarch64.AppImage",
+            "sha256": "e3ca92264f958d025436779b5679358077042a9b26399d4f2f3d8a37d93c907d",
+            "size": 47893000,
+            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.18.0/mailcraft-0.18.0-linux-aarch64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "mailcraft-0.18.0-linux-x86_64.flatpak",
+            "sha256": "cc9c11b9069ea9438d2e064723db495e5d6ee410dd273959b2c04a014d6ddae0",
+            "size": 34503776,
+            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.18.0/mailcraft-0.18.0-linux-x86_64.flatpak"
+          },
+          {
+            "checksum": null,
+            "name": "mailcraft-0.18.0-linux-aarch64.flatpak",
+            "sha256": "629d66ab8d79abd8aae7f31652ac262f8d6e79fbd5b754570c331f17b58ad954",
+            "size": 30913376,
+            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.18.0/mailcraft-0.18.0-linux-aarch64.flatpak"
+          },
+          {
+            "checksum": null,
+            "name": "mailcraft-0.18.0-linux-x86_64.deb",
+            "sha256": "aa9b4df990e18af45457ec4df4059aca50513d2c84b667e4acf7c73f9bb5d231",
+            "size": 55709114,
+            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.18.0/mailcraft-0.18.0-linux-x86_64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "mailcraft-0.18.0-linux-aarch64.deb",
+            "sha256": "ec79fc834556d4ed374947fc79bad32d1a8a50013d4b151e9972b722a4878331",
+            "size": 53473512,
+            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.18.0/mailcraft-0.18.0-linux-aarch64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "mailcraft-0.18.0-linux-x86_64.rpm",
+            "sha256": "63fa4c9a3501d5be0a195668679ed5991f753b1f72ab0a594544fe1cf82315ab",
+            "size": 55306808,
+            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.18.0/mailcraft-0.18.0-linux-x86_64.rpm"
+          },
+          {
+            "checksum": null,
+            "name": "mailcraft-0.18.0-linux-aarch64.rpm",
+            "sha256": "e9dfc975355ea996b4bca3175adf52507572a0dd5b5a79ffcf2bfead00d9ebf5",
+            "size": 52916381,
+            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.18.0/mailcraft-0.18.0-linux-aarch64.rpm"
+          },
+          {
+            "checksum": null,
+            "name": "mailcraft-0.18.0-linux-x86_64.tar.gz",
+            "sha256": "d2330f50b41c6a86dd2c4fad7f422b3bc2dd233a89122213e8735b27c33e0a70",
+            "size": 54708479,
+            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.18.0/mailcraft-0.18.0-linux-x86_64.tar.gz"
+          },
+          {
+            "checksum": null,
+            "name": "mailcraft-0.18.0-linux-aarch64.tar.gz",
+            "sha256": "96486382aef08d1749c753c3205d249101b8fd94059f947ffb95b12c382c9133",
+            "size": 51499132,
+            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.18.0/mailcraft-0.18.0-linux-aarch64.tar.gz"
+          },
           null,
           null
         ],
-        "last_commit": null,
+        "last_commit": "2026-12-17T13:30:57Z",
         "media": {
           "icon": {
             "height": 96,
@@ -1494,25 +1789,10 @@
             }
           ]
         },
-        "problems": [
-          "Repository check failed: https://api.github.com/repos/UCSLabs/mailcraft: status code 403",
-          "Latest commit could not be read",
-          "Latest stable release could not be read: https://api.github.com/repos/UCSLabs/mailcraft/releases/latest: status code 403",
-          "Install choice 1: pattern matched 0 assets",
-          "Install choice 2: pattern matched 0 assets",
-          "Install choice 3: pattern matched 0 assets",
-          "Install choice 4: pattern matched 0 assets",
-          "Install choice 5: pattern matched 0 assets",
-          "Install choice 6: pattern matched 0 assets",
-          "Install choice 7: pattern matched 0 assets",
-          "Install choice 8: pattern matched 0 assets",
-          "Install choice 9: pattern matched 0 assets",
-          "Install choice 10: pattern matched 0 assets",
-          "Checksum file SHA256SUMS.txt is missing from latest release"
-        ],
-        "released": null,
-        "stars": null,
-        "version": null
+        "problems": [],
+        "released": "2026-12-14T02:31:37Z",
+        "stars": 1211,
+        "version": "v0.18.0"
       }
     },
     {
@@ -1622,20 +1902,84 @@
         }
       },
       "live": {
-        "checksum_file": null,
+        "checksum_file": {
+          "algorithm": "sha256",
+          "name": "SHA256SUMS.txt",
+          "url": "https://github.com/ZIDAN44/mailcraft/releases/download/v0.46.0/SHA256SUMS.txt"
+        },
         "installs": [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
+          {
+            "checksum": null,
+            "name": "mailcraft-0.46.0-linux-x86_64.AppImage",
+            "sha256": "f10cb9c45d11a84698759ccc3c753c4d46072b4537f471c6185e69ca03998add",
+            "size": 82459128,
+            "url": "https://github.com/ZIDAN44/mailcraft/releases/download/v0.46.0/mailcraft-0.46.0-linux-x86_64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "mailcraft-0.46.0-linux-aarch64.AppImage",
+            "sha256": "6044d68f57b22120f2ed3d3d6de0d764bab3857d04e5621a1b920888a61f47ac",
+            "size": 78440968,
+            "url": "https://github.com/ZIDAN44/mailcraft/releases/download/v0.46.0/mailcraft-0.46.0-linux-aarch64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "mailcraft-0.46.0-linux-x86_64.flatpak",
+            "sha256": "3c74984061bd5eb28c2b73a3031c905fbbc81cb316636758db31567faeb4a9fd",
+            "size": 60392448,
+            "url": "https://github.com/ZIDAN44/mailcraft/releases/download/v0.46.0/mailcraft-0.46.0-linux-x86_64.flatpak"
+          },
+          {
+            "checksum": null,
+            "name": "mailcraft-0.46.0-linux-aarch64.flatpak",
+            "sha256": "a513f1f12c618e33f1d4b0ef0b77c2e6d16cb4420a80a0d33046e1ad7bf4f86f",
+            "size": 55783056,
+            "url": "https://github.com/ZIDAN44/mailcraft/releases/download/v0.46.0/mailcraft-0.46.0-linux-aarch64.flatpak"
+          },
+          {
+            "checksum": null,
+            "name": "mailcraft-0.46.0-linux-x86_64.deb",
+            "sha256": "bc566c0905871feddbc8b794ef862687139f0d38330be1bc14cb013436ce227e",
+            "size": 89317714,
+            "url": "https://github.com/ZIDAN44/mailcraft/releases/download/v0.46.0/mailcraft-0.46.0-linux-x86_64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "mailcraft-0.46.0-linux-aarch64.deb",
+            "sha256": "3daee7d9ddd5b633176ccb46f9eb9bad469b3f2b00b8d76595261360386b07a2",
+            "size": 86082482,
+            "url": "https://github.com/ZIDAN44/mailcraft/releases/download/v0.46.0/mailcraft-0.46.0-linux-aarch64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "mailcraft-0.46.0-linux-x86_64.rpm",
+            "sha256": "7f284e80f47de86fca6874f0af5e0f6037143660ccdbc145bb5b7639e1b29075",
+            "size": 88754648,
+            "url": "https://github.com/ZIDAN44/mailcraft/releases/download/v0.46.0/mailcraft-0.46.0-linux-x86_64.rpm"
+          },
+          {
+            "checksum": null,
+            "name": "mailcraft-0.46.0-linux-aarch64.rpm",
+            "sha256": "75fe06683ccf8634a8cc1292b2bce143270ea46dd0448887c11a8f1ab10df6b8",
+            "size": 85351408,
+            "url": "https://github.com/ZIDAN44/mailcraft/releases/download/v0.46.0/mailcraft-0.46.0-linux-aarch64.rpm"
+          },
+          {
+            "checksum": null,
+            "name": "mailcraft-0.46.0-linux-x86_64.tar.gz",
+            "sha256": "30227164a40f6c2e60aacf4173b76bd6b8ae5426a3cde16bae09d1c81da08e7c",
+            "size": 87807987,
+            "url": "https://github.com/ZIDAN44/mailcraft/releases/download/v0.46.0/mailcraft-0.46.0-linux-x86_64.tar.gz"
+          },
+          {
+            "checksum": null,
+            "name": "mailcraft-0.46.0-linux-aarch64.tar.gz",
+            "sha256": "fb64b5cbb1aaf89959f3fbac261f8d2ca9df3135657e239ae9aadcc53413ce62",
+            "size": 83487468,
+            "url": "https://github.com/ZIDAN44/mailcraft/releases/download/v0.46.0/mailcraft-0.46.0-linux-aarch64.tar.gz"
+          }
         ],
-        "last_commit": null,
+        "last_commit": "2026-12-17T09:34:10Z",
         "media": {
           "icon": {
             "height": 96,
@@ -1674,25 +2018,10 @@
             }
           ]
         },
-        "problems": [
-          "Repository check failed: https://api.github.com/repos/ZIDAN44/mailcraft: status code 403",
-          "Latest commit could not be read",
-          "Latest stable release could not be read: https://api.github.com/repos/ZIDAN44/mailcraft/releases/latest: status code 403",
-          "Install choice 1: pattern matched 0 assets",
-          "Install choice 2: pattern matched 0 assets",
-          "Install choice 3: pattern matched 0 assets",
-          "Install choice 4: pattern matched 0 assets",
-          "Install choice 5: pattern matched 0 assets",
-          "Install choice 6: pattern matched 0 assets",
-          "Install choice 7: pattern matched 0 assets",
-          "Install choice 8: pattern matched 0 assets",
-          "Install choice 9: pattern matched 0 assets",
-          "Install choice 10: pattern matched 0 assets",
-          "Checksum file SHA256SUMS.txt is missing from latest release"
-        ],
-        "released": null,
-        "stars": null,
-        "version": null
+        "problems": [],
+        "released": "2026-12-16T17:48:33Z",
+        "stars": 312,
+        "version": "v0.46.0"
       }
     },
     {
@@ -1716,7 +2045,27 @@
           }
         ],
         "license": "MIT OR Apache-2.0",
-        "media": null,
+        "media": {
+          "commit": "4e50cd96168484d718667260266df277459ded22",
+          "icon": "raycast/ms-todo/assets/icon.png",
+          "screenshots": [
+            {
+              "alt": "Terminal view with lists, planned tasks by date and the details of one task.",
+              "frame": 84,
+              "path": "docs/assets/demo-tui.gif"
+            },
+            {
+              "alt": "Quick add box in the terminal view with a due date written in words.",
+              "frame": 588,
+              "path": "docs/assets/demo-tui.gif"
+            },
+            {
+              "alt": "Command line output with all lists and the tasks of one list.",
+              "frame": 166,
+              "path": "docs/assets/demo-cli.gif"
+            }
+          ]
+        },
         "name": "ms-todo",
         "replaces": [
           "Microsoft To Do"
@@ -1734,18 +2083,61 @@
       "live": {
         "checksum_file": null,
         "installs": [
-          null
+          {
+            "checksum": {
+              "algorithm": "sha256",
+              "name": "ms-todo-v0.1.42-linux-x86_64.tar.gz.sha256",
+              "url": "https://github.com/planetaryescape/ms-todo/releases/download/v0.1.42/ms-todo-v0.1.42-linux-x86_64.tar.gz.sha256"
+            },
+            "name": "ms-todo-v0.1.42-linux-x86_64.tar.gz",
+            "sha256": "9000b85d81a818529a6c5858199a4be92e9be115930bd30a9b253ac9738f3696",
+            "size": 14336408,
+            "url": "https://github.com/planetaryescape/ms-todo/releases/download/v0.1.42/ms-todo-v0.1.42-linux-x86_64.tar.gz"
+          }
         ],
-        "last_commit": null,
-        "problems": [
-          "Repository check failed: https://api.github.com/repos/planetaryescape/ms-todo: status code 403",
-          "Latest commit could not be read",
-          "Latest stable release could not be read: https://api.github.com/repos/planetaryescape/ms-todo/releases/latest: status code 403",
-          "Install choice 1: pattern matched 0 assets"
-        ],
-        "released": null,
-        "stars": null,
-        "version": null
+        "last_commit": "2026-10-08T22:15:04Z",
+        "media": {
+          "icon": {
+            "height": 96,
+            "path": "media/ms-todo/icon.png",
+            "sha256": "abecebf6eeb5b56bd513574a298a0ab477dcbdd0c0cbfd12b5d479b138ee46f3",
+            "size": 4306,
+            "width": 96
+          },
+          "screenshots": [
+            {
+              "alt": "Terminal view with lists, planned tasks by date and the details of one task.",
+              "height": 700,
+              "path": "media/ms-todo/1.png",
+              "sha256": "66f4c70fbc0a70d2027f17c2f2e646165b8fcdfcf6fa19d2c2e360e4c2de6321",
+              "size": 341068,
+              "source": "https://github.com/planetaryescape/ms-todo/blob/4e50cd96168484d718667260266df277459ded22/docs/assets/demo-tui.gif",
+              "width": 1200
+            },
+            {
+              "alt": "Quick add box in the terminal view with a due date written in words.",
+              "height": 700,
+              "path": "media/ms-todo/2.png",
+              "sha256": "efced9ca8a1a6235643adc49a42762d1d3fa687dc734ccfea6393a025c1adbb8",
+              "size": 174222,
+              "source": "https://github.com/planetaryescape/ms-todo/blob/4e50cd96168484d718667260266df277459ded22/docs/assets/demo-tui.gif",
+              "width": 1200
+            },
+            {
+              "alt": "Command line output with all lists and the tasks of one list.",
+              "height": 700,
+              "path": "media/ms-todo/3.png",
+              "sha256": "985e11435b2806c0876ad645583ad168c9686e9a95db8517d0c6e2e2e81209c0",
+              "size": 216903,
+              "source": "https://github.com/planetaryescape/ms-todo/blob/4e50cd96168484d718667260266df277459ded22/docs/assets/demo-cli.gif",
+              "width": 1200
+            }
+          ]
+        },
+        "problems": [],
+        "released": "2026-10-08T22:30:15Z",
+        "stars": 1,
+        "version": "v0.1.42"
       }
     },
     {
@@ -1781,7 +2173,27 @@
           }
         ],
         "license": "MIT",
-        "media": null,
+        "media": {
+          "commit": "a2d80195e936c3476e3f8eea9dd1645569e7c8e5",
+          "icon": "assets/icon.png",
+          "screenshots": [
+            {
+              "alt": "Nexus Launcher home page with recently played games and suggestions.",
+              "frame": 0,
+              "path": "docs/screenshots/demo.gif"
+            },
+            {
+              "alt": "Game page with a Play button, play time, achievements and a description.",
+              "frame": 2,
+              "path": "docs/screenshots/demo.gif"
+            },
+            {
+              "alt": "Store page with featured games and a list of trending games.",
+              "frame": 4,
+              "path": "docs/screenshots/demo.gif"
+            }
+          ]
+        },
         "name": "Nexus Launcher",
         "replaces": [
           "Xbox",
@@ -1800,20 +2212,63 @@
       "live": {
         "checksum_file": null,
         "installs": [
-          null,
+          {
+            "checksum": {
+              "algorithm": "sha512",
+              "name": "Nexus-x86_64.AppImage.sha512sum",
+              "url": "https://github.com/domsvoboda/nexus-launcher/releases/download/native-v0.6.2/Nexus-x86_64.AppImage.sha512sum"
+            },
+            "name": "Nexus-x86_64.AppImage",
+            "sha256": "14bc6845361da6c3e73c300165b1a2255eb2db8309b76ca9d1cbfb502ee5d5ec",
+            "size": 20134392,
+            "url": "https://github.com/domsvoboda/nexus-launcher/releases/download/native-v0.6.2/Nexus-x86_64.AppImage"
+          },
           null,
           null
         ],
-        "last_commit": null,
-        "problems": [
-          "Repository check failed: https://api.github.com/repos/domsvoboda/nexus-launcher: status code 403",
-          "Latest commit could not be read",
-          "Latest stable release could not be read: https://api.github.com/repos/domsvoboda/nexus-launcher/releases/latest: status code 403",
-          "Install choice 1: pattern matched 0 assets"
-        ],
-        "released": null,
-        "stars": null,
-        "version": null
+        "last_commit": "2026-12-17T12:52:06Z",
+        "media": {
+          "icon": {
+            "height": 96,
+            "path": "media/nexus-launcher/icon.png",
+            "sha256": "959d17cd6df55167ecd0ea22721cb1fa993346da97a35bcd814975f2a8510efa",
+            "size": 5934,
+            "width": 96
+          },
+          "screenshots": [
+            {
+              "alt": "Nexus Launcher home page with recently played games and suggestions.",
+              "height": 800,
+              "path": "media/nexus-launcher/1.png",
+              "sha256": "9848ae871834ff5fc9cf648052982906ecb40c2c59b24f421e598d448749b474",
+              "size": 855723,
+              "source": "https://github.com/domsvoboda/nexus-launcher/blob/a2d80195e936c3476e3f8eea9dd1645569e7c8e5/docs/screenshots/demo.gif",
+              "width": 1280
+            },
+            {
+              "alt": "Game page with a Play button, play time, achievements and a description.",
+              "height": 800,
+              "path": "media/nexus-launcher/2.png",
+              "sha256": "8bbc710ca260cb8adefbcf2e235224f08beee58bc531194bffe201b13209c147",
+              "size": 623175,
+              "source": "https://github.com/domsvoboda/nexus-launcher/blob/a2d80195e936c3476e3f8eea9dd1645569e7c8e5/docs/screenshots/demo.gif",
+              "width": 1280
+            },
+            {
+              "alt": "Store page with featured games and a list of trending games.",
+              "height": 800,
+              "path": "media/nexus-launcher/3.png",
+              "sha256": "9677c69940ecaec79cc8a6db860b6398e7df1abcf849edbf76377a3b75fd7482",
+              "size": 584519,
+              "source": "https://github.com/domsvoboda/nexus-launcher/blob/a2d80195e936c3476e3f8eea9dd1645569e7c8e5/docs/screenshots/demo.gif",
+              "width": 1280
+            }
+          ]
+        },
+        "problems": [],
+        "released": "2026-12-16T22:30:42Z",
+        "stars": 1413,
+        "version": "native-v0.6.2"
       }
     },
     {
@@ -1945,23 +2400,99 @@
         }
       },
       "live": {
-        "checksum_file": null,
+        "checksum_file": {
+          "algorithm": "sha256",
+          "name": "SHA256SUMS.txt",
+          "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/SHA256SUMS.txt"
+        },
         "installs": [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
+          {
+            "checksum": null,
+            "name": "notecraft-0.0.37-linux-x86_64.AppImage",
+            "sha256": "888363047fc8b187646de34f310a58d15513bc16b1a941e079c1caa24c8c7a2e",
+            "size": 128965112,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/notecraft-0.0.37-linux-x86_64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "notecraft-0.0.37-linux-aarch64.AppImage",
+            "sha256": "8000bb7bc7ddee6e732fddc1a1de9b2d41106cba9b0643bb12dc7e849155c2c4",
+            "size": 128862728,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/notecraft-0.0.37-linux-aarch64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "notecraft-0.0.37-linux-x86_64.flatpak",
+            "sha256": "f4f691decaca537fb379600d6ce98970a0a3f58ac5663301fb810d52084437fc",
+            "size": 95620824,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/notecraft-0.0.37-linux-x86_64.flatpak"
+          },
+          {
+            "checksum": null,
+            "name": "notecraft-0.0.37-linux-aarch64.flatpak",
+            "sha256": "5ee856e6522efe949d869cc4c17bacaefa177c9fe2bd7efecca8208594f6315d",
+            "size": 93792928,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/notecraft-0.0.37-linux-aarch64.flatpak"
+          },
+          {
+            "checksum": null,
+            "name": "notecraft-0.0.37-linux-x86_64.deb",
+            "sha256": "47cb5adaf6046a26dc7c0359297c8b84a1a14b6a4be8732a26966ec625f19fc4",
+            "size": 207270818,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/notecraft-0.0.37-linux-x86_64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "notecraft-0.0.37-linux-aarch64.deb",
+            "sha256": "59aa82f56f404cd880367e0d044da66d48398783cd3688629b7db19df0278dd3",
+            "size": 207998428,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/notecraft-0.0.37-linux-aarch64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "notecraft-0.0.37-linux-x86_64.rpm",
+            "sha256": "40cbbc58be969cae8d61c9f22c5919a1416cc6eef801f427103fcd44875b1ccc",
+            "size": 206968322,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/notecraft-0.0.37-linux-x86_64.rpm"
+          },
+          {
+            "checksum": null,
+            "name": "notecraft-0.0.37-linux-aarch64.rpm",
+            "sha256": "424729dc63421a26be7eb3b711f6a55ca34408b3f28dd806f4d47cd9ab4c74cc",
+            "size": 207590689,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/notecraft-0.0.37-linux-aarch64.rpm"
+          },
+          {
+            "checksum": null,
+            "name": "notecraft-0.0.37-linux-x86_64.pkg.tar.zst",
+            "sha256": "11210a0df8d98c6bcf873e7f4df146f739eec699ff6f63aa14952b324bd1640f",
+            "size": 139019288,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/notecraft-0.0.37-linux-x86_64.pkg.tar.zst"
+          },
+          {
+            "checksum": null,
+            "name": "notecraft-0.0.37-linux-aarch64.pkg.tar.zst",
+            "sha256": "ff38a426ddd4aaba72624db1ac3dde3e7d19c005bd26b75b1f354444feeff39b",
+            "size": 138582803,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/notecraft-0.0.37-linux-aarch64.pkg.tar.zst"
+          },
+          {
+            "checksum": null,
+            "name": "notecraft-0.0.37-linux-x86_64.tar.gz",
+            "sha256": "da7231cda26bc82a8ff43dc50eb931a1d9c25916e3e41b74e7b42619be320c4f",
+            "size": 205535636,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/notecraft-0.0.37-linux-x86_64.tar.gz"
+          },
+          {
+            "checksum": null,
+            "name": "notecraft-0.0.37-linux-aarch64.tar.gz",
+            "sha256": "b44c25ab8972dd01b395283b88151d00bf1e1d9bc67d6af64ea1de37d7a2e0cf",
+            "size": 205780798,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/notecraft-0.0.37-linux-aarch64.tar.gz"
+          },
           null
         ],
-        "last_commit": null,
+        "last_commit": "2026-12-17T16:25:06Z",
         "media": {
           "icon": {
             "height": 96,
@@ -2009,27 +2540,10 @@
             }
           ]
         },
-        "problems": [
-          "Repository check failed: https://api.github.com/repos/AlienTechSoftware/notecraft: status code 403",
-          "Latest commit could not be read",
-          "Latest stable release could not be read: https://api.github.com/repos/AlienTechSoftware/notecraft/releases/latest: status code 403",
-          "Install choice 1: pattern matched 0 assets",
-          "Install choice 2: pattern matched 0 assets",
-          "Install choice 3: pattern matched 0 assets",
-          "Install choice 4: pattern matched 0 assets",
-          "Install choice 5: pattern matched 0 assets",
-          "Install choice 6: pattern matched 0 assets",
-          "Install choice 7: pattern matched 0 assets",
-          "Install choice 8: pattern matched 0 assets",
-          "Install choice 9: pattern matched 0 assets",
-          "Install choice 10: pattern matched 0 assets",
-          "Install choice 11: pattern matched 0 assets",
-          "Install choice 12: pattern matched 0 assets",
-          "Checksum file SHA256SUMS.txt is missing from latest release"
-        ],
-        "released": null,
-        "stars": null,
-        "version": null
+        "problems": [],
+        "released": "2026-12-16T19:03:30Z",
+        "stars": 502,
+        "version": "v0.0.37"
       }
     },
     {
@@ -2090,12 +2604,28 @@
         }
       },
       "live": {
-        "checksum_file": null,
+        "checksum_file": {
+          "algorithm": "sha256",
+          "name": "SHA256SUMS.txt",
+          "url": "https://github.com/anxuanng/oh-snap/releases/download/v0.15.4/SHA256SUMS.txt"
+        },
         "installs": [
-          null,
-          null
+          {
+            "checksum": null,
+            "name": "oh-snap-linux-x86_64.tar.gz",
+            "sha256": "88e0346c5a61046a1e6bccb5b750b173b15c107c297dd81b1857ca4692401d73",
+            "size": 2790029,
+            "url": "https://github.com/anxuanng/oh-snap/releases/download/v0.15.4/oh-snap-linux-x86_64.tar.gz"
+          },
+          {
+            "checksum": null,
+            "name": "oh-snap-linux-aarch64.tar.gz",
+            "sha256": "2be2697e4d9d2a729c40a2d33c4440b3a3611feb2947fafda2f319b203e55068",
+            "size": 2627204,
+            "url": "https://github.com/anxuanng/oh-snap/releases/download/v0.15.4/oh-snap-linux-aarch64.tar.gz"
+          }
         ],
-        "last_commit": null,
+        "last_commit": "2026-12-17T04:08:35Z",
         "media": {
           "icon": {
             "height": 96,
@@ -2134,17 +2664,10 @@
             }
           ]
         },
-        "problems": [
-          "Repository check failed: https://api.github.com/repos/anxuanng/oh-snap: status code 403",
-          "Latest commit could not be read",
-          "Latest stable release could not be read: https://api.github.com/repos/anxuanng/oh-snap/releases/latest: status code 403",
-          "Install choice 1: pattern matched 0 assets",
-          "Install choice 2: pattern matched 0 assets",
-          "Checksum file SHA256SUMS.txt is missing from latest release"
-        ],
-        "released": null,
-        "stars": null,
-        "version": null
+        "problems": [],
+        "released": "2026-12-17T04:20:33Z",
+        "stars": 8,
+        "version": "v0.15.4"
       }
     },
     {
@@ -2187,7 +2710,7 @@
         "license": "GPL-3.0-or-later",
         "media": {
           "commit": "15ec80806fd3b848682258ce12f16938db9b721b",
-          "icon": null,
+          "icon": "crates/onenote-viewer/resources/icons/scalable/apps/io.github.emsi.OneNoteViewer.svg",
           "screenshots": [
             {
               "alt": "OneNote Viewer in light theme showing notebook sections and page content.",
@@ -2214,15 +2737,66 @@
         }
       },
       "live": {
-        "checksum_file": null,
+        "checksum_file": {
+          "algorithm": "sha256",
+          "name": "SHA256SUMS",
+          "url": "https://github.com/emsi/OneNoteViewer/releases/download/v0.4.0/SHA256SUMS"
+        },
         "installs": [
-          null,
-          null,
-          null,
-          null
+          {
+            "checksum": {
+              "algorithm": "sha256",
+              "name": "OneNoteViewer-0.4.0-linux-x86_64.flatpak.sha256",
+              "url": "https://github.com/emsi/OneNoteViewer/releases/download/v0.4.0/OneNoteViewer-0.4.0-linux-x86_64.flatpak.sha256"
+            },
+            "name": "OneNoteViewer-0.4.0-linux-x86_64.flatpak",
+            "sha256": "e289b18e25649cbbc75dfb73cfaf4599cec5884e55bc367a774169b4040b94ed",
+            "size": 15403696,
+            "url": "https://github.com/emsi/OneNoteViewer/releases/download/v0.4.0/OneNoteViewer-0.4.0-linux-x86_64.flatpak"
+          },
+          {
+            "checksum": {
+              "algorithm": "sha256",
+              "name": "OneNoteViewer-0.4.0-linux-aarch64.flatpak.sha256",
+              "url": "https://github.com/emsi/OneNoteViewer/releases/download/v0.4.0/OneNoteViewer-0.4.0-linux-aarch64.flatpak.sha256"
+            },
+            "name": "OneNoteViewer-0.4.0-linux-aarch64.flatpak",
+            "sha256": "50096af81fbbf135a50594779694dab76c1dbc0eaf6040e19e68c81818da46f3",
+            "size": 14390640,
+            "url": "https://github.com/emsi/OneNoteViewer/releases/download/v0.4.0/OneNoteViewer-0.4.0-linux-aarch64.flatpak"
+          },
+          {
+            "checksum": {
+              "algorithm": "sha256",
+              "name": "OneNoteViewer-0.4.0-x86_64.AppImage.sha256",
+              "url": "https://github.com/emsi/OneNoteViewer/releases/download/v0.4.0/OneNoteViewer-0.4.0-x86_64.AppImage.sha256"
+            },
+            "name": "OneNoteViewer-0.4.0-x86_64.AppImage",
+            "sha256": "ddf1ca60695133a3eaeef4264d5ffcb01e053c750363902aa0a13394ffe75d23",
+            "size": 49588728,
+            "url": "https://github.com/emsi/OneNoteViewer/releases/download/v0.4.0/OneNoteViewer-0.4.0-x86_64.AppImage"
+          },
+          {
+            "checksum": {
+              "algorithm": "sha256",
+              "name": "OneNoteViewer-0.4.0-aarch64.AppImage.sha256",
+              "url": "https://github.com/emsi/OneNoteViewer/releases/download/v0.4.0/OneNoteViewer-0.4.0-aarch64.AppImage.sha256"
+            },
+            "name": "OneNoteViewer-0.4.0-aarch64.AppImage",
+            "sha256": "50696b832d94ce2412f2fe1f666f57312b24fa35c2b121a95c0dc4581c19d0bc",
+            "size": 48314888,
+            "url": "https://github.com/emsi/OneNoteViewer/releases/download/v0.4.0/OneNoteViewer-0.4.0-aarch64.AppImage"
+          }
         ],
-        "last_commit": null,
+        "last_commit": "2026-10-15T13:15:54Z",
         "media": {
+          "icon": {
+            "height": 96,
+            "path": "media/onenote-viewer/icon.png",
+            "sha256": "15b9d8d437486d926136ec689c368f7beab15336ee948609eef37f2f24ad9fd1",
+            "size": 2020,
+            "width": 96
+          },
           "screenshots": [
             {
               "alt": "OneNote Viewer in light theme showing notebook sections and page content.",
@@ -2244,19 +2818,10 @@
             }
           ]
         },
-        "problems": [
-          "Repository check failed: https://api.github.com/repos/emsi/OneNoteViewer: status code 403",
-          "Latest commit could not be read",
-          "Latest stable release could not be read: https://api.github.com/repos/emsi/OneNoteViewer/releases/latest: status code 403",
-          "Install choice 1: pattern matched 0 assets",
-          "Install choice 2: pattern matched 0 assets",
-          "Install choice 3: pattern matched 0 assets",
-          "Install choice 4: pattern matched 0 assets",
-          "Checksum file SHA256SUMS is missing from latest release"
-        ],
-        "released": null,
-        "stars": null,
-        "version": null
+        "problems": [],
+        "released": "2026-10-15T13:43:56Z",
+        "stars": 30,
+        "version": "v0.4.0"
       }
     },
     {
@@ -2340,15 +2905,49 @@
         }
       },
       "live": {
-        "checksum_file": null,
+        "checksum_file": {
+          "algorithm": "sha256",
+          "name": "SHA256SUMS",
+          "url": "https://github.com/RandyNorthrup/ost/releases/download/v0.6.0/SHA256SUMS"
+        },
         "installs": [
-          null,
-          null,
-          null,
-          null,
-          null
+          {
+            "checksum": null,
+            "name": "OST-0.6.0-x86_64.AppImage",
+            "sha256": "80cfca63c6c8c307ab5eb467cd294a06045ed9a300420531890b47e52a271564",
+            "size": 197057016,
+            "url": "https://github.com/RandyNorthrup/ost/releases/download/v0.6.0/OST-0.6.0-x86_64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "OST-0.6.0-x86_64.flatpak",
+            "sha256": "1fc32384a429731a1d5ef6b39327364f5d8b7346f0c58e6254ef393ff43d466a",
+            "size": 145714320,
+            "url": "https://github.com/RandyNorthrup/ost/releases/download/v0.6.0/OST-0.6.0-x86_64.flatpak"
+          },
+          {
+            "checksum": null,
+            "name": "ost-0.6.0-linux-x86_64.tar.gz",
+            "sha256": "b9c68a3eef00b281614891ad2745373d0220563401cbd9e12521754276cf0fc6",
+            "size": 196421278,
+            "url": "https://github.com/RandyNorthrup/ost/releases/download/v0.6.0/ost-0.6.0-linux-x86_64.tar.gz"
+          },
+          {
+            "checksum": null,
+            "name": "ost-desktop_0.6.0-1.ubuntu26.04_amd64.deb",
+            "sha256": "0b59a30a1462ae0216833091f6fea1e095b9068ed5bd952d75e5e3d8e65c1231",
+            "size": 49415080,
+            "url": "https://github.com/RandyNorthrup/ost/releases/download/v0.6.0/ost-desktop_0.6.0-1.ubuntu26.04_amd64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "ost-desktop-0.6.0-1.fc45.x86_64.rpm",
+            "sha256": "18b1fb8335d9359df9ad5b359a2db941719ccc07ffed88c67864d5552d983583",
+            "size": 53574186,
+            "url": "https://github.com/RandyNorthrup/ost/releases/download/v0.6.0/ost-desktop-0.6.0-1.fc45.x86_64.rpm"
+          }
         ],
-        "last_commit": null,
+        "last_commit": "2026-12-17T16:43:44Z",
         "media": {
           "icon": {
             "height": 96,
@@ -2396,20 +2995,10 @@
             }
           ]
         },
-        "problems": [
-          "Repository check failed: https://api.github.com/repos/RandyNorthrup/ost: status code 403",
-          "Latest commit could not be read",
-          "Latest stable release could not be read: https://api.github.com/repos/RandyNorthrup/ost/releases/latest: status code 403",
-          "Install choice 1: pattern matched 0 assets",
-          "Install choice 2: pattern matched 0 assets",
-          "Install choice 3: pattern matched 0 assets",
-          "Install choice 4: pattern matched 0 assets",
-          "Install choice 5: pattern matched 0 assets",
-          "Checksum file SHA256SUMS is missing from latest release"
-        ],
-        "released": null,
-        "stars": null,
-        "version": null
+        "problems": [],
+        "released": "2026-12-16T01:57:03Z",
+        "stars": 17,
+        "version": "v0.6.0"
       }
     },
     {
@@ -2492,15 +3081,49 @@
         }
       },
       "live": {
-        "checksum_file": null,
+        "checksum_file": {
+          "algorithm": "sha256",
+          "name": "SHA256SUMS",
+          "url": "https://github.com/addition-official/paintbox/releases/download/v0.5.2/SHA256SUMS"
+        },
         "installs": [
-          null,
-          null,
-          null,
-          null,
-          null
+          {
+            "checksum": null,
+            "name": "paintbox-0.5.2-x86_64.AppImage",
+            "sha256": "48d06bb80b717a887989255ca40ef6ce40736e3960fd5bdb6f8714e7bbbafbc0",
+            "size": 7760376,
+            "url": "https://github.com/addition-official/paintbox/releases/download/v0.5.2/paintbox-0.5.2-x86_64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "paintbox-0.5.2-x86_64.flatpak",
+            "sha256": "a8ed6d44bf2ae4f8e0e7f50db78af74609d11c0c872699d4788bb2683f182c36",
+            "size": 5322816,
+            "url": "https://github.com/addition-official/paintbox/releases/download/v0.5.2/paintbox-0.5.2-x86_64.flatpak"
+          },
+          {
+            "checksum": null,
+            "name": "paintbox_0.5.2-1_amd64.deb",
+            "sha256": "b01f146533751efc793c3c622053b36004887b41be9c8ae96d978fdd7fcbf15b",
+            "size": 5277628,
+            "url": "https://github.com/addition-official/paintbox/releases/download/v0.5.2/paintbox_0.5.2-1_amd64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "paintbox-0.5.2-1.x86_64.rpm",
+            "sha256": "312f3fc4e17f3775a0c464b8774ac2226057932520b0632ed2a385a53f4225ea",
+            "size": 5277353,
+            "url": "https://github.com/addition-official/paintbox/releases/download/v0.5.2/paintbox-0.5.2-1.x86_64.rpm"
+          },
+          {
+            "checksum": null,
+            "name": "paintbox-0.5.2-x86_64.tar.gz",
+            "sha256": "dfe46f23cd77eb17595e4033416621c3496871c9698023a8f0c1db50f4c3853d",
+            "size": 7419886,
+            "url": "https://github.com/addition-official/paintbox/releases/download/v0.5.2/paintbox-0.5.2-x86_64.tar.gz"
+          }
         ],
-        "last_commit": null,
+        "last_commit": "2026-12-15T23:05:39Z",
         "media": {
           "icon": {
             "height": 96,
@@ -2548,20 +3171,10 @@
             }
           ]
         },
-        "problems": [
-          "Repository check failed: https://api.github.com/repos/addition-official/paintbox: status code 403",
-          "Latest commit could not be read",
-          "Latest stable release could not be read: https://api.github.com/repos/addition-official/paintbox/releases/latest: status code 403",
-          "Install choice 1: pattern matched 0 assets",
-          "Install choice 2: pattern matched 0 assets",
-          "Install choice 3: pattern matched 0 assets",
-          "Install choice 4: pattern matched 0 assets",
-          "Install choice 5: pattern matched 0 assets",
-          "Checksum file SHA256SUMS is missing from latest release"
-        ],
-        "released": null,
-        "stars": null,
-        "version": null
+        "problems": [],
+        "released": "2026-11-21T00:43:57Z",
+        "stars": 8,
+        "version": "v0.5.2"
       }
     },
     {
@@ -2630,10 +3243,22 @@
       "live": {
         "checksum_file": null,
         "installs": [
-          null,
-          null
+          {
+            "checksum": null,
+            "name": "phonelink_0.6.0-1_amd64.deb",
+            "sha256": "0d35bcc022b544dc767433f9d1a896934d4c4e43fe01748ebfc28fb5b1b003ca",
+            "size": 14262764,
+            "url": "https://github.com/nnnlog/phone-link/releases/download/v0.6.0/phonelink_0.6.0-1_amd64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "phonelink-0.6.0-1.x86_64.rpm",
+            "sha256": "e440fc78054185e1fce62d82f0baf2a2b433d1375743f731ee0c61c85a306876",
+            "size": 15393637,
+            "url": "https://github.com/nnnlog/phone-link/releases/download/v0.6.0/phonelink-0.6.0-1.x86_64.rpm"
+          }
         ],
-        "last_commit": null,
+        "last_commit": "2026-12-14T11:22:12Z",
         "media": {
           "icon": {
             "height": 96,
@@ -2681,16 +3306,10 @@
             }
           ]
         },
-        "problems": [
-          "Repository check failed: https://api.github.com/repos/nnnlog/phone-link: status code 403",
-          "Latest commit could not be read",
-          "Latest stable release could not be read: https://api.github.com/repos/nnnlog/phone-link/releases/latest: status code 403",
-          "Install choice 1: pattern matched 0 assets",
-          "Install choice 2: pattern matched 0 assets"
-        ],
-        "released": null,
-        "stars": null,
-        "version": null
+        "problems": [],
+        "released": "2026-12-14T11:28:37Z",
+        "stars": 46,
+        "version": "v0.6.0"
       }
     },
     {
@@ -2760,14 +3379,36 @@
         }
       },
       "live": {
-        "checksum_file": null,
+        "checksum_file": {
+          "algorithm": "sha256",
+          "name": "SHA256SUMS",
+          "url": "https://github.com/Kuucheen/PixelKit/releases/download/v0.5.0/SHA256SUMS"
+        },
         "installs": [
-          null,
-          null,
-          null,
+          {
+            "checksum": null,
+            "name": "pixelkit_0.5.0-1_amd64.deb",
+            "sha256": "2d866c9ffc78d23980776f6634708cee50462891b299149ae230c0885d9fe830",
+            "size": 3146308,
+            "url": "https://github.com/Kuucheen/PixelKit/releases/download/v0.5.0/pixelkit_0.5.0-1_amd64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "pixelkit-0.5.0-1.fc44.x86_64.rpm",
+            "sha256": "64c9350615746f28147c6297a5188db07e57e2c650f3ccb684eaeb327ae2a683",
+            "size": 4433213,
+            "url": "https://github.com/Kuucheen/PixelKit/releases/download/v0.5.0/pixelkit-0.5.0-1.fc44.x86_64.rpm"
+          },
+          {
+            "checksum": null,
+            "name": "pixelkit-0.5.0-linux-x86_64.tar.xz",
+            "sha256": "c9e3fd735049090275fe1b7eb7038731724ea51ff442256d06d922c7507fec7b",
+            "size": 3128232,
+            "url": "https://github.com/Kuucheen/PixelKit/releases/download/v0.5.0/pixelkit-0.5.0-linux-x86_64.tar.xz"
+          },
           null
         ],
-        "last_commit": null,
+        "last_commit": "2026-12-12T00:11:40Z",
         "media": {
           "icon": {
             "height": 96,
@@ -2797,18 +3438,10 @@
             }
           ]
         },
-        "problems": [
-          "Repository check failed: https://api.github.com/repos/Kuucheen/PixelKit: status code 403",
-          "Latest commit could not be read",
-          "Latest stable release could not be read: https://api.github.com/repos/Kuucheen/PixelKit/releases/latest: status code 403",
-          "Install choice 1: pattern matched 0 assets",
-          "Install choice 2: pattern matched 0 assets",
-          "Install choice 3: pattern matched 0 assets",
-          "Checksum file SHA256SUMS is missing from latest release"
-        ],
-        "released": null,
-        "stars": null,
-        "version": null
+        "problems": [],
+        "released": "2026-12-10T20:36:05Z",
+        "stars": 23,
+        "version": "v0.5.0"
       }
     },
     {
@@ -2926,22 +3559,98 @@
         }
       },
       "live": {
-        "checksum_file": null,
+        "checksum_file": {
+          "algorithm": "sha256",
+          "name": "SHA256SUMS.txt",
+          "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.2/SHA256SUMS.txt"
+        },
         "installs": [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
+          {
+            "checksum": null,
+            "name": "pubcraft-0.1.2-linux-x86_64.AppImage",
+            "sha256": "c28378de143113fdc8e6c63c62776c91d59df15fb3de576843ff71ab46485b05",
+            "size": 61188600,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.2/pubcraft-0.1.2-linux-x86_64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "pubcraft-0.1.2-linux-aarch64.AppImage",
+            "sha256": "9eadd19106726fe87cda6deb6946822f973fc9ad53805b331f25c687b96ae228",
+            "size": 60959240,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.2/pubcraft-0.1.2-linux-aarch64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "pubcraft-0.1.2-linux-x86_64.flatpak",
+            "sha256": "2d352d08c86d30c845a3410ade7f2617d915bc2f59c9ab3dfb62eb60dcdcbe9e",
+            "size": 40188576,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.2/pubcraft-0.1.2-linux-x86_64.flatpak"
+          },
+          {
+            "checksum": null,
+            "name": "pubcraft-0.1.2-linux-aarch64.flatpak",
+            "sha256": "87fe66403cef2084f8490e376ab67578e621b0cb3fa76b159c15fbf21d4cad43",
+            "size": 37724672,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.2/pubcraft-0.1.2-linux-aarch64.flatpak"
+          },
+          {
+            "checksum": null,
+            "name": "pubcraft-0.1.2-linux-x86_64.deb",
+            "sha256": "e478af2f7b4fc0bd174786a68b9c2d794a136b7f0f4dbe8bff689847bb702f9f",
+            "size": 66444186,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.2/pubcraft-0.1.2-linux-x86_64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "pubcraft-0.1.2-linux-aarch64.deb",
+            "sha256": "da0bd001073e72d3691a8a384e4ddb381c0ce13f148c01d61d43dd8a6aaa3546",
+            "size": 67111650,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.2/pubcraft-0.1.2-linux-aarch64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "pubcraft-0.1.2-linux-x86_64.rpm",
+            "sha256": "956eeeccefc55ead48bb59dd42c8ab209d927a83b0f365e1d7eacd03fd6735f0",
+            "size": 66104529,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.2/pubcraft-0.1.2-linux-x86_64.rpm"
+          },
+          {
+            "checksum": null,
+            "name": "pubcraft-0.1.2-linux-aarch64.rpm",
+            "sha256": "65804c0325a5d8c23807468b06cab30e8aec0ec9bdeb3aae93b7384769953620",
+            "size": 66659581,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.2/pubcraft-0.1.2-linux-aarch64.rpm"
+          },
+          {
+            "checksum": null,
+            "name": "pubcraft-0.1.2-linux-x86_64.pkg.tar.zst",
+            "sha256": "de1430f2c25dc57c3348c5a8aca3b765252e52fa452541c0bec9966f611f252d",
+            "size": 59449463,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.2/pubcraft-0.1.2-linux-x86_64.pkg.tar.zst"
+          },
+          {
+            "checksum": null,
+            "name": "pubcraft-0.1.2-linux-aarch64.pkg.tar.zst",
+            "sha256": "817253de065ff95f019741b0ea0f6ba4626afbca7f2ea0350786bbcce97f5f85",
+            "size": 58704248,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.2/pubcraft-0.1.2-linux-aarch64.pkg.tar.zst"
+          },
+          {
+            "checksum": null,
+            "name": "pubcraft-0.1.2-linux-x86_64.tar.gz",
+            "sha256": "4cfc6c55d70afdfb8e8d2d764a0203196f34cf0b752edc265212d1feeb3baf42",
+            "size": 65399358,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.2/pubcraft-0.1.2-linux-x86_64.tar.gz"
+          },
+          {
+            "checksum": null,
+            "name": "pubcraft-0.1.2-linux-aarch64.tar.gz",
+            "sha256": "ebe3313f066593b71327caba707657e2c03f4e19a5bd9206bcad39587f8de072",
+            "size": 65435831,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.2/pubcraft-0.1.2-linux-aarch64.tar.gz"
+          }
         ],
-        "last_commit": null,
+        "last_commit": "2026-12-15T23:19:12Z",
         "media": {
           "icon": {
             "height": 96,
@@ -2971,27 +3680,10 @@
             }
           ]
         },
-        "problems": [
-          "Repository check failed: https://api.github.com/repos/AlienTechSoftware/Pubcraft: status code 403",
-          "Latest commit could not be read",
-          "Latest stable release could not be read: https://api.github.com/repos/AlienTechSoftware/Pubcraft/releases/latest: status code 403",
-          "Install choice 1: pattern matched 0 assets",
-          "Install choice 2: pattern matched 0 assets",
-          "Install choice 3: pattern matched 0 assets",
-          "Install choice 4: pattern matched 0 assets",
-          "Install choice 5: pattern matched 0 assets",
-          "Install choice 6: pattern matched 0 assets",
-          "Install choice 7: pattern matched 0 assets",
-          "Install choice 8: pattern matched 0 assets",
-          "Install choice 9: pattern matched 0 assets",
-          "Install choice 10: pattern matched 0 assets",
-          "Install choice 11: pattern matched 0 assets",
-          "Install choice 12: pattern matched 0 assets",
-          "Checksum file SHA256SUMS.txt is missing from latest release"
-        ],
-        "released": null,
-        "stars": null,
-        "version": null
+        "problems": [],
+        "released": "2026-12-16T01:15:36Z",
+        "stars": 21,
+        "version": "v0.1.2"
       }
     },
     {
@@ -3095,16 +3787,64 @@
       "live": {
         "checksum_file": null,
         "installs": [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
+          {
+            "checksum": null,
+            "name": "RustDo-0.6.9-x86_64.AppImage",
+            "sha256": "b6f445b414755f369bce7c6fb41415b21ff2f99f3a70cdc59d6c6d7f8089162c",
+            "size": 9861624,
+            "url": "https://github.com/metman2013/RustDo/releases/download/v0.6.9/RustDo-0.6.9-x86_64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "RustDo-0.6.9-aarch64.AppImage",
+            "sha256": "84e57900a5f4a7825b4629ce680ca0b241c26306d6721b87530442683a5ca8f3",
+            "size": 9476616,
+            "url": "https://github.com/metman2013/RustDo/releases/download/v0.6.9/RustDo-0.6.9-aarch64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "rustdo_0.6.9-1_amd64.deb",
+            "sha256": "a12ae9fc3ea8b68c3f317ec27a2e41b2a56611b759b9037a0ec679a9eaa2d5c7",
+            "size": 6688444,
+            "url": "https://github.com/metman2013/RustDo/releases/download/v0.6.9/rustdo_0.6.9-1_amd64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "rustdo_0.6.9-1_arm64.deb",
+            "sha256": "82e02f552ab4c2533fb2e74d9247e88c58cea02d154b491fa95926133b378f1a",
+            "size": 6078152,
+            "url": "https://github.com/metman2013/RustDo/releases/download/v0.6.9/rustdo_0.6.9-1_arm64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "rustdo-0.6.9-1.x86_64.rpm",
+            "sha256": "19a3958f1dbccc456604479a8467305b57e126c109807fc6d61fd5fa8180a9ad",
+            "size": 7244247,
+            "url": "https://github.com/metman2013/RustDo/releases/download/v0.6.9/rustdo-0.6.9-1.x86_64.rpm"
+          },
+          {
+            "checksum": null,
+            "name": "rustdo-0.6.9-1.aarch64.rpm",
+            "sha256": "4006008e472f87c762779bb07814e571dce21e5e009b767535810cbcd2cd11fe",
+            "size": 6983069,
+            "url": "https://github.com/metman2013/RustDo/releases/download/v0.6.9/rustdo-0.6.9-1.aarch64.rpm"
+          },
+          {
+            "checksum": null,
+            "name": "RustDo-0.6.9-linux-x86_64.tar.gz",
+            "sha256": "c26ec042791712985571b735099615f8b8357f6df2a9402adaa8921cfba4449b",
+            "size": 9806510,
+            "url": "https://github.com/metman2013/RustDo/releases/download/v0.6.9/RustDo-0.6.9-linux-x86_64.tar.gz"
+          },
+          {
+            "checksum": null,
+            "name": "RustDo-0.6.9-linux-aarch64.tar.gz",
+            "sha256": "42c37ee6664b688ff1f8da5cb5e54046da22288a8d219e95842736f3ae7c96a6",
+            "size": 9387722,
+            "url": "https://github.com/metman2013/RustDo/releases/download/v0.6.9/RustDo-0.6.9-linux-aarch64.tar.gz"
+          }
         ],
-        "last_commit": null,
+        "last_commit": "2026-12-16T18:43:11Z",
         "media": {
           "icon": {
             "height": 96,
@@ -3152,22 +3892,10 @@
             }
           ]
         },
-        "problems": [
-          "Repository check failed: https://api.github.com/repos/metman2013/RustDo: status code 403",
-          "Latest commit could not be read",
-          "Latest stable release could not be read: https://api.github.com/repos/metman2013/RustDo/releases/latest: status code 403",
-          "Install choice 1: pattern matched 0 assets",
-          "Install choice 2: pattern matched 0 assets",
-          "Install choice 3: pattern matched 0 assets",
-          "Install choice 4: pattern matched 0 assets",
-          "Install choice 5: pattern matched 0 assets",
-          "Install choice 6: pattern matched 0 assets",
-          "Install choice 7: pattern matched 0 assets",
-          "Install choice 8: pattern matched 0 assets"
-        ],
-        "released": null,
-        "stars": null,
-        "version": null
+        "problems": [],
+        "released": "2026-12-16T18:55:08Z",
+        "stars": 3,
+        "version": "v0.6.9"
       }
     },
     {
@@ -3266,15 +3994,51 @@
       "live": {
         "checksum_file": null,
         "installs": [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
+          {
+            "checksum": null,
+            "name": "rusty-teams-0.10.1-linux-x86_64.AppImage",
+            "sha256": "77c518b4fcd0f0374b17ee3bca57ca658b38bfe79d436d86dc32dd92c2ad5f42",
+            "size": 92363256,
+            "url": "https://github.com/danieldaeschle/rusty-teams/releases/download/v0.10.1/rusty-teams-0.10.1-linux-x86_64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "rusty-teams-0.10.1-linux-x86_64.flatpak",
+            "sha256": "53edc3d1bda8d70c2fbcecb2927df82ae156f433feba60eaaa463bfcd1b43485",
+            "size": 72800768,
+            "url": "https://github.com/danieldaeschle/rusty-teams/releases/download/v0.10.1/rusty-teams-0.10.1-linux-x86_64.flatpak"
+          },
+          {
+            "checksum": null,
+            "name": "rusty-teams-0.10.1-linux-x86_64.deb",
+            "sha256": "f84dfcfff5ffa82d063d9c4a79ef8ce097487e128c76f6100ff91e7cc25d58ee",
+            "size": 100339914,
+            "url": "https://github.com/danieldaeschle/rusty-teams/releases/download/v0.10.1/rusty-teams-0.10.1-linux-x86_64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "rusty-teams-0.10.1-linux-x86_64.rpm",
+            "sha256": "e864e154e4a0ff5d33ea7d3bda41745268cb229fdd61d2da6e9bca4c67106177",
+            "size": 103550441,
+            "url": "https://github.com/danieldaeschle/rusty-teams/releases/download/v0.10.1/rusty-teams-0.10.1-linux-x86_64.rpm"
+          },
+          {
+            "checksum": null,
+            "name": "rusty-teams-0.10.1-linux-x86_64.pkg.tar.zst",
+            "sha256": "96b9e6908582e62babbefcf813b1cf6e6a72d1acad7bb44b35ecd98912fee4b9",
+            "size": 95392413,
+            "url": "https://github.com/danieldaeschle/rusty-teams/releases/download/v0.10.1/rusty-teams-0.10.1-linux-x86_64.pkg.tar.zst"
+          },
+          {
+            "checksum": null,
+            "name": "rusty-teams-0.10.1-linux-amd64.tar.gz",
+            "sha256": "65c10e61fc8912f6e44673ba132c99428ae5993c48f8d68df7d740f8872b053d",
+            "size": 98787480,
+            "url": "https://github.com/danieldaeschle/rusty-teams/releases/download/v0.10.1/rusty-teams-0.10.1-linux-amd64.tar.gz"
+          },
           null
         ],
-        "last_commit": null,
+        "last_commit": "2026-12-17T17:31:31Z",
         "media": {
           "icon": {
             "height": 96,
@@ -3322,20 +4086,10 @@
             }
           ]
         },
-        "problems": [
-          "Repository check failed: https://api.github.com/repos/danieldaeschle/rusty-teams: status code 403",
-          "Latest commit could not be read",
-          "Latest stable release could not be read: https://api.github.com/repos/danieldaeschle/rusty-teams/releases/latest: status code 403",
-          "Install choice 1: pattern matched 0 assets",
-          "Install choice 2: pattern matched 0 assets",
-          "Install choice 3: pattern matched 0 assets",
-          "Install choice 4: pattern matched 0 assets",
-          "Install choice 5: pattern matched 0 assets",
-          "Install choice 6: pattern matched 0 assets"
-        ],
-        "released": null,
-        "stars": null,
-        "version": null
+        "problems": [],
+        "released": "2026-12-16T08:28:43Z",
+        "stars": 2978,
+        "version": "v0.10.1"
       }
     },
     {
@@ -3436,20 +4190,84 @@
         }
       },
       "live": {
-        "checksum_file": null,
+        "checksum_file": {
+          "algorithm": "sha256",
+          "name": "SHA256SUMS.txt",
+          "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.23/SHA256SUMS.txt"
+        },
         "installs": [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null
+          {
+            "checksum": null,
+            "name": "tarahi-0.2.23-linux-x86_64.AppImage",
+            "sha256": "bff2edeecdbb318a5ae46bd3637597f9fcf622ac26238d2a6db651294c10e73d",
+            "size": 176318968,
+            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.23/tarahi-0.2.23-linux-x86_64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "tarahi-0.2.23-linux-aarch64.AppImage",
+            "sha256": "82790cd3a26fc95916c3e42181b90f45821d72e09c4046ee1c6ac88171bc5eba",
+            "size": 175094280,
+            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.23/tarahi-0.2.23-linux-aarch64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "tarahi-0.2.23-linux-x86_64.deb",
+            "sha256": "847137e33993d72c6f042a6f2341a07649e45f376bf98537648c48050d1e03fb",
+            "size": 186549348,
+            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.23/tarahi-0.2.23-linux-x86_64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "tarahi-0.2.23-linux-aarch64.deb",
+            "sha256": "f907dca729e4705a8ee2a4380ebe918057eae6aca43eea1e0383a3c8a25917b4",
+            "size": 185476092,
+            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.23/tarahi-0.2.23-linux-aarch64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "tarahi-0.2.23-linux-x86_64.rpm",
+            "sha256": "098b0714154b19fb9ed6160c4ce8828338d3a08e99afee4f9d8d5ffd0290da85",
+            "size": 193281089,
+            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.23/tarahi-0.2.23-linux-x86_64.rpm"
+          },
+          {
+            "checksum": null,
+            "name": "tarahi-0.2.23-linux-aarch64.rpm",
+            "sha256": "475bf69d6b501719a83357afeed65a50be7a2ae5241a869c0274b9c95445f6fc",
+            "size": 192694717,
+            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.23/tarahi-0.2.23-linux-aarch64.rpm"
+          },
+          {
+            "checksum": null,
+            "name": "tarahi-0.2.23-linux-x86_64.pkg.tar.zst",
+            "sha256": "5bbbb0f09d6d95f61d39786c0518fd55c719eac9a1d08c4acad185797a7812c6",
+            "size": 182213996,
+            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.23/tarahi-0.2.23-linux-x86_64.pkg.tar.zst"
+          },
+          {
+            "checksum": null,
+            "name": "tarahi-0.2.23-linux-aarch64.pkg.tar.zst",
+            "sha256": "70618a65a494b67893d8a62eb580bc2cb56fca548838096af6d0ca9095160a66",
+            "size": 181666083,
+            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.23/tarahi-0.2.23-linux-aarch64.pkg.tar.zst"
+          },
+          {
+            "checksum": null,
+            "name": "tarahi-0.2.23-linux-x86_64.tar.gz",
+            "sha256": "15d6a28ad5f7203821f29d71e657262ef167cd0ab275c3207ebdb0ba18e15897",
+            "size": 215625128,
+            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.23/tarahi-0.2.23-linux-x86_64.tar.gz"
+          },
+          {
+            "checksum": null,
+            "name": "tarahi-0.2.23-linux-aarch64.tar.gz",
+            "sha256": "63375c2e2d61bada931b25ec1577bbd536a5e7569c49e3227e5006c078d2b8a5",
+            "size": 215552879,
+            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.23/tarahi-0.2.23-linux-aarch64.tar.gz"
+          }
         ],
-        "last_commit": null,
+        "last_commit": "2026-12-17T12:41:32Z",
         "media": {
           "icon": {
             "height": 96,
@@ -3470,25 +4288,10 @@
             }
           ]
         },
-        "problems": [
-          "Repository check failed: https://api.github.com/repos/baradhili/Tarahi: status code 403",
-          "Latest commit could not be read",
-          "Latest stable release could not be read: https://api.github.com/repos/baradhili/Tarahi/releases/latest: status code 403",
-          "Install choice 1: pattern matched 0 assets",
-          "Install choice 2: pattern matched 0 assets",
-          "Install choice 3: pattern matched 0 assets",
-          "Install choice 4: pattern matched 0 assets",
-          "Install choice 5: pattern matched 0 assets",
-          "Install choice 6: pattern matched 0 assets",
-          "Install choice 7: pattern matched 0 assets",
-          "Install choice 8: pattern matched 0 assets",
-          "Install choice 9: pattern matched 0 assets",
-          "Install choice 10: pattern matched 0 assets",
-          "Checksum file SHA256SUMS.txt is missing from latest release"
-        ],
-        "released": null,
-        "stars": null,
-        "version": null
+        "problems": [],
+        "released": "2026-12-13T00:39:37Z",
+        "stars": 83,
+        "version": "v0.2.23"
       }
     },
     {
@@ -3555,13 +4358,35 @@
         }
       },
       "live": {
-        "checksum_file": null,
+        "checksum_file": {
+          "algorithm": "sha256",
+          "name": "SHA256SUMS",
+          "url": "https://github.com/tetheron/tetheron/releases/download/v0.6.0/SHA256SUMS"
+        },
         "installs": [
-          null,
-          null,
-          null
+          {
+            "checksum": null,
+            "name": "Tetheron-0.6.0-x86_64.AppImage",
+            "sha256": "6301e890871d5d3598dca7ace80f8ada6988b9d9735d4031877e03e1b5c68431",
+            "size": 35981816,
+            "url": "https://github.com/tetheron/tetheron/releases/download/v0.6.0/Tetheron-0.6.0-x86_64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "tether_0.6.0-1_amd64.deb",
+            "sha256": "68269b0409b883bc8c654c940931f819e46e0a393d6484bf16590c8b10df34b9",
+            "size": 7547760,
+            "url": "https://github.com/tetheron/tetheron/releases/download/v0.6.0/tether_0.6.0-1_amd64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "tether-0.6.0-linux-x86_64.tar.gz",
+            "sha256": "9631e81738fe049b43e640349d52dbdb252700b5aae812a492cc9edbdbbe4f91",
+            "size": 11599070,
+            "url": "https://github.com/tetheron/tetheron/releases/download/v0.6.0/tether-0.6.0-linux-x86_64.tar.gz"
+          }
         ],
-        "last_commit": null,
+        "last_commit": "2026-12-15T07:18:32Z",
         "media": {
           "icon": {
             "height": 96,
@@ -3600,18 +4425,10 @@
             }
           ]
         },
-        "problems": [
-          "Repository check failed: https://api.github.com/repos/tetheron/tetheron: status code 403",
-          "Latest commit could not be read",
-          "Latest stable release could not be read: https://api.github.com/repos/tetheron/tetheron/releases/latest: status code 403",
-          "Install choice 1: pattern matched 0 assets",
-          "Install choice 2: pattern matched 0 assets",
-          "Install choice 3: pattern matched 0 assets",
-          "Checksum file SHA256SUMS is missing from latest release"
-        ],
-        "released": null,
-        "stars": null,
-        "version": null
+        "problems": [],
+        "released": "2026-12-15T06:27:54Z",
+        "stars": 225,
+        "version": "v0.6.0"
       }
     },
     {
@@ -3748,24 +4565,100 @@
         }
       },
       "live": {
-        "checksum_file": null,
+        "checksum_file": {
+          "algorithm": "sha256",
+          "name": "SHA256SUMS.txt",
+          "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/SHA256SUMS.txt"
+        },
         "installs": [
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
+          {
+            "checksum": null,
+            "name": "wordcraft-0.21.0-linux-x86_64.AppImage",
+            "sha256": "caeeab2eb38eb289b556670c565f792bad98ffe587dba045f7a7c281e107f863",
+            "size": 161446392,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-x86_64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "wordcraft-0.21.0-linux-aarch64.AppImage",
+            "sha256": "d8df0903a28a71ac8260f712908998e56fa4bd04879fdb6e0ab09e63e6ddea80",
+            "size": 155564552,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-aarch64.AppImage"
+          },
+          {
+            "checksum": null,
+            "name": "wordcraft-0.21.0-linux-x86_64.flatpak",
+            "sha256": "333a50c7ddff0d8db76d0c0ef2b9001da1fa2296f3a8e1ed1d27f02c40d613c0",
+            "size": 112207704,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-x86_64.flatpak"
+          },
+          {
+            "checksum": null,
+            "name": "wordcraft-0.21.0-linux-aarch64.flatpak",
+            "sha256": "4688258aec5609a78a6bc4eb30c8e68ed61e5b55ef132c5d229d512c36731b83",
+            "size": 105262088,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-aarch64.flatpak"
+          },
+          {
+            "checksum": null,
+            "name": "wordcraft-0.21.0-linux-x86_64.deb",
+            "sha256": "139cc656e75fb1a4c945dece297877d0c24c09138f58e58a0431965ff4b7b356",
+            "size": 176692880,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-x86_64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "wordcraft-0.21.0-linux-aarch64.deb",
+            "sha256": "177524477194e1e3fdde9e864fc120e6a65eee06c33d57f67c85374c37db8722",
+            "size": 172255064,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-aarch64.deb"
+          },
+          {
+            "checksum": null,
+            "name": "wordcraft-0.21.0-linux-x86_64.rpm",
+            "sha256": "22d21da8b060895dd7b4a7a5cf40b3623deb640cad8a1a650dfbc3542e83fa01",
+            "size": 175685852,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-x86_64.rpm"
+          },
+          {
+            "checksum": null,
+            "name": "wordcraft-0.21.0-linux-aarch64.rpm",
+            "sha256": "5546724330e0ab276282188aae0997ee86083d0d1898ca388ab3704a01376543",
+            "size": 170967375,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-aarch64.rpm"
+          },
+          {
+            "checksum": null,
+            "name": "wordcraft-0.21.0-linux-x86_64.pkg.tar.zst",
+            "sha256": "edea556d550011eb797d36a8bd8b2ae3eb1f444416622b70df1c6c70e621f7d3",
+            "size": 121104216,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-x86_64.pkg.tar.zst"
+          },
+          {
+            "checksum": null,
+            "name": "wordcraft-0.21.0-linux-aarch64.pkg.tar.zst",
+            "sha256": "7425c547c180ed313ce99174af23ce9bc7e90faa1ea692058b8e7f1b8a7c34aa",
+            "size": 117284707,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-aarch64.pkg.tar.zst"
+          },
+          {
+            "checksum": null,
+            "name": "wordcraft-0.21.0-linux-x86_64.tar.gz",
+            "sha256": "c2528a92a18eed37bd19439323cf86fb67d05088b5c9ef925a5105c2e9b5dde7",
+            "size": 173578039,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-x86_64.tar.gz"
+          },
+          {
+            "checksum": null,
+            "name": "wordcraft-0.21.0-linux-aarch64.tar.gz",
+            "sha256": "ccc5fe7b0b705c13dd7ab136f16a62689f58a7abbd85f3f98da9735488b3b0be",
+            "size": 167189607,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-aarch64.tar.gz"
+          },
           null,
           null
         ],
-        "last_commit": null,
+        "last_commit": "2026-12-17T04:54:37Z",
         "media": {
           "icon": {
             "height": 96,
@@ -3813,30 +4706,13 @@
             }
           ]
         },
-        "problems": [
-          "Repository check failed: https://api.github.com/repos/storytold/wordcraft: status code 403",
-          "Latest commit could not be read",
-          "Latest stable release could not be read: https://api.github.com/repos/storytold/wordcraft/releases/latest: status code 403",
-          "Install choice 1: pattern matched 0 assets",
-          "Install choice 2: pattern matched 0 assets",
-          "Install choice 3: pattern matched 0 assets",
-          "Install choice 4: pattern matched 0 assets",
-          "Install choice 5: pattern matched 0 assets",
-          "Install choice 6: pattern matched 0 assets",
-          "Install choice 7: pattern matched 0 assets",
-          "Install choice 8: pattern matched 0 assets",
-          "Install choice 9: pattern matched 0 assets",
-          "Install choice 10: pattern matched 0 assets",
-          "Install choice 11: pattern matched 0 assets",
-          "Install choice 12: pattern matched 0 assets",
-          "Checksum file SHA256SUMS.txt is missing from latest release"
-        ],
-        "released": null,
-        "stars": null,
-        "version": null
+        "problems": [],
+        "released": "2026-12-09T14:37:43Z",
+        "stars": 19417,
+        "version": "v0.21.0"
       }
     }
   ],
-  "generated_at": "2026-12-17T17:18:39.674530446+00:00",
+  "generated_at": "2026-12-17T17:38:51.735110634+00:00",
   "schema_version": 1
 }

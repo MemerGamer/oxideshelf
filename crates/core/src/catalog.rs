@@ -1,7 +1,7 @@
 use crate::{AppId, AppState, Entry, ManualChoice, Offer, Snapshot};
 use oxideshelf_catalog::{App, InstallKind};
 use serde_json::Value;
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 
 pub(crate) const MAX_CATALOG_BYTES: usize = 4 * 1024 * 1024;
 
@@ -65,133 +65,20 @@ impl Catalog {
             .get("apps")
             .and_then(Value::as_array)
             .ok_or("The catalog has no app list")?;
-        let mut apps = Vec::with_capacity(rows.len());
-        for row in rows {
-            let raw = row
-                .get("catalog")
-                .ok_or("A catalog entry is missing its record")?;
-            let app: App = serde_json::from_value(raw.clone())
-                .map_err(|_| "A catalog entry has invalid fields")?;
-            oxideshelf_catalog::validate(&app, &app.id)?;
-            for install in &app.install {
-                if matches!(install.kind, InstallKind::Aur | InstallKind::Flathub) {
-                    let package = install.package.as_deref().unwrap_or_default();
-                    let valid = if install.kind == InstallKind::Aur {
-                        !package.is_empty()
-                            && package
-                                .bytes()
-                                .all(|c| c.is_ascii_alphanumeric() || b"@._+-".contains(&c))
-                    } else {
-                        !package.is_empty()
-                            && package
-                                .bytes()
-                                .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
-                    };
-                    if !valid {
-                        return Err("The catalog contains an invalid package id".into());
-                    }
-                }
-            }
-            let id = AppId(app.id.clone());
-            if !id.is_valid() || apps.iter().any(|entry: &CatalogApp| entry.app.id == app.id) {
-                return Err("The catalog contains an invalid or repeated app id".into());
-            }
-            let live = row
-                .get("live")
-                .ok_or("A catalog entry is missing release facts")?;
-            let installs = live
-                .get("installs")
-                .and_then(Value::as_array)
-                .ok_or("Release install facts are invalid")?;
-            if installs.len() != app.install.len() {
-                return Err("Release install facts do not match the install choices".into());
-            }
-            let mut assets = Vec::with_capacity(installs.len());
-            for item in installs {
-                if item.is_null() {
-                    assets.push(None);
-                    continue;
-                }
-                let size = item
-                    .get("size")
-                    .and_then(Value::as_u64)
-                    .ok_or("A release file has an invalid size")?;
-                if size == 0 {
-                    return Err("A release file has an invalid size".into());
-                }
-                assets.push(Some(ReleaseAsset {
-                    name: item
-                        .get("name")
-                        .and_then(Value::as_str)
-                        .ok_or("A release file has no name")?
-                        .to_owned(),
-                    url: item
-                        .get("url")
-                        .and_then(Value::as_str)
-                        .ok_or("A release file has no address")?
-                        .to_owned(),
-                    size,
-                    sha256: item
-                        .get("sha256")
-                        .and_then(Value::as_str)
-                        .map(str::to_owned),
-                    checksum_url: item
-                        .get("checksum")
-                        .and_then(|v| v.get("url"))
-                        .and_then(Value::as_str)
-                        .map(str::to_owned),
-                    checksum_algorithm: item
-                        .get("checksum")
-                        .and_then(|v| v.get("algorithm"))
-                        .and_then(Value::as_str)
-                        .map(str::to_owned),
-                }));
-            }
-            apps.push(CatalogApp {
-                app,
-                version: live
-                    .get("version")
-                    .and_then(Value::as_str)
-                    .map(str::to_owned),
-                released: live
-                    .get("released")
-                    .and_then(Value::as_str)
-                    .map(str::to_owned),
-                stars: live.get("stars").and_then(Value::as_u64),
-                problems: live
-                    .get("problems")
-                    .and_then(Value::as_array)
-                    .map(|p| {
-                        p.iter()
-                            .filter_map(Value::as_str)
-                            .map(str::to_owned)
-                            .collect()
-                    })
-                    .unwrap_or_default(),
-                assets,
-                icon: None,
-                screenshots: Vec::new(),
-            });
-            let media = live.get("media");
-            let entry = apps.last_mut().expect("entry just inserted");
-            if let Some(media) = media {
-                if let Some(value) = media.get("icon") {
-                    match parse_picture(value, false) {
-                        Ok(picture) => entry.icon = Some(picture),
-                        Err(()) => entry.problems.push("The catalog icon needs a check".into()),
-                    }
-                }
-                if let Some(values) = media.get("screenshots").and_then(Value::as_array) {
-                    for value in values.iter().take(100) {
-                        match parse_picture(value, true) {
-                            Ok(picture) => entry.screenshots.push(picture),
-                            Err(()) => entry
-                                .problems
-                                .push("A catalog screenshot needs a check".into()),
-                        }
-                    }
-                }
-            }
+        let candidates = rows
+            .iter()
+            .filter_map(|row| parse_app(row).ok())
+            .collect::<Vec<_>>();
+        let mut id_counts = BTreeMap::<String, usize>::new();
+        for candidate in &candidates {
+            *id_counts.entry(candidate.app.id.clone()).or_default() += 1;
+        }
+        let apps = candidates
+            .into_iter()
+            .filter(|candidate| id_counts.get(&candidate.app.id) == Some(&1))
+            .collect::<Vec<_>>();
+        if apps.is_empty() {
+            return Err("The catalog has no valid app entries".into());
         }
         Ok(Self { generated_at, apps })
     }
@@ -287,6 +174,290 @@ impl Catalog {
         Snapshot {
             entries,
             generated_at: self.generated_at.clone(),
+        }
+    }
+}
+
+fn parse_app(row: &Value) -> Result<CatalogApp, String> {
+    let mut catalog = row
+        .get("catalog")
+        .cloned()
+        .ok_or("A catalog entry is missing its record")?;
+    let mut live = row
+        .get("live")
+        .cloned()
+        .ok_or("A catalog entry is missing release facts")?;
+    let choices = catalog
+        .get("install")
+        .and_then(Value::as_array)
+        .ok_or("Catalog install choices are invalid")?;
+    let release_facts = live
+        .get("installs")
+        .and_then(Value::as_array)
+        .ok_or("Release install facts are invalid")?;
+    if choices.len() != release_facts.len() {
+        return Err("Release install facts do not match the install choices".into());
+    }
+
+    let mut kept_choices = Vec::with_capacity(choices.len());
+    let mut kept_facts = Vec::with_capacity(release_facts.len());
+    for (choice, fact) in choices.iter().zip(release_facts) {
+        let kind = choice
+            .get("kind")
+            .and_then(Value::as_str)
+            .ok_or("An install choice has no kind")?;
+        if !known_install_kind(kind) {
+            continue;
+        }
+        let arch = choice
+            .get("arch")
+            .and_then(Value::as_str)
+            .ok_or("An install choice has no architecture")?;
+        if !known_arch(arch) {
+            continue;
+        }
+        let mut choice = choice.clone();
+        keep_only(&mut choice, &["kind", "arch", "asset", "package"]);
+        let mut fact = fact.clone();
+        clean_release_fact(&mut fact);
+        kept_choices.push(choice);
+        kept_facts.push(fact);
+    }
+    catalog["install"] = Value::Array(kept_choices);
+    live["installs"] = Value::Array(kept_facts);
+    clean_catalog(&mut catalog);
+    clean_live(&mut live);
+
+    let app: App = serde_json::from_value(catalog)
+        .map_err(|_| "A catalog entry has invalid fields".to_string())?;
+    oxideshelf_catalog::validate(&app, &app.id).map_err(|_| "A catalog entry is invalid")?;
+    let id = AppId(app.id.clone());
+    if !id.is_valid() {
+        return Err("A catalog entry has an invalid app id".into());
+    }
+    for install in &app.install {
+        if matches!(install.kind, InstallKind::Aur | InstallKind::Flathub) {
+            let package = install.package.as_deref().unwrap_or_default();
+            let valid = if install.kind == InstallKind::Aur {
+                !package.is_empty()
+                    && package
+                        .bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || b"@._+-".contains(&c))
+            } else {
+                !package.is_empty()
+                    && package
+                        .bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
+            };
+            if !valid {
+                return Err("A catalog entry has an invalid package id".into());
+            }
+        }
+    }
+
+    let installs = live
+        .get("installs")
+        .and_then(Value::as_array)
+        .ok_or("Release install facts are invalid")?;
+    let mut assets = Vec::with_capacity(installs.len());
+    for item in installs {
+        if item.is_null() {
+            assets.push(None);
+            continue;
+        }
+        let size = item
+            .get("size")
+            .and_then(Value::as_u64)
+            .filter(|size| *size > 0)
+            .ok_or("A release file has an invalid size")?;
+        assets.push(Some(ReleaseAsset {
+            name: item
+                .get("name")
+                .and_then(Value::as_str)
+                .ok_or("A release file has no name")?
+                .to_owned(),
+            url: item
+                .get("url")
+                .and_then(Value::as_str)
+                .ok_or("A release file has no address")?
+                .to_owned(),
+            size,
+            sha256: item
+                .get("sha256")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+            checksum_url: item
+                .get("checksum")
+                .and_then(|v| v.get("url"))
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+            checksum_algorithm: item
+                .get("checksum")
+                .and_then(|v| v.get("algorithm"))
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+        }));
+    }
+
+    let mut entry = CatalogApp {
+        app,
+        version: live
+            .get("version")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+        released: live
+            .get("released")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+        stars: live.get("stars").and_then(Value::as_u64),
+        problems: live
+            .get("problems")
+            .and_then(Value::as_array)
+            .map(|p| {
+                p.iter()
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned)
+                    .collect()
+            })
+            .unwrap_or_default(),
+        assets,
+        icon: None,
+        screenshots: Vec::new(),
+    };
+    if let Some(media) = live.get("media") {
+        let media = media
+            .as_object()
+            .ok_or("A catalog entry has invalid picture data")?;
+        if let Some(value) = media.get("icon").filter(|value| !value.is_null()) {
+            entry.icon = Some(
+                parse_picture(value, false).map_err(|_| "A catalog entry has an unsafe icon")?,
+            );
+        }
+        if let Some(value) = media.get("screenshots") {
+            let values = value
+                .as_array()
+                .ok_or("A catalog entry has invalid screenshot data")?;
+            for value in values.iter().take(100) {
+                entry.screenshots.push(
+                    parse_picture(value, true)
+                        .map_err(|_| "A catalog entry has an unsafe screenshot")?,
+                );
+            }
+        }
+    }
+    Ok(entry)
+}
+
+fn known_install_kind(kind: &str) -> bool {
+    matches!(
+        kind,
+        "appimage"
+            | "flatpak-bundle"
+            | "deb"
+            | "rpm"
+            | "arch-package"
+            | "tarball"
+            | "aur"
+            | "flathub"
+    )
+}
+
+fn known_arch(arch: &str) -> bool {
+    matches!(arch, "x86_64" | "aarch64" | "any")
+}
+
+fn keep_only(value: &mut Value, fields: &[&str]) {
+    if let Some(object) = value.as_object_mut() {
+        object.retain(|field, _| fields.contains(&field.as_str()));
+    }
+}
+
+fn clean_catalog(catalog: &mut Value) {
+    keep_only(
+        catalog,
+        &[
+            "id",
+            "name",
+            "replaces",
+            "category",
+            "summary",
+            "repo",
+            "homepage",
+            "license",
+            "status",
+            "status_reason",
+            "account",
+            "caveats",
+            "checked",
+            "verify",
+            "install",
+            "media",
+        ],
+    );
+    if let Some(verify) = catalog.get_mut("verify") {
+        keep_only(verify, &["checksums", "signature", "signature_note"]);
+    }
+    if let Some(installs) = catalog.get_mut("install").and_then(Value::as_array_mut) {
+        for install in installs {
+            keep_only(install, &["kind", "arch", "asset", "package"]);
+        }
+    }
+    if let Some(media) = catalog.get_mut("media") {
+        keep_only(media, &["commit", "icon", "screenshots"]);
+        if let Some(screenshots) = media.get_mut("screenshots").and_then(Value::as_array_mut) {
+            for screenshot in screenshots {
+                keep_only(screenshot, &["path", "alt", "frame"]);
+            }
+        }
+    }
+}
+
+fn clean_release_fact(fact: &mut Value) {
+    if fact.is_null() {
+        return;
+    }
+    keep_only(fact, &["name", "url", "size", "sha256", "checksum"]);
+    if let Some(checksum) = fact.get_mut("checksum") {
+        keep_only(checksum, &["name", "url", "algorithm"]);
+    }
+}
+
+fn clean_live(live: &mut Value) {
+    keep_only(
+        live,
+        &[
+            "stars",
+            "version",
+            "released",
+            "last_commit",
+            "installs",
+            "checksum_file",
+            "problems",
+            "media",
+        ],
+    );
+    if let Some(checksum_file) = live.get_mut("checksum_file") {
+        keep_only(checksum_file, &["algorithm", "name", "url"]);
+    }
+    if let Some(installs) = live.get_mut("installs").and_then(Value::as_array_mut) {
+        for fact in installs {
+            clean_release_fact(fact);
+        }
+    }
+    if let Some(media) = live.get_mut("media") {
+        keep_only(media, &["icon", "screenshots"]);
+        if let Some(icon) = media.get_mut("icon") {
+            keep_only(icon, &["path", "width", "height", "sha256", "size"]);
+        }
+        if let Some(screenshots) = media.get_mut("screenshots").and_then(Value::as_array_mut) {
+            for screenshot in screenshots {
+                keep_only(
+                    screenshot,
+                    &[
+                        "path", "width", "height", "sha256", "size", "alt", "source", "frame",
+                    ],
+                );
+            }
         }
     }
 }

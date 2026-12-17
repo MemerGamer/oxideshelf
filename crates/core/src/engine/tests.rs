@@ -173,6 +173,122 @@ fn rule_01_catalog_schema_and_bad_refresh_do_not_replace_good_cache() {
 }
 
 #[test]
+fn catalog_ignores_unknown_catalog_and_live_fields() {
+    let mut value: serde_json::Value = serde_json::from_slice(&fixture_json()).unwrap();
+    value["apps"][0]["catalog"]["other_systems"] = serde_json::json!([
+        {"os":"windows","downloads":[{"url":"https://example.org/app.exe"}]}
+    ]);
+    value["apps"][0]["catalog"]["future_catalog_field"] = serde_json::json!({"nested":true});
+    value["apps"][0]["catalog"]["verify"]["future_verify_field"] = true.into();
+    value["apps"][0]["catalog"]["install"][0]["future_install_field"] = "ignored".into();
+    value["apps"][0]["catalog"]["media"] = serde_json::json!({
+        "commit":"a".repeat(40),
+        "icon":null,
+        "future_media_field":true,
+        "screenshots":[{
+            "path":"docs/demo.gif",
+            "alt":"A sample animation frame.",
+            "frame":0,
+            "future_screenshot_field":"ignored"
+        }]
+    });
+    value["apps"][0]["live"]["future_live_field"] = serde_json::json!([1, 2, 3]);
+    value["apps"][0]["live"]["installs"][0]["future_asset_field"] = "ignored".into();
+    value["apps"][0]["live"]["media"] = serde_json::json!({
+        "icon":null,
+        "screenshots":[{
+            "path":"media/sample/shot.png",
+            "sha256":"a".repeat(64),
+            "size":10,
+            "width":96,
+            "height":96,
+            "alt":"A sample window.",
+            "frame":0,
+            "future_picture_field":true
+        }]
+    });
+
+    let parsed = Catalog::parse(&serde_json::to_vec(&value).unwrap()).unwrap();
+    assert_eq!(parsed.apps.len(), 1);
+    assert_eq!(
+        parsed.apps[0].app.media.as_ref().unwrap().screenshots[0].frame,
+        Some(0)
+    );
+    assert_eq!(parsed.apps[0].screenshots.len(), 1);
+}
+
+#[test]
+fn catalog_drops_unknown_install_kinds_and_arches_with_matching_live_facts() {
+    let mut value: serde_json::Value = serde_json::from_slice(&fixture_json()).unwrap();
+    let first_choice = value["apps"][0]["catalog"]["install"][0].clone();
+    let first_fact = value["apps"][0]["live"]["installs"][0].clone();
+    value["apps"][0]["catalog"]["install"] = serde_json::json!([
+        first_choice,
+        {"kind":"nix-package","arch":"x86_64","asset":"^sample-nix$","package":null},
+        {"kind":"deb","arch":"x86_64","asset":"^sample_[0-9.]+_amd64\\.deb$","package":null},
+        {"kind":"rpm","arch":"riscv64","asset":"^sample-[0-9.]+\\.rpm$","package":null}
+    ]);
+    value["apps"][0]["live"]["installs"] = serde_json::json!([
+        first_fact,
+        {"size":0},
+        {
+            "name":"sample_1_amd64.deb",
+            "url":"https://github.com/example/sample/releases/download/v1/sample_1_amd64.deb",
+            "size":22,
+            "sha256":null,
+            "checksum":null
+        },
+        {"size":0}
+    ]);
+
+    let parsed = Catalog::parse(&serde_json::to_vec(&value).unwrap()).unwrap();
+    assert_eq!(parsed.apps.len(), 1);
+    assert_eq!(parsed.apps[0].app.install.len(), 2);
+    assert_eq!(parsed.apps[0].assets.len(), 2);
+    assert_eq!(
+        parsed.apps[0].assets[1].as_ref().unwrap().name,
+        "sample_1_amd64.deb"
+    );
+}
+
+#[test]
+fn catalog_skips_an_invalid_entry_and_keeps_valid_entries() {
+    let mut value: serde_json::Value = serde_json::from_slice(&fixture_json()).unwrap();
+    let good = value["apps"][0].clone();
+    let mut invalid = good.clone();
+    invalid["catalog"]["id"] = "../escape".into();
+    let mut second_good = good.clone();
+    second_good["catalog"]["id"] = "sample-two".into();
+    second_good["catalog"]["name"] = "Sample Two".into();
+    value["apps"] = serde_json::json!([invalid.clone(), good, second_good]);
+
+    let parsed = Catalog::parse(&serde_json::to_vec(&value).unwrap()).unwrap();
+    assert_eq!(parsed.apps.len(), 2);
+    assert_eq!(parsed.apps[0].app.id, "sample");
+    assert_eq!(parsed.apps[1].app.id, "sample-two");
+
+    value["apps"] = serde_json::json!([invalid]);
+    assert!(Catalog::parse(&serde_json::to_vec(&value).unwrap()).is_err());
+}
+
+#[test]
+fn built_in_snapshot_bundles_every_published_icon_for_the_first_frame() {
+    let catalog = Catalog::parse(include_bytes!("../../assets/catalog.json")).unwrap();
+    let temp = tempfile::tempdir().unwrap();
+    let icons = media::load_icons(temp.path(), &catalog);
+    let expected = catalog.apps.iter().filter(|app| app.icon.is_some()).count();
+    assert!(expected > 0);
+    assert_eq!(icons.len(), expected);
+
+    let snapshot = catalog.snapshot(&BTreeMap::new(), &BTreeMap::new(), &icons);
+    for (app, entry) in catalog.apps.iter().zip(snapshot.entries) {
+        if app.icon.is_some() {
+            assert!(entry.icon.is_some(), "{} has no built-in icon", app.app.id);
+        }
+    }
+}
+
+#[test]
 fn rule_02_redirects_cannot_leave_the_allowed_hosts() {
     let (origin, server) = serve(http_response(
         "302 Found",
@@ -560,12 +676,7 @@ fn progress_is_coalesced_to_ten_events_per_second() {
 fn catalog_picture_paths_are_safe_when_media_is_present() {
     let mut value: serde_json::Value = serde_json::from_slice(&fixture_json()).unwrap();
     value["apps"][0]["live"]["media"] = serde_json::json!({"icon":{"path":"media/../escape.png","sha256":"a".repeat(64),"size":10,"width":96,"height":96},"screenshots":[]});
-    let parsed = Catalog::parse(&serde_json::to_vec(&value).unwrap()).unwrap();
-    assert!(parsed.apps[0].icon.is_none());
-    assert!(parsed.apps[0]
-        .problems
-        .iter()
-        .any(|problem| problem.contains("icon")));
+    assert!(Catalog::parse(&serde_json::to_vec(&value).unwrap()).is_err());
 }
 
 #[test]
