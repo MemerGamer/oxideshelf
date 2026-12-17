@@ -1,0 +1,25 @@
+id = "ms-todo"
+name = "ms-todo"
+replaces = ["Microsoft To Do"]
+category = "office"
+summary = "Local-first terminal and CLI client in Rust for syncing with Microsoft To Do."
+repo = "planetaryescape/ms-todo"
+license = "MIT OR Apache-2.0"
+status = "early"
+status_reason = "Pre-1.0 v0.1.42 provides an offline-capable TUI and CLI while noting Microsoft Graph To Do API limits in the README."
+account = "required"
+caveats = [
+  "Unofficial: uses Microsoft Graph To Do APIs, which cannot expose native list groups or preserve My Day order from official apps.",
+  "Requires a Microsoft account; building from source requires your own Entra app ID.",
+  "Publishes a per-archive .sha256 sidecar rather than a combined checksums file.",
+]
+checked = 2026-12-17
+
+[verify]
+signature = "none"
+signature_note = ""
+
+[[install]]
+kind = "tarball"
+arch = "x86_64"
+asset = '^ms-todo-v[0-9.]+-linux-x86_64\.tar\.gz$'

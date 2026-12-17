@@ -1,0 +1,40 @@
+id = "onenote-viewer"
+name = "OneNote Viewer"
+replaces = ["Microsoft OneNote"]
+category = "notes"
+summary = "Native Linux viewer and search tool for local Microsoft OneNote notebooks and .onepkg archives."
+repo = "emsi/OneNoteViewer"
+license = "GPL-3.0-or-later"
+status = "early"
+status_reason = "The README states two missing capabilities block a 1.0 release at v0.4.0 and marks ARM64 builds as experimental/beta."
+account = "none"
+caveats = [
+  "Read-only viewer for local OneNote notebooks; editing and Microsoft account sync are not supported.",
+  "ARM64 Linux packages are marked experimental/beta in the README.",
+]
+checked = 2026-12-17
+
+[verify]
+checksums = "SHA256SUMS"
+signature = "none"
+signature_note = ""
+
+[[install]]
+kind = "flatpak-bundle"
+arch = "x86_64"
+asset = '^OneNoteViewer-[0-9.]+-linux-x86_64\.flatpak$'
+
+[[install]]
+kind = "flatpak-bundle"
+arch = "aarch64"
+asset = '^OneNoteViewer-[0-9.]+-linux-aarch64\.flatpak$'
+
+[[install]]
+kind = "appimage"
+arch = "x86_64"
+asset = '^OneNoteViewer-[0-9.]+-x86_64\.AppImage$'
+
+[[install]]
+kind = "appimage"
+arch = "aarch64"
+asset = '^OneNoteViewer-[0-9.]+-aarch64\.AppImage$'

@@ -1,0 +1,30 @@
+id = "datacraft"
+name = "DataCraft"
+replaces = ["Microsoft Access"]
+category = "office"
+summary = "Clean-room Microsoft Access alternative in Rust for .mdb, .accdb, SQLite, and CSV databases."
+repo = "RealRauch/datacraft"
+license = "MIT OR Apache-2.0"
+status = "early"
+status_reason = "The README states DataCraft is pre-1.0 at v0.2.4 and warns users to expect breaking changes."
+account = "none"
+caveats = [
+  "Pre-1.0 software: expect breaking changes.",
+  "Jet3 .mdb files, native saved queries, macros, and VBA are read-only.",
+]
+checked = 2026-12-17
+
+[verify]
+checksums = "checksums-sha256.txt"
+signature = "none"
+signature_note = ""
+
+[[install]]
+kind = "appimage"
+arch = "x86_64"
+asset = '^datacraft-[0-9.]+-x86_64\.AppImage$'
+
+[[install]]
+kind = "tarball"
+arch = "x86_64"
+asset = '^datacraft-[0-9.]+-x86_64-unknown-linux-gnu\.tar\.gz$'

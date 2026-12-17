@@ -1,0 +1,35 @@
+id = "tetheron"
+name = "Tetheron"
+replaces = ["Microsoft Phone Link"]
+category = "system"
+summary = "Local-network Android-to-Linux desktop companion in Rust offering Phone Link workflows."
+repo = "tetheron/tetheron"
+homepage = "https://tetheron.github.io/tetheron/"
+license = "GPL-3.0-or-later"
+status = "early"
+status_reason = "Pre-1.0 v0.6.0 ships Linux and Android releases while listing remaining features under Later in the README."
+account = "none"
+caveats = [
+  "Requires Tetheron's companion Android app rather than Microsoft Link to Windows, and needs one-time adb setup for screen mirroring.",
+]
+checked = 2026-12-17
+
+[verify]
+checksums = "SHA256SUMS"
+signature = "none"
+signature_note = ""
+
+[[install]]
+kind = "appimage"
+arch = "x86_64"
+asset = '^Tetheron-[0-9.]+-x86_64\.AppImage$'
+
+[[install]]
+kind = "deb"
+arch = "x86_64"
+asset = '^tether_[0-9.]+-1_amd64\.deb$'
+
+[[install]]
+kind = "tarball"
+arch = "x86_64"
+asset = '^tether-[0-9.]+-linux-x86_64\.tar\.gz$'

@@ -1,0 +1,46 @@
+id = "ost"
+name = "OST"
+replaces = ["Microsoft Teams"]
+category = "chat"
+summary = "Native Linux desktop and terminal client for Microsoft Teams built with Rust and Qt Quick."
+repo = "RandyNorthrup/ost"
+homepage = "https://github.com/RandyNorthrup/ost/wiki"
+license = "MIT"
+status = "early"
+status_reason = "Pre-1.0 v0.6.0 desktop and terminal clients implement chat, channels, calls, calendar, and files under active development."
+account = "required"
+caveats = [
+  "Unofficial: uses Microsoft Teams web and calling endpoints, which can change without notice.",
+  "Requires a Microsoft work, school, or personal account.",
+]
+checked = 2026-12-17
+
+[verify]
+checksums = "SHA256SUMS"
+signature = "other"
+signature_note = "ML-DSA-87 signature SHA512SUMS.mldsa87.sig over SHA512SUMS; public key in keys/ost-release-mldsa87.pub.pem and ost-release-mldsa87.pub.pem on each release."
+
+[[install]]
+kind = "appimage"
+arch = "x86_64"
+asset = '^OST-[0-9.]+-x86_64\.AppImage$'
+
+[[install]]
+kind = "flatpak-bundle"
+arch = "x86_64"
+asset = '^OST-[0-9.]+-x86_64\.flatpak$'
+
+[[install]]
+kind = "tarball"
+arch = "x86_64"
+asset = '^ost-[0-9.]+-linux-x86_64\.tar\.gz$'
+
+[[install]]
+kind = "deb"
+arch = "x86_64"
+asset = '^ost-desktop_[0-9.]+-1\.ubuntu26\.04_amd64\.deb$'
+
+[[install]]
+kind = "rpm"
+arch = "x86_64"
+asset = '^ost-desktop-[0-9.]+-1\.fc45\.x86_64\.rpm$'

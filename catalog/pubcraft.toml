@@ -1,0 +1,80 @@
+id = "pubcraft"
+name = "Pubcraft"
+replaces = ["Microsoft Publisher"]
+category = "office"
+summary = "Desktop publishing app in Rust built with egui that imports Microsoft Publisher .pub files."
+repo = "AlienTechSoftware/Pubcraft"
+license = "MIT OR Apache-2.0"
+status = "early"
+status_reason = "The v0.1.2 release notes state it is an automated nightly build and that Pubcraft is not finished."
+account = "none"
+caveats = [
+  "Automated nightly build: unfinished features are tracked in docs/gaps.md.",
+  "Opens .pub files with partial coverage and saves in its own .pubx format.",
+]
+checked = 2026-12-17
+
+[verify]
+checksums = "SHA256SUMS.txt"
+signature = "none"
+signature_note = ""
+
+[[install]]
+kind = "appimage"
+arch = "x86_64"
+asset = '^pubcraft-[0-9.]+-linux-x86_64\.AppImage$'
+
+[[install]]
+kind = "appimage"
+arch = "aarch64"
+asset = '^pubcraft-[0-9.]+-linux-aarch64\.AppImage$'
+
+[[install]]
+kind = "flatpak-bundle"
+arch = "x86_64"
+asset = '^pubcraft-[0-9.]+-linux-x86_64\.flatpak$'
+
+[[install]]
+kind = "flatpak-bundle"
+arch = "aarch64"
+asset = '^pubcraft-[0-9.]+-linux-aarch64\.flatpak$'
+
+[[install]]
+kind = "deb"
+arch = "x86_64"
+asset = '^pubcraft-[0-9.]+-linux-x86_64\.deb$'
+
+[[install]]
+kind = "deb"
+arch = "aarch64"
+asset = '^pubcraft-[0-9.]+-linux-aarch64\.deb$'
+
+[[install]]
+kind = "rpm"
+arch = "x86_64"
+asset = '^pubcraft-[0-9.]+-linux-x86_64\.rpm$'
+
+[[install]]
+kind = "rpm"
+arch = "aarch64"
+asset = '^pubcraft-[0-9.]+-linux-aarch64\.rpm$'
+
+[[install]]
+kind = "arch-package"
+arch = "x86_64"
+asset = '^pubcraft-[0-9.]+-linux-x86_64\.pkg\.tar\.zst$'
+
+[[install]]
+kind = "arch-package"
+arch = "aarch64"
+asset = '^pubcraft-[0-9.]+-linux-aarch64\.pkg\.tar\.zst$'
+
+[[install]]
+kind = "tarball"
+arch = "x86_64"
+asset = '^pubcraft-[0-9.]+-linux-x86_64\.tar\.gz$'
+
+[[install]]
+kind = "tarball"
+arch = "aarch64"
+asset = '^pubcraft-[0-9.]+-linux-aarch64\.tar\.gz$'

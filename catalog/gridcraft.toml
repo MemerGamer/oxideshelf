@@ -1,0 +1,89 @@
+id = "gridcraft"
+name = "GridCraft"
+replaces = ["Microsoft Excel"]
+category = "office"
+summary = "Clean-room spreadsheet application in Rust with ribbon controls, formulas, and charts."
+repo = "storytold/gridcraft"
+license = "MIT OR Apache-2.0"
+status = "early"
+status_reason = "The README explicitly states GridCraft is in alpha at v0.20.0 with depth, fidelity, and file compatibility still expanding."
+account = "none"
+caveats = [
+  "Alpha software: formula, chart, and Excel file compatibility are not yet complete.",
+]
+checked = 2026-12-17
+
+[verify]
+checksums = "SHA256SUMS.txt"
+signature = "gpg"
+signature_note = "Detached GPG signature SHA256SUMS.txt.asc; public key attached to each release as release-signing-key.asc."
+
+[[install]]
+kind = "appimage"
+arch = "x86_64"
+asset = '^gridcraft-[0-9.]+-linux-x86_64\.AppImage$'
+
+[[install]]
+kind = "appimage"
+arch = "aarch64"
+asset = '^gridcraft-[0-9.]+-linux-aarch64\.AppImage$'
+
+[[install]]
+kind = "flatpak-bundle"
+arch = "x86_64"
+asset = '^gridcraft-[0-9.]+-linux-x86_64\.flatpak$'
+
+[[install]]
+kind = "flatpak-bundle"
+arch = "aarch64"
+asset = '^gridcraft-[0-9.]+-linux-aarch64\.flatpak$'
+
+[[install]]
+kind = "deb"
+arch = "x86_64"
+asset = '^gridcraft-[0-9.]+-linux-x86_64\.deb$'
+
+[[install]]
+kind = "deb"
+arch = "aarch64"
+asset = '^gridcraft-[0-9.]+-linux-aarch64\.deb$'
+
+[[install]]
+kind = "rpm"
+arch = "x86_64"
+asset = '^gridcraft-[0-9.]+-linux-x86_64\.rpm$'
+
+[[install]]
+kind = "rpm"
+arch = "aarch64"
+asset = '^gridcraft-[0-9.]+-linux-aarch64\.rpm$'
+
+[[install]]
+kind = "arch-package"
+arch = "x86_64"
+asset = '^gridcraft-[0-9.]+-linux-x86_64\.pkg\.tar\.zst$'
+
+[[install]]
+kind = "arch-package"
+arch = "aarch64"
+asset = '^gridcraft-[0-9.]+-linux-aarch64\.pkg\.tar\.zst$'
+
+[[install]]
+kind = "tarball"
+arch = "x86_64"
+asset = '^gridcraft-[0-9.]+-linux-x86_64\.tar\.gz$'
+
+[[install]]
+kind = "tarball"
+arch = "aarch64"
+asset = '^gridcraft-[0-9.]+-linux-aarch64\.tar\.gz$'
+
+[[install]]
+kind = "aur"
+arch = "any"
+package = "gridcraft-bin"
+
+[[install]]
+kind = "aur"
+arch = "any"
+package = "gridcraft"
