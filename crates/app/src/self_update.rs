@@ -421,6 +421,7 @@ mod tests {
         assert_eq!(load_dismissed(&path), None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn dismissal_is_written_through_a_symlink_to_a_file() {
         let dir = tempfile::tempdir().unwrap();
@@ -436,6 +437,7 @@ mod tests {
         assert_eq!(fs::read_to_string(&real).unwrap(), "0.1.1\n");
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn saving_into_an_unwritable_place_does_nothing_and_does_not_panic() {
         save_dismissed(
