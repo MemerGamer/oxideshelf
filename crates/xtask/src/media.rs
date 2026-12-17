@@ -817,6 +817,51 @@ mod tests {
     }
 
     #[test]
+    fn svg_never_loads_local_files_or_embedded_pictures() {
+        // An opaque red SVG picture, so that loading it would show in the result.
+        let red = br##"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#ff0000"/></svg>"##.to_vec();
+        let dir = std::env::temp_dir().join(format!("oxideshelf-svg-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("red.svg");
+        fs::write(&file, &red).unwrap();
+        let data = {
+            const T: &[u8; 64] =
+                b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+            let mut out = String::new();
+            for c in red.chunks(3) {
+                let n = (c[0] as u32) << 16
+                    | (*c.get(1).unwrap_or(&0) as u32) << 8
+                    | *c.get(2).unwrap_or(&0) as u32;
+                for i in 0..4 {
+                    if i <= c.len() {
+                        out.push(T[(n >> (18 - 6 * i) & 63) as usize] as char);
+                    } else {
+                        out.push('=');
+                    }
+                }
+            }
+            format!("data:image/svg+xml;base64,{out}")
+        };
+        let svg = format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="64" height="64">
+                <image href="{}" width="64" height="32"/>
+                <image xlink:href="file://{}" x="0" y="32" width="32" height="32"/>
+                <image href="red.svg" x="32" y="32" width="32" height="32"/>
+                <image href="{data}" x="32" y="0" width="32" height="32"/>
+            </svg>"##,
+            file.display(),
+            file.display()
+        );
+        let (p96, _) = process_icon(svg.as_bytes(), true).unwrap();
+        let px = image::load_from_memory(&p96).unwrap().to_rgba8();
+        fs::remove_dir_all(&dir).ok();
+        assert!(
+            px.pixels().all(|p| p[3] == 0),
+            "an icon must not load pictures"
+        );
+    }
+
+    #[test]
     fn compressed_or_oversized_svg_is_rejected() {
         let gzip = [0x1f, 0x8b, 0x08, 0, 0, 0, 0, 0, 0, 3];
         assert!(process_icon(&gzip, true).is_err());
