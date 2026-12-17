@@ -950,7 +950,7 @@ fn render_index(apps: &[App], live: &LiveFacts, media_map: &MediaManifest) -> St
         "<main id=\"main\" class=\"wrap\">\
            <section class=\"intro\">\
              <h1>Oxideshelf</h1>\
-             <p class=\"intro-lead\">Rust replacements for Microsoft apps on Linux.</p>\
+             <p class=\"intro-lead\">Rust replacements for Microsoft apps. All run on Linux, most also on macOS or Windows.</p>\
            </section>\
            <section class=\"controls\" aria-label=\"Filter catalog\">\
              <div class=\"search-row\">\
@@ -992,8 +992,8 @@ fn render_index(apps: &[App], live: &LiveFacts, media_map: &MediaManifest) -> St
     );
 
     shell(
-        "Oxideshelf — Rust apps for Linux",
-        "A curated catalog of Rust replacements for Microsoft apps on Linux.",
+        "Oxideshelf — Rust alternatives to Microsoft apps",
+        "A curated catalog of Rust replacements for Microsoft apps on Linux, macOS and Windows.",
         &body,
     )
 }
