@@ -22,6 +22,8 @@ pub struct App {
     pub checked: NaiveDate,
     pub verify: Verify,
     pub install: Vec<Install>,
+    #[serde(default)]
+    pub media: Option<Media>,
 }
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
@@ -162,6 +164,20 @@ pub struct Install {
     pub asset: Option<String>,
     pub package: Option<String>,
 }
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Media {
+    pub commit: String,
+    pub icon: Option<String>,
+    #[serde(default)]
+    pub screenshots: Vec<MediaScreenshot>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct MediaScreenshot {
+    pub path: String,
+    pub alt: String,
+}
 fn date_value<'de, D: serde::Deserializer<'de>>(d: D) -> Result<NaiveDate, D::Error> {
     #[derive(Deserialize)]
     #[serde(untagged)]
@@ -261,7 +277,60 @@ pub fn validate(a: &App, filename: &str) -> Result<(), String> {
             "signature_note must explain where signature verification information is published",
         );
     }
+    if let Some(m) = &a.media {
+        if m.commit.len() != 40
+            || !m
+                .commit
+                .bytes()
+                .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+        {
+            return bad("media commit must be a 40-character lowercase hex hash");
+        }
+        if let Some(icon) = &m.icon {
+            if !valid_media_path(icon, true) {
+                return bad("media icon path must be a safe relative image path");
+            }
+        }
+        if m.screenshots.is_empty() || m.screenshots.len() > 4 {
+            return bad("media must include 1 to 4 screenshots");
+        }
+        for s in &m.screenshots {
+            if !valid_media_path(&s.path, false) {
+                return bad("media screenshot path must be a safe relative image path");
+            }
+            let trimmed = s.alt.trim();
+            let chars = trimmed.chars().count();
+            if s.alt != trimmed
+                || s.alt.chars().any(|c| c.is_control())
+                || !(10..=140).contains(&chars)
+            {
+                return bad("media screenshot alt text must be 10 to 140 characters");
+            }
+        }
+    }
     Ok(())
+}
+fn valid_media_path(path: &str, allow_svg: bool) -> bool {
+    if path.is_empty()
+        || path.starts_with('/')
+        || path.contains('\\')
+        || path.contains('?')
+        || path.contains('#')
+        || path.chars().any(|c| c.is_control())
+        || path
+            .split('/')
+            .any(|seg| seg.is_empty() || seg == "." || seg == "..")
+    {
+        return false;
+    }
+    let Some(ext) = Path::new(path).extension().and_then(|e| e.to_str()) else {
+        return false;
+    };
+    match ext.to_ascii_lowercase().as_str() {
+        "png" | "jpg" | "jpeg" | "webp" => true,
+        "svg" => allow_svg,
+        _ => false,
+    }
 }
 pub fn read_dir(dir: &Path) -> Result<Vec<App>, String> {
     let mut v = vec![];

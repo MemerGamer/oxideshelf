@@ -87,3 +87,23 @@ package = "gridcraft-bin"
 kind = "aur"
 arch = "any"
 package = "gridcraft"
+
+[media]
+commit = "d7a994a35de978f65b665c9e8f7a1f7e03bbe370"
+icon = "assets/app-icon/hicolor/256x256/apps/ai.storyteller.gridcraft.png"
+
+[[media.screenshots]]
+path = "docs/images/hero-sales.png"
+alt = "GridCraft spreadsheet editor showing a sales table and embedded charts."
+
+[[media.screenshots]]
+path = "docs/images/budget.png"
+alt = "Monthly household budget workbook with formulas and summary totals."
+
+[[media.screenshots]]
+path = "docs/images/pivot.png"
+alt = "Pivot table view with field configuration sidebar."
+
+[[media.screenshots]]
+path = "docs/images/dark-insert.png"
+alt = "GridCraft dark mode showing spreadsheet cells and charts."

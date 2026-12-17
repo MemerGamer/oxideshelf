@@ -1,5 +1,6 @@
 use oxideshelf_catalog::{
-    parse, validate, Account, Arch, Category, Install, InstallKind, Signature, Status,
+    parse, validate, Account, Arch, Category, Install, InstallKind, Media, MediaScreenshot,
+    Signature, Status,
 };
 use std::path::Path;
 fn sample() -> oxideshelf_catalog::App {
@@ -95,4 +96,95 @@ fn rejects_bad_enum_values() {
         std::fs::write(&p, raw).unwrap();
         assert!(parse(&p).is_err(), "accepted invalid value {to}");
     }
+}
+#[test]
+fn validates_optional_media_table() {
+    let mut a = sample();
+    assert!(a.media.is_none());
+    let good_media = Media {
+        commit: "0123456789abcdef0123456789abcdef01234567".into(),
+        icon: Some("assets/icon.svg".into()),
+        screenshots: vec![MediaScreenshot {
+            path: "docs/images/main.png".into(),
+            alt: "Main window showing a sample document.".into(),
+        }],
+    };
+    a.media = Some(good_media.clone());
+    assert!(validate(&a, "sample").is_ok());
+
+    // Icon is optional
+    let mut b = a.clone();
+    b.media.as_mut().unwrap().icon = None;
+    assert!(validate(&b, "sample").is_ok());
+
+    // Bad commit (short or uppercase)
+    for bad_commit in [
+        "0123456789abcdef",
+        "0123456789ABCDEF0123456789abcdef01234567",
+        "0123456789abcdef0123456789abcdef0123456g",
+    ] {
+        let mut b = a.clone();
+        b.media.as_mut().unwrap().commit = bad_commit.into();
+        assert!(validate(&b, "sample").is_err(), "{bad_commit}");
+    }
+
+    // Bad paths
+    for bad_path in [
+        "/assets/icon.png",
+        "../secret.png",
+        "assets/../icon.png",
+        "assets//icon.png",
+        "assets\\icon.png",
+        "assets/icon.exe",
+        "assets/icon.png?raw=1",
+        "assets/./icon.png",
+    ] {
+        let mut b = a.clone();
+        b.media.as_mut().unwrap().icon = Some(bad_path.into());
+        assert!(validate(&b, "sample").is_err(), "icon {bad_path}");
+        let mut b = a.clone();
+        b.media.as_mut().unwrap().screenshots[0].path = bad_path.into();
+        assert!(validate(&b, "sample").is_err(), "shot {bad_path}");
+    }
+
+    // Screenshots cannot be svg, icon can
+    let mut b = a.clone();
+    b.media.as_mut().unwrap().screenshots[0].path = "docs/diagram.svg".into();
+    assert!(validate(&b, "sample").is_err());
+
+    // 0 or 5 screenshots rejected; 4 accepted
+    let mut b = a.clone();
+    b.media.as_mut().unwrap().screenshots.clear();
+    assert!(validate(&b, "sample").is_err());
+
+    let mut b = a.clone();
+    let s = good_media.screenshots[0].clone();
+    b.media.as_mut().unwrap().screenshots = vec![s.clone(), s.clone(), s.clone(), s.clone()];
+    assert!(validate(&b, "sample").is_ok());
+    b.media.as_mut().unwrap().screenshots.push(s);
+    assert!(validate(&b, "sample").is_err());
+
+    // Alt text bounds: 10..=140 chars
+    for bad_alt in [
+        "Too short",
+        &"x".repeat(141),
+        "  Leading spaces make this untrimmed  ",
+    ] {
+        let mut b = a.clone();
+        b.media.as_mut().unwrap().screenshots[0].alt = bad_alt.into();
+        assert!(validate(&b, "sample").is_err(), "alt {bad_alt}");
+    }
+    let mut b = a.clone();
+    b.media.as_mut().unwrap().screenshots[0].alt = "x".repeat(10);
+    assert!(validate(&b, "sample").is_ok());
+    b.media.as_mut().unwrap().screenshots[0].alt = "x".repeat(140);
+    assert!(validate(&b, "sample").is_ok());
+
+    // Unknown fields inside [media] rejected
+    let raw = std::fs::read_to_string("../../fixtures/catalog/sample.toml").unwrap()
+        + "\n[media]\ncommit = \"0123456789abcdef0123456789abcdef01234567\"\nextra = 1\n[[media.screenshots]]\npath = \"a.png\"\nalt = \"A valid alt description.\"\n";
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("sample.toml");
+    std::fs::write(&p, raw).unwrap();
+    assert!(parse(&p).is_err());
 }

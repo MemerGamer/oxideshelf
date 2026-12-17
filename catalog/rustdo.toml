@@ -57,3 +57,23 @@ asset = '^RustDo-[0-9.]+-linux-x86_64\.tar\.gz$'
 kind = "tarball"
 arch = "aarch64"
 asset = '^RustDo-[0-9.]+-linux-aarch64\.tar\.gz$'
+
+[media]
+commit = "cec7e5719eeed7730927dc42d471d117262a47d3"
+icon = "assets/rustdo.png"
+
+[[media.screenshots]]
+path = "docs/store-screenshots/1-my-day.png"
+alt = "RustDo main window showing My Day task list and sidebar."
+
+[[media.screenshots]]
+path = "docs/store-screenshots/2-task-details.png"
+alt = "Task detail panel with subtasks, due date, and notes."
+
+[[media.screenshots]]
+path = "docs/store-screenshots/3-sticky-notes.png"
+alt = "RustDo window with floating desktop sticky notes."
+
+[[media.screenshots]]
+path = "docs/store-screenshots/4-planned.png"
+alt = "Planned view grouping upcoming tasks by date."

@@ -79,3 +79,23 @@ package = "mailcraft-bin"
 kind = "aur"
 arch = "any"
 package = "mailcraft"
+
+[media]
+commit = "a3f95476ab2183328edd482ae164eba396959e31"
+icon = "assets/app-icon/hicolor/256x256/apps/io.github.billsecond.mailcraft.png"
+
+[[media.screenshots]]
+path = "docs/images/mail-light.png"
+alt = "MailCraft inbox and message reader in light theme."
+
+[[media.screenshots]]
+path = "docs/images/mail-dark.png"
+alt = "MailCraft inbox and message reader in dark theme."
+
+[[media.screenshots]]
+path = "docs/images/calendar-week.png"
+alt = "Weekly calendar view showing scheduled meetings."
+
+[[media.screenshots]]
+path = "docs/images/html-mail.png"
+alt = "Rich HTML email preview inside MailCraft."

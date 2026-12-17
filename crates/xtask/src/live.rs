@@ -18,6 +18,33 @@ pub struct AppFacts {
     #[serde(default)]
     pub checksum_file: Option<ChecksumFact>,
     pub problems: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub media: Option<LiveMedia>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LiveMedia {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<LiveMediaFile>,
+    #[serde(default)]
+    pub screenshots: Vec<LiveScreenshot>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LiveMediaFile {
+    pub path: String,
+    pub width: u32,
+    pub height: u32,
+    pub sha256: String,
+    pub size: u64,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LiveScreenshot {
+    pub path: String,
+    pub width: u32,
+    pub height: u32,
+    pub sha256: String,
+    pub size: u64,
+    pub alt: String,
+    pub source: String,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AssetFact {

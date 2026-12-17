@@ -28,3 +28,23 @@ asset = '^datacraft-[0-9.]+-x86_64\.AppImage$'
 kind = "tarball"
 arch = "x86_64"
 asset = '^datacraft-[0-9.]+-x86_64-unknown-linux-gnu\.tar\.gz$'
+
+[media]
+commit = "06f993f1e5e1a4321e374311c0fcf6386447bbed"
+icon = "assets/app-icon/datacraft-256.png"
+
+[[media.screenshots]]
+path = "docs/user/images/shell.png"
+alt = "DataCraft main window showing a database table and navigation sidebar."
+
+[[media.screenshots]]
+path = "docs/user/images/relationships.png"
+alt = "Relationships editor displaying linked tables and foreign keys."
+
+[[media.screenshots]]
+path = "docs/user/images/query-design.png"
+alt = "Visual query designer with table columns, criteria, and SQL view."
+
+[[media.screenshots]]
+path = "docs/user/images/form-design.png"
+alt = "Form design view with layout grid and property controls."

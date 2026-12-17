@@ -28,3 +28,19 @@ asset = '^oh-snap-linux-x86_64\.tar\.gz$'
 kind = "tarball"
 arch = "aarch64"
 asset = '^oh-snap-linux-aarch64\.tar\.gz$'
+
+[media]
+commit = "cebc141274574c70e2e4cddfa149d408a23f0c74"
+icon = "assets/oh-snap.png"
+
+[[media.screenshots]]
+path = "docs/editor.png"
+alt = "oh-snap screenshot editor with rectangle, arrow, text, and blur tools."
+
+[[media.screenshots]]
+path = "docs/overlay.png"
+alt = "Screen capture selection overlay with pixel magnifier."
+
+[[media.screenshots]]
+path = "docs/settings.png"
+alt = "Capture, recording, shortcut, and output settings in oh-snap."

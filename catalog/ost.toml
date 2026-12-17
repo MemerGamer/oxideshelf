@@ -44,3 +44,23 @@ asset = '^ost-desktop_[0-9.]+-1\.ubuntu26\.04_amd64\.deb$'
 kind = "rpm"
 arch = "x86_64"
 asset = '^ost-desktop-[0-9.]+-1\.fc45\.x86_64\.rpm$'
+
+[media]
+commit = "bfd10501553310c07ba782cb9d97043baec8a0b0"
+icon = "desktop/assets/logo.png"
+
+[[media.screenshots]]
+path = "docs/screenshots/chat.png"
+alt = "OST desktop client showing a chat thread with reactions and attachments."
+
+[[media.screenshots]]
+path = "docs/screenshots/channel.png"
+alt = "Channel posts view in the OST desktop client."
+
+[[media.screenshots]]
+path = "docs/screenshots/calendar.png"
+alt = "Weekly calendar grid displaying scheduled meetings."
+
+[[media.screenshots]]
+path = "docs/screenshots/tui.png"
+alt = "OST terminal client showing a live chat session."

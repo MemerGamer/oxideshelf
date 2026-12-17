@@ -84,3 +84,23 @@ asset = '^notecraft-[0-9.]+-linux-aarch64\.tar\.gz$'
 kind = "aur"
 arch = "any"
 package = "notecraft-bin"
+
+[media]
+commit = "85c9a40b492082f47edea4d1e1a78200446ae90a"
+icon = "assets/brand/notecraft-256.png"
+
+[[media.screenshots]]
+path = "docs/images/hero.png"
+alt = "NoteCraft window showing notebooks, sections, pages, and formatted notes."
+
+[[media.screenshots]]
+path = "docs/images/diagrams.png"
+alt = "Note page displaying an embedded chart diagram."
+
+[[media.screenshots]]
+path = "docs/images/equations.png"
+alt = "Note editor rendering mathematical equations."
+
+[[media.screenshots]]
+path = "docs/images/dark-default.png"
+alt = "NoteCraft dark theme showing tagged notes."

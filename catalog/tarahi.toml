@@ -67,3 +67,11 @@ asset = '^tarahi-[0-9.]+-linux-x86_64\.tar\.gz$'
 kind = "tarball"
 arch = "aarch64"
 asset = '^tarahi-[0-9.]+-linux-aarch64\.tar\.gz$'
+
+[media]
+commit = "206be005bed74e3a45d489b55040661430517dae"
+icon = "packaging/tarahi.png"
+
+[[media.screenshots]]
+path = "Screenshot.png"
+alt = "Tarahi diagram editor showing flowchart shapes, connectors, and style panel."

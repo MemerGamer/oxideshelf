@@ -54,3 +54,23 @@ asset = '^rusty-teams-[0-9.]+-linux-amd64\.tar\.gz$'
 kind = "aur"
 arch = "x86_64"
 package = "rusty-teams-bin"
+
+[media]
+commit = "537b07dc673ccecd18548e3d819544d9193e1d38"
+icon = "packaging/linux/hicolor/256x256/apps/rusty-teams.png"
+
+[[media.screenshots]]
+path = "site/assets/img/hero-1600.webp"
+alt = "Rusty Teams window showing channels, threaded messages, and formatting bar."
+
+[[media.screenshots]]
+path = "site/assets/img/channels-1600.webp"
+alt = "Channel feed with announcements and message reactions."
+
+[[media.screenshots]]
+path = "site/assets/img/calendar-800.webp"
+alt = "Team calendar view displaying scheduled meetings."
+
+[[media.screenshots]]
+path = "docs/screenshots/demo-personal-main.png"
+alt = "Personal chats and teams sidebar in Rusty Teams."

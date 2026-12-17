@@ -27,6 +27,14 @@ jobs:
           if [ -f .cache/live.json ]; then
             python3 -c 'import json; d=json.load(open(".cache/live.json")); p=["- " + k + ": " + "; ".join(v["problems"]) for k,v in d["apps"].items() if v["problems"]]; print("### Live catalog checks\n" + ("\n".join(p) or "All entries passed."))' >> "$GITHUB_STEP_SUMMARY"
           fi
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: .cache/media
+          key: media-${{ hashFiles('catalog/*.toml') }}
+          restore-keys: |
+            media-
+      - name: Fetch and prepare catalog pictures
+        run: cargo run --release -p xtask -- media || true
       - run: cargo run -p xtask -- site
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
         with:

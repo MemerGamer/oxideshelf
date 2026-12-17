@@ -38,3 +38,15 @@ asset = '^pixelkit-[0-9.]+-linux-x86_64\.tar\.xz$'
 kind = "aur"
 arch = "x86_64"
 package = "pixelkit"
+
+[media]
+commit = "86895c1ff88f6f8e48f2b640a62d397557d8e208"
+icon = "packaging/linux/512x512/io.github.Kuucheen.PixelKit.png"
+
+[[media.screenshots]]
+path = "docs/screenshots/editor.png"
+alt = "PixelKit color editor showing RGBA, HSL, and color format controls."
+
+[[media.screenshots]]
+path = "docs/screenshots/settings.png"
+alt = "PixelKit overview with color picker and screen ruler tools."

@@ -1,4 +1,5 @@
 mod live;
+mod media;
 mod site;
 use std::path::PathBuf;
 fn catalog_dir() -> PathBuf {
@@ -20,7 +21,8 @@ fn run() -> Result<(), String> {
             Ok(())
         }
         Some("check-live") => live::run(&catalog_dir()),
+        Some("media") => media::run(&catalog_dir()),
         Some("site") => site::run(&catalog_dir()),
-        _ => Err("usage: cargo run -p xtask -- check|check-live|site".into()),
+        _ => Err("usage: cargo run -p xtask -- check|check-live|media|site".into()),
     }
 }

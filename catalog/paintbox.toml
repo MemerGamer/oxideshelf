@@ -42,3 +42,23 @@ asset = '^paintbox-[0-9.]+-1\.x86_64\.rpm$'
 kind = "tarball"
 arch = "x86_64"
 asset = '^paintbox-[0-9.]+-x86_64\.tar\.gz$'
+
+[media]
+commit = "22a784814f3e1b3ac8b22a95b3d269d339d870a7"
+icon = "assets/io.github.addition_official.Paintbox.png"
+
+[[media.screenshots]]
+path = "docs/screenshot.png"
+alt = "Paintbox canvas showing a drawing with brush, shape, and color tools."
+
+[[media.screenshots]]
+path = "docs/screenshot-dark.png"
+alt = "Paintbox editor in dark theme."
+
+[[media.screenshots]]
+path = "docs/screenshot-win10.png"
+alt = "Paintbox using the classic ribbon toolbar theme."
+
+[[media.screenshots]]
+path = "docs/screenshot-win7.png"
+alt = "Paintbox using the classic multi-row toolbar theme."
