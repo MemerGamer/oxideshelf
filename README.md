@@ -8,6 +8,20 @@ The Linux desktop launcher (`crates/app`) browses the catalog offline-first and 
 
 ![Oxideshelf desktop launcher showing the catalog list and app details](docs/images/launcher-details.png)
 
+### Install the launcher
+
+Download the Linux `x86_64` files and `SHA256SUMS` from the [GitHub releases](https://github.com/MemerGamer/oxideshelf/releases/latest) page.
+
+Check the SHA-256 of the downloaded file against `SHA256SUMS`:
+
+```sh
+sha256sum -c --ignore-missing SHA256SUMS
+```
+
+- **AppImage** (`oxideshelf-0.1.0-x86_64.AppImage`): mark it executable with `chmod +x oxideshelf-0.1.0-x86_64.AppImage` and run it. If FUSE is not installed, run it with `--appimage-extract-and-run`.
+- **Debian and Ubuntu** (`oxideshelf_0.1.0_amd64.deb`): install with `sudo apt install ./oxideshelf_0.1.0_amd64.deb`.
+- **Arch Linux (AUR)**: install `oxideshelf-bin` with an AUR helper, such as `paru -S oxideshelf-bin` or `yay -S oxideshelf-bin`.
+
 ## Add an app
 
 Create `catalog/<id>.toml` using the format in [AGENTS.md](AGENTS.md). Check every field against the project's source and release metadata. Keep descriptions plain and include known limitations. Do not list an app until it meets the inclusion rules.
