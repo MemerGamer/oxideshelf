@@ -20,6 +20,7 @@ use std::{
     path::{Path, PathBuf},
     time::Duration,
 };
+use ureq::ResponseExt;
 
 const MAX_DOWNLOAD_BYTES: usize = 10 * 1024 * 1024;
 const MAX_PIXELS: u64 = 40_000_000;
@@ -141,20 +142,21 @@ fn download_bytes(agent: &ureq::Agent, url: &str) -> Result<Vec<u8>, String> {
     for attempt in 0..2 {
         match agent.get(url).call() {
             Ok(resp) => {
-                if !allowed_response_url(resp.get_url()) {
-                    return Err(format!("unexpected redirect target {}", resp.get_url()));
+                let target = resp.get_uri().to_string();
+                if !allowed_response_url(&target) {
+                    return Err(format!("unexpected redirect target {target}"));
                 }
-                if let Some(len_str) = resp.header("Content-Length") {
-                    if let Ok(len) = len_str.parse::<usize>() {
-                        if len > MAX_DOWNLOAD_BYTES {
-                            return Err(format!(
-                                "file is {len} bytes, over {} byte limit",
-                                MAX_DOWNLOAD_BYTES
-                            ));
-                        }
+                if let Some(len) = resp.body().content_length() {
+                    if len > MAX_DOWNLOAD_BYTES as u64 {
+                        return Err(format!(
+                            "file is {len} bytes, over {MAX_DOWNLOAD_BYTES} byte limit"
+                        ));
                     }
                 }
-                let mut reader = resp.into_reader().take((MAX_DOWNLOAD_BYTES + 1) as u64);
+                let mut reader = resp
+                    .into_body()
+                    .into_reader()
+                    .take((MAX_DOWNLOAD_BYTES + 1) as u64);
                 let mut buf = Vec::new();
                 reader
                     .read_to_end(&mut buf)
@@ -246,13 +248,17 @@ fn render_svg_icon(bytes: &[u8], size: u32) -> Result<RgbaImage, String> {
     let text = std::str::from_utf8(bytes).map_err(|_| "SVG is not plain text".to_string())?;
     let opt = usvg::Options {
         resources_dir: None,
-        image_href_resolver: usvg::ImageHrefResolver {
-            resolve_data: Box::new(|_, _, _| None),
-            resolve_string: Box::new(|_, _| None),
-        },
         ..Default::default()
     };
-    let tree = usvg::Tree::from_str(text, &opt).map_err(|e| format!("invalid SVG: {e}"))?;
+    // Never load a picture from inside an icon: the default would open local files.
+    let resolvers = usvg::Resolvers {
+        image_href: usvg::ImageHrefResolver {
+            resolve_data: Box::new(|_, _, _, _| None),
+            resolve_string: Box::new(|_, _, _| None),
+        },
+    };
+    let tree =
+        usvg::Tree::from_str(text, &opt, &resolvers).map_err(|e| format!("invalid SVG: {e}"))?;
     let svg_size = tree.size();
     let sw = svg_size.width();
     let sh = svg_size.height();
@@ -761,11 +767,7 @@ pub fn run(dir: &Path) -> Result<(), String> {
     fs::create_dir_all(cache_root).map_err(|e| e.to_string())?;
     fs::create_dir_all(dist_root).map_err(|e| e.to_string())?;
 
-    let agent = ureq::AgentBuilder::new()
-        .timeout(Duration::from_secs(20))
-        .redirects(2)
-        .user_agent("oxideshelf-media/0.1")
-        .build();
+    let agent = crate::http::agent("oxideshelf-media/0.1", Duration::from_secs(20), 2);
 
     let mut manifest = MediaManifest::default();
     let mut ready = 0usize;
@@ -811,6 +813,51 @@ mod tests {
         assert_eq!(
             d96.to_rgba8().get_pixel(48, 48),
             &Rgba([0x9a, 0x43, 0x24, 255])
+        );
+    }
+
+    #[test]
+    fn svg_never_loads_local_files_or_embedded_pictures() {
+        // An opaque red SVG picture, so that loading it would show in the result.
+        let red = br##"<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#ff0000"/></svg>"##.to_vec();
+        let dir = std::env::temp_dir().join(format!("oxideshelf-svg-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("red.svg");
+        fs::write(&file, &red).unwrap();
+        let data = {
+            const T: &[u8; 64] =
+                b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+            let mut out = String::new();
+            for c in red.chunks(3) {
+                let n = (c[0] as u32) << 16
+                    | (*c.get(1).unwrap_or(&0) as u32) << 8
+                    | *c.get(2).unwrap_or(&0) as u32;
+                for i in 0..4 {
+                    if i <= c.len() {
+                        out.push(T[(n >> (18 - 6 * i) & 63) as usize] as char);
+                    } else {
+                        out.push('=');
+                    }
+                }
+            }
+            format!("data:image/svg+xml;base64,{out}")
+        };
+        let svg = format!(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="64" height="64">
+                <image href="{}" width="64" height="32"/>
+                <image xlink:href="file://{}" x="0" y="32" width="32" height="32"/>
+                <image href="red.svg" x="32" y="32" width="32" height="32"/>
+                <image href="{data}" x="32" y="0" width="32" height="32"/>
+            </svg>"##,
+            file.display(),
+            file.display()
+        );
+        let (p96, _) = process_icon(svg.as_bytes(), true).unwrap();
+        let px = image::load_from_memory(&p96).unwrap().to_rgba8();
+        fs::remove_dir_all(&dir).ok();
+        assert!(
+            px.pixels().all(|p| p[3] == 0),
+            "an icon must not load pictures"
         );
     }
 

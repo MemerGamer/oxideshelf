@@ -144,9 +144,10 @@ fn pick_popular<'a>(apps: &'a [App], live: &LiveFacts) -> Vec<&'a App> {
 
 fn shell(title: &str, desc: &str, body: &str) -> String {
     format!(
-        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>{}</title><meta name=\"description\" content=\"{}\"><link rel=\"icon\" href=\"/oxideshelf/assets/shelf.svg\" type=\"image/svg+xml\"><link rel=\"stylesheet\" href=\"/oxideshelf/assets/site.css\"><script defer src=\"/oxideshelf/assets/site.js\"></script></head><body><a class=\"skip\" href=\"#main\">Skip to content</a><header class=\"site-header\"><div class=\"wrap header-inner\"><a class=\"brand\" href=\"/oxideshelf/\"><img src=\"/oxideshelf/assets/shelf.svg\" alt=\"\" width=\"26\" height=\"26\"><span>Oxideshelf</span></a><nav class=\"header-nav\" aria-label=\"Project links\"><a class=\"nav-link\" href=\"{}\">Selection rules</a><a class=\"star-btn\" href=\"{}\">{}<span>Star on GitHub</span></a></nav></div></header>{}<footer class=\"site-footer\"><div class=\"wrap footer-inner\"><p>MIT. Independent project, not affiliated with Microsoft or listed projects. Being listed is not a security audit.</p><p><a href=\"{}\">Source repository</a></p></div></footer></body></html>",
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>{}</title><meta name=\"description\" content=\"{}\"><link rel=\"icon\" href=\"/oxideshelf/assets/shelf.svg\" type=\"image/svg+xml\"><link rel=\"stylesheet\" href=\"/oxideshelf/assets/site.css\"><script defer src=\"/oxideshelf/assets/site.js\"></script></head><body><a class=\"skip\" href=\"#main\">Skip to content</a><header class=\"site-header\"><div class=\"wrap header-inner\"><a class=\"brand\" href=\"/oxideshelf/\"><img src=\"/oxideshelf/assets/shelf.svg\" alt=\"\" width=\"26\" height=\"26\"><span>Oxideshelf</span></a><nav class=\"header-nav\" aria-label=\"Project links\"><a class=\"nav-link\" href=\"{}/releases/latest\">Linux launcher</a><a class=\"nav-link\" href=\"{}\">Selection rules</a><a class=\"star-btn\" href=\"{}\">{}<span>Star on GitHub</span></a></nav></div></header>{}<footer class=\"site-footer\"><div class=\"wrap footer-inner\"><p>MIT. Independent project, not affiliated with Microsoft or listed projects. Being listed is not a security audit.</p><p><a href=\"{}\">Source repository</a></p></div></footer></body></html>",
         e(title),
         e(desc),
+        REPO_URL,
         RULES_URL,
         REPO_URL,
         GITHUB_MARK_SVG,
@@ -963,17 +964,18 @@ fn render_index(apps: &[App], live: &LiveFacts, media_map: &MediaManifest) -> St
              <div class=\"cat-bar\" role=\"group\" aria-label=\"Category\">{}</div>\
              <div class=\"filter-row\">\
                <div class=\"filter-group\">\
-                 <span class=\"filter-label\" id=\"filter-system-label\">Also runs on</span>\
+                 <span class=\"filter-label\" id=\"filter-system-label\">Runs on</span>\
                  <div class=\"filter-bar\" role=\"group\" aria-labelledby=\"filter-system-label\">\
-                   <button type=\"button\" class=\"filter-btn\" data-system=\"\" aria-pressed=\"true\">Any</button>\
+                   <button type=\"button\" class=\"filter-btn\" data-system=\"\" aria-pressed=\"true\">Any system</button>\
+                   <button type=\"button\" class=\"filter-btn\" data-system=\"linux\" aria-pressed=\"false\">Linux</button>\
                    <button type=\"button\" class=\"filter-btn\" data-system=\"macos\" aria-pressed=\"false\">macOS</button>\
                    <button type=\"button\" class=\"filter-btn\" data-system=\"windows\" aria-pressed=\"false\">Windows</button>\
                  </div>\
                </div>\
-               <div class=\"filter-group\">\
+               <div class=\"filter-group\" id=\"package-filter\" hidden>\
                  <span class=\"filter-label\" id=\"filter-package-label\">Linux package</span>\
                  <div class=\"filter-bar\" role=\"group\" aria-labelledby=\"filter-package-label\">\
-                   <button type=\"button\" class=\"filter-btn\" data-package=\"\" aria-pressed=\"true\">Any</button>\
+                   <button type=\"button\" class=\"filter-btn\" data-package=\"\" aria-pressed=\"true\">Any package</button>\
                    <button type=\"button\" class=\"filter-btn\" data-package=\"appimage\" aria-pressed=\"false\">AppImage</button>\
                    <button type=\"button\" class=\"filter-btn\" data-package=\"flatpak\" aria-pressed=\"false\">Flatpak</button>\
                    <button type=\"button\" class=\"filter-btn\" data-package=\"arch\" aria-pressed=\"false\">Arch</button>\
@@ -1309,6 +1311,8 @@ mod tests {
         assert!(html.contains("<p class=\"card-systems\">Linux</p>"));
         assert!(html.contains("data-systems=\"linux macos windows\""));
         assert!(html.contains("data-linux-packages=\"appimage flatpak arch deb rpm\""));
+        assert!(html.contains("data-system=\"linux\""));
+        assert!(html.contains("id=\"package-filter\" hidden"));
         assert!(html.contains("data-system=\"macos\""));
         assert!(html.contains("data-system=\"windows\""));
         assert!(html.contains("data-package=\"appimage\""));

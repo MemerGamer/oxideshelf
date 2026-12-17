@@ -1,6 +1,7 @@
 use oxideshelf_catalog::{parse, App, InstallKind, OtherSystem};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, fs, path::Path, time::Duration};
+use ureq::{http::Response, Body};
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LiveFacts {
@@ -72,16 +73,13 @@ pub struct ChecksumFact {
     pub url: String,
     pub algorithm: String,
 }
-fn req(url: &str, token: Option<&str>) -> Result<ureq::Response, String> {
-    let agent = ureq::AgentBuilder::new()
-        .timeout(Duration::from_secs(10))
-        .user_agent("oxideshelf-check/0.1")
-        .build();
+fn req(url: &str, token: Option<&str>) -> Result<Response<Body>, String> {
+    let agent = crate::http::agent("oxideshelf-check/0.1", Duration::from_secs(10), 5);
     let mut last = String::new();
     for attempt in 0..2 {
         let mut r = agent.get(url);
         if let Some(t) = token {
-            r = r.set("Authorization", &format!("Bearer {t}"));
+            r = r.header("Authorization", format!("Bearer {t}"));
         }
         match r.call() {
             Ok(x) => return Ok(x),
@@ -96,7 +94,10 @@ fn req(url: &str, token: Option<&str>) -> Result<ureq::Response, String> {
     Err(last)
 }
 fn json(url: &str, t: Option<&str>) -> Result<serde_json::Value, String> {
-    req(url, t)?.into_json().map_err(|e| e.to_string())
+    req(url, t)?
+        .body_mut()
+        .read_json()
+        .map_err(|e| e.to_string())
 }
 /// GitHub serves commits of forks under the address of the original repository.
 /// A picture commit must therefore be part of the repository's default branch.

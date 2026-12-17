@@ -23,14 +23,14 @@ pub(crate) fn xdg_paths() -> Paths {
     let home = env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("."));
-    let data_dir = env::var_os("XDG_DATA_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home.join(".local/share"));
-    let cache_dir = env::var_os("XDG_CACHE_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home.join(".cache"));
+    // The XDG specification says that a path that is not absolute must be ignored.
+    let xdg = |name| {
+        env::var_os(name)
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())
+    };
+    let data_dir = xdg("XDG_DATA_HOME").unwrap_or_else(|| home.join(".local/share"));
+    let cache_dir = xdg("XDG_CACHE_HOME").unwrap_or_else(|| home.join(".cache"));
     Paths {
         data_dir,
         cache_dir,
