@@ -1,24 +1,39 @@
 const search = document.querySelector('#search');
-const category = document.querySelector('#category');
+const catButtons = [...document.querySelectorAll('.cat-btn')];
+const cards = [...document.querySelectorAll('#catalog .card')];
 const count = document.querySelector('#result-count');
 const nothing = document.querySelector('#nothing');
-function filterCards() {
-  const term = search.value.trim().toLowerCase();
-  const selected = category.value;
-  const foundApps = new Set();
-  document.querySelectorAll('.product').forEach(group => {
-    let groupCount = 0;
-    group.querySelectorAll('.card').forEach(card => {
-      const match = card.textContent.toLowerCase().includes(term) && (!selected || card.dataset.category.toLowerCase() === selected);
-      card.hidden = !match;
-      if (match) { foundApps.add(card.dataset.app); groupCount += 1; }
+
+if (search && catButtons.length && count && nothing) {
+  let selected = '';
+
+  function filterCards() {
+    const term = search.value.trim().toLowerCase();
+    let visible = 0;
+
+    cards.forEach(card => {
+      const matchesText = !term || card.textContent.toLowerCase().includes(term);
+      const matchesCat = !selected || card.dataset.category === selected;
+      const show = matchesText && matchesCat;
+      card.hidden = !show;
+      if (show) visible += 1;
     });
-    group.hidden = groupCount === 0;
+
+    count.textContent = visible === 1 ? '1 app shown' : `${visible} apps shown`;
+    nothing.hidden = visible !== 0;
+  }
+
+  search.addEventListener('input', filterCards);
+
+  catButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      selected = btn.dataset.category || '';
+      catButtons.forEach(other => {
+        other.setAttribute('aria-pressed', other === btn ? 'true' : 'false');
+      });
+      filterCards();
+    });
   });
-  const visible = foundApps.size;
-  count.textContent = visible + (visible === 1 ? ' app shown' : ' apps shown');
-  nothing.hidden = visible !== 0;
+
+  filterCards();
 }
-search.addEventListener('input', filterCards);
-category.addEventListener('change', filterCards);
-filterCards();
