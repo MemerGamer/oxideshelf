@@ -1,0 +1,57 @@
+# Oxideshelf: rules for contributors and agents
+
+Two parts: a curated **catalog** (first) and a desktop **launcher** that reads it (second).
+
+## What may be listed
+
+An app is listed only if all of these are true. Check each one at the source, never from memory.
+
+1. It replaces a Microsoft app or service client (Word, Teams, OneDrive, Remote Desktop, the Xbox app and so on). Nothing else: no Adobe, no general developer tools.
+2. The app is written mainly in Rust. Libraries and parsers do not count.
+3. It has an open source licence (an OSI-approved SPDX id) and public source code.
+4. It has a graphical or terminal app that runs on Linux, with a published release.
+5. It is maintained: a commit in the last 90 days.
+6. It is the original project, not a copy or an unchanged fork. Copies with "Download ..." in the description are a warning sign.
+
+Say plainly what is unfinished. Never copy a project's marketing claims as facts. Never call an app "safe" or "audited".
+
+## Catalog format
+
+One file per app: `catalog/<id>.toml`.
+
+```toml
+id = "example"                     # same as the file name, lowercase and hyphens
+name = "Example"
+replaces = ["Microsoft Word"]      # one or more Microsoft products
+category = "office"                # office | mail | notes | chat | files | remote | gaming | system | dev
+summary = "One plain sentence, under 120 characters."
+repo = "owner/name"                # on GitHub
+homepage = "https://example.org"   # optional
+license = "MIT OR Apache-2.0"      # SPDX expression, from the licence files
+status = "usable"                  # usable | early | experimental
+status_reason = "One sentence with the evidence for the status."
+account = "none"                   # none | optional | required
+caveats = ["Unofficial: uses the service's web API, which can change."]  # may be empty
+checked = 2026-12-17               # the day a person or agent checked every field
+
+[verify]
+checksums = "SHA256SUMS.txt"       # release file with SHA-256 sums; leave out if there is none
+signature = "none"                 # none | gpg | minisign | cosign | sigstore | other
+signature_note = ""                # where the public key is published; empty when signature is "none"
+
+[[install]]
+kind = "appimage"                  # appimage | flatpak-bundle | deb | rpm | arch-package | tarball | aur | flathub
+arch = "x86_64"                    # x86_64 | aarch64 | any
+asset = '^example-[0-9.]+-linux-x86_64\.AppImage$'  # regex for exactly one file in the latest stable release
+# package = "example-bin"          # instead of asset, for aur and flathub
+```
+
+Facts that change by themselves (stars, latest version, last commit) are not written by hand. A script reads them from the GitHub API.
+
+## Working rules
+
+- Work on a branch, open a pull request to `main`. Keep it small.
+- Never commit tokens. The site and tools must work without an account.
+- Never run a listed app or its installer on a contributor's machine as part of a check. Reading release metadata is enough.
+- Text is plain English: short sentences, no hype. Public text is finished text: no open choices, notes to the author or placeholders.
+- This repository is licensed under MIT only.
