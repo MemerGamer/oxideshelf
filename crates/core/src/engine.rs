@@ -225,7 +225,7 @@ fn dispatch(shared: Arc<Shared>, receiver: mpsc::Receiver<Command>, startup_erro
             }
             let cancel = Arc::new(AtomicBool::new(false));
             let done = Arc::new(AtomicBool::new(false));
-            let agent = network::agent();
+            let agent = network::download_agent();
             active.insert(id.clone(), (cancel.clone(), done.clone(), agent.clone()));
             let worker = shared.clone();
             thread::spawn(move || {
@@ -576,7 +576,7 @@ fn install(
     let expected = asset.sha256.as_deref().map(str::to_owned);
     let expected = match expected {
         Some(value) => value,
-        None => checksum_sha256(shared, agent, &source, &asset)?
+        None => checksum_sha256(shared, &network::agent(), &source, &asset)?
             .ok_or("The catalog has no SHA-256 for this file; ask the project to publish one")?,
     };
     if !digest_matches(&digest, &expected) {

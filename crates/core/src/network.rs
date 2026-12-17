@@ -28,13 +28,21 @@ enum Policy {
 }
 
 pub(crate) fn agent() -> ureq::Agent {
+    build_agent(Some(Duration::from_secs(30)))
+}
+
+pub(crate) fn download_agent() -> ureq::Agent {
+    build_agent(None)
+}
+
+fn build_agent(total_timeout: Option<Duration>) -> ureq::Agent {
     ureq::Agent::config_builder()
         .http_status_as_error(false)
         .max_redirects(0)
-        .timeout_global(Some(Duration::from_secs(30)))
-        .timeout_resolve(Some(Duration::from_millis(75)))
-        .timeout_connect(Some(Duration::from_millis(75)))
-        .timeout_per_read(Some(Duration::from_millis(100)))
+        .timeout_global(total_timeout)
+        .timeout_resolve(Some(Duration::from_secs(10)))
+        .timeout_connect(Some(Duration::from_secs(10)))
+        .timeout_per_read(Some(Duration::from_secs(30)))
         .user_agent("Oxideshelf/0.1")
         .build()
         .into()
@@ -193,4 +201,96 @@ fn test_rewrite(raw_url: &str, _config: &NetworkConfig) -> Result<Url, String> {
         }
     }
     Ok(parsed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{
+        io::{Read, Write},
+        net::TcpListener,
+        sync::mpsc,
+        thread,
+        time::Instant,
+    };
+
+    fn stall_server() -> (String, mpsc::Receiver<()>, thread::JoinHandle<()>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let origin = format!("http://{}", listener.local_addr().unwrap());
+        let (accepted, ready) = mpsc::channel();
+        let worker = thread::spawn(move || {
+            let Ok((mut stream, _)) = listener.accept() else {
+                return;
+            };
+            let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
+            let mut request = [0; 2048];
+            let _ = stream.read(&mut request);
+            let _ = stream.write_all(
+                b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\nConnection: keep-alive\r\n\r\n",
+            );
+            let _ = stream.flush();
+            let _ = accepted.send(());
+            let mut byte = [0; 1];
+            let _ = stream.read(&mut byte);
+        });
+        (origin, ready, worker)
+    }
+
+    #[test]
+    fn app_download_tolerates_a_half_second_start_and_one_second_read_gaps() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let origin = format!("http://{}", listener.local_addr().unwrap());
+        let worker = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = [0; 2048];
+            let _ = stream.read(&mut request);
+            thread::sleep(Duration::from_millis(500));
+            stream
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\nConnection: close\r\n\r\na")
+                .unwrap();
+            stream.flush().unwrap();
+            thread::sleep(Duration::from_secs(1));
+            stream.write_all(b"b").unwrap();
+            stream.flush().unwrap();
+            thread::sleep(Duration::from_secs(1));
+            stream.write_all(b"c").unwrap();
+            stream.flush().unwrap();
+        });
+        let started = Instant::now();
+        let response = fetch(
+            &download_agent(),
+            "https://github.com/example/app/releases/download/v1/app.AppImage",
+            &test_config(origin),
+        )
+        .unwrap();
+        let bytes = read_limited(response.response, 3).unwrap();
+        assert_eq!(bytes, b"abc");
+        assert!(started.elapsed() >= Duration::from_millis(2400));
+        worker.join().unwrap();
+    }
+
+    #[test]
+    fn app_download_agent_shutdown_interrupts_a_stalled_read() {
+        let (origin, accepted, server) = stall_server();
+        let config = test_config(origin);
+        let agent = download_agent();
+        let request_agent = agent.clone();
+        let worker = thread::spawn(move || {
+            let response = fetch(
+                &request_agent,
+                "https://github.com/example/app/releases/download/v1/app.AppImage",
+                &config,
+            )
+            .unwrap();
+            let mut reader = response.response.into_body().into_reader();
+            let mut byte = [0; 1];
+            let _ = reader.read(&mut byte);
+        });
+        accepted.recv_timeout(Duration::from_secs(2)).unwrap();
+        let started = Instant::now();
+        agent.shutdown();
+        worker.join().unwrap();
+        assert!(started.elapsed() < Duration::from_secs(1));
+        server.join().unwrap();
+    }
 }
