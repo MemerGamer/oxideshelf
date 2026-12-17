@@ -46,6 +46,22 @@ asset = '^example-[0-9.]+-linux-x86_64\.AppImage$'  # regex for exactly one file
 # package = "example-bin"          # instead of asset, for aur and flathub
 ```
 
+### Pictures
+
+```toml
+[media]
+commit = "0123456789abcdef0123456789abcdef01234567"  # full commit of `repo` the pictures were checked at
+icon = "assets/icon.png"                              # path in the repo: PNG, SVG, JPEG or WebP; leave out if there is none
+
+[[media.screenshots]]                                 # 1 to 4, the best one first
+path = "docs/images/main-window.png"
+alt = "The main window with an open document."
+```
+
+- Use only the project's own pictures from its own repository, at a fixed commit, so that a picture cannot change after it was looked at.
+- Look at every picture before adding it. It must show the app itself. No pictures with personal data, real documents of people, or Microsoft logos as the main subject.
+- The build copies and resizes the pictures. The site and the launcher never load them from somewhere else. Each picture links to its source, and the page names the project it belongs to.
+
 Facts that change by themselves (stars, latest version, last commit) are not written by hand. A script reads them from the GitHub API.
 
 ## Working rules

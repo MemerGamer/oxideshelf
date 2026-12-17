@@ -53,6 +53,8 @@ pub enum Command {
     Remove { app: AppId },
     Open { app: AppId },
     OpenUrl { url: String },
+    /// Loads the pictures of one app. Answered with `Event::Screenshots`.
+    LoadScreenshots { app: AppId },
 }
 
 pub enum Event {
@@ -60,6 +62,14 @@ pub enum Event {
     Offline,
     State { app: AppId, state: AppState },
     Failed { app: Option<AppId>, message: String },
+    /// PNG files, checked for size and SHA-256.
+    Icons(Vec<(AppId, Arc<[u8]>)>),
+    Screenshots { app: AppId, images: Vec<Screenshot> },
+}
+
+pub struct Screenshot {
+    pub png: Arc<[u8]>,
+    pub alt: String,
 }
 
 pub struct Snapshot {
@@ -73,6 +83,8 @@ pub struct Entry {
     pub released: Option<String>,
     pub stars: Option<u64>,
     pub problems: Vec<String>,
+    /// PNG, 96 x 96. Built in or cached, so it is there for the first frame.
+    pub icon: Option<Arc<[u8]>>,
     pub offer: Offer,
     pub state: AppState,
 }
@@ -123,7 +135,8 @@ Version 1 manages **AppImage** files for the person's own account. It never asks
 7. Removing deletes only files listed in `installed.json` under the launcher's own folder, plus its own menu entry. It keeps the app's documents and settings, and says so.
 8. An update that has a different signature type or repository than the installed version is not installed; the window explains it.
 9. Opening starts the app detached from the launcher, with a clean environment for AppImage variables. If FUSE is missing, use `APPIMAGE_EXTRACT_AND_RUN=1`.
-10. Only one launcher changes files at a time (a lock file in the data folder).
+10. Pictures come only from `https://memergamer.github.io/oxideshelf/media/`, must match the SHA-256 in the catalog, and are at most 64 KB (icon) or 1 MB (screenshot), and at most 2000 pixels on a side.
+11. Only one launcher changes files at a time (a lock file in the data folder).
 
 The window never calls an app safe. It says what was checked: "Matches the file published on GitHub".
 
@@ -131,12 +144,14 @@ The window never calls an app safe. It says what was checked: "Matches the file 
 
 - One window, 1040 x 700 at first, usable from 480 px wide. The position and size are remembered.
 - Left: categories plus Installed and Updates, with counts. Right: search on top, then the shelf of apps grouped by the Microsoft app they replace. In a narrow window the categories become a row above the list.
-- A card: letter tile, name, what it replaces, one sentence, status, and **one** main button that fits the state (Install, Update, Open, How to install). Progress is drawn inside that button.
+- A card: icon, name, what it replaces, one sentence, status, and **one** main button that fits the state (Install, Update, Open, How to install). Progress is drawn inside that button.
 - Choosing a card opens the details beside the list, not in a dialog: status and reason, caveats, account need, licence, version and date, size, what is checked, links, remove.
 - Typing anywhere starts a search. `Ctrl+F` search, `Esc` clears or closes, arrows move, `Enter` opens the details, `Ctrl+R` refreshes, `Ctrl+Q` quits.
 - Calm colours: warm paper and dark slate as the two themes, one oxide accent. It follows the system theme. Status never relies on colour alone. Text contrast is at least 4.5:1.
 - Motion only where it explains something, at most 120 ms, and none when the system asks for reduced motion.
-- A letter tile stands for every app. No logos of Microsoft or of the listed projects.
+- Every app shows its own icon from the catalog, or a letter tile until the icon is there and when there is none. No Microsoft logos.
+- The details show the first screenshot large, with the others as small pictures below it. They load when the details open, and the space is reserved so nothing jumps.
+- A "GitHub" button is always visible at the top of the details.
 - Errors are one plain sentence saying what happened and what to do. No dialogs for things that can be undone; removing asks once.
 - Screen readers: every control has a name (AccessKit stays on).
 

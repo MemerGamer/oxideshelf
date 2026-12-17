@@ -87,3 +87,20 @@
   ]
 }
 ```
+
+## Pictures
+
+`live.media` is present when the catalog entry has a `[media]` table. Paths are relative to the address of `catalog.json`.
+
+```json
+{
+  "icon": { "path": "media/example/icon.png", "width": 96, "height": 96, "sha256": "<64 hex>", "size": 5120 },
+  "screenshots": [
+    {
+      "path": "media/example/1.png", "width": 1280, "height": 800, "sha256": "<64 hex>", "size": 412000,
+      "alt": "The main window with an open document.",
+      "source": "https://github.com/owner/name/blob/<commit>/docs/images/main-window.png"
+    }
+  ]
+}
+```
