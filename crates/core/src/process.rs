@@ -138,7 +138,7 @@ pub(crate) fn write_desktop(
     let path = desktop_path(data_home, id);
     ensure_dir(path.parent().ok_or("The menu folder is invalid")?)?;
     let content = format!(
-        "[Desktop Entry]\nType=Application\nName={}\nExec={}\nIcon={}\nTerminal=false\nCategories=Utility;\n",
+        "[Desktop Entry]\nType=Application\nName={}\nExec=env APPIMAGELAUNCHER_DISABLE=1 {}\nIcon={}\nTerminal=false\nCategories=Utility;\n",
         escape_value(name),
         escape_exec(exec_path),
         icon_value
@@ -192,6 +192,8 @@ pub(crate) fn remove_desktop(data_home: &Path, id: &AppId) -> Result<(), String>
 pub(crate) fn open_managed(path: &Path) -> Result<(), String> {
     let mut cmd = Command::new(path);
     clean_env(&mut cmd);
+    // AppImageLauncher would offer to move the file out of the app's folder.
+    cmd.env("APPIMAGELAUNCHER_DISABLE", "1");
     #[cfg(unix)]
     unsafe {
         use std::os::unix::process::CommandExt;
