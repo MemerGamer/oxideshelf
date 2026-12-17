@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     catalog::{fixture_json, Catalog},
-    media, network, process,
+    media, network, platform,
     store::InstalledRecord,
     AppState, Command, Paths,
 };
@@ -441,7 +441,7 @@ fn rule_06_paths_and_desktop_fields_resist_traversal_and_injection() {
     assert!(!AppId("../../tmp/evil".into()).is_valid());
     assert!(!AppId("a/b".into()).is_valid());
     let temp = tempfile::tempdir().unwrap();
-    let path = process::write_desktop(
+    let path = platform::write_desktop(
         temp.path(),
         &AppId("sample".into()),
         "Bad\nExec=evil",
@@ -482,7 +482,7 @@ fn rule_07_damaged_records_and_planted_symlinks_are_refused() {
         .is_err());
     fs::remove_file(dir.join("app.AppImage")).unwrap();
     fs::write(dir.join("app.AppImage"), b"managed file").unwrap();
-    process::remove_installed_file(&store, &AppId("sample".into()), "app.AppImage").unwrap();
+    platform::remove_installed_file(&store, &AppId("sample".into()), "app.AppImage").unwrap();
     assert!(!dir.join("app.AppImage").exists());
     assert_eq!(
         fs::read(dir.join("notes.txt")).unwrap(),
@@ -524,7 +524,7 @@ fn rule_08_repository_or_signature_change_and_older_release_are_refused() {
 #[test]
 fn rule_09_open_uses_a_direct_program_and_cleans_appimage_environment() {
     let mut cmd = ProcessCommand::new("/tmp/fake app.AppImage");
-    process::configure_appimage_env(&mut cmd, false);
+    platform::configure_appimage_env(&mut cmd, false);
     assert_eq!(cmd.get_program(), "/tmp/fake app.AppImage");
     assert!(cmd.get_args().next().is_none());
     let envs = cmd.get_envs().collect::<BTreeMap<_, _>>();
@@ -535,7 +535,7 @@ fn rule_09_open_uses_a_direct_program_and_cleans_appimage_environment() {
         Some(std::ffi::OsStr::new("1"))
     );
     let mut fuse_cmd = ProcessCommand::new("/tmp/fake.AppImage");
-    process::configure_appimage_env(&mut fuse_cmd, true);
+    platform::configure_appimage_env(&mut fuse_cmd, true);
     assert_eq!(
         fuse_cmd
             .get_envs()
@@ -628,7 +628,7 @@ fn package_folders_mark_an_external_install_without_touching_it() {
         flatpak_roots: vec![],
     };
     assert_eq!(
-        process::find_external(&app, &locations),
+        platform::find_external(&app, &locations),
         Some(Some("1.2-1".into()))
     );
 
@@ -650,9 +650,9 @@ fn package_folders_mark_an_external_install_without_touching_it() {
         system_applications: temp.path().join("usr/share/applications"),
         flatpak_roots: vec![flatpak_root],
     };
-    assert_eq!(process::find_external(&flatpak, &locations), Some(None));
+    assert_eq!(platform::find_external(&flatpak, &locations), Some(None));
     assert_eq!(
-        process::external_desktop_path(&flatpak, &locations),
+        platform::external_desktop_path(&flatpak, &locations),
         Some(desktop)
     );
     let mut found = BTreeMap::new();
@@ -1465,11 +1465,11 @@ fn pacman_external_matching_compares_exact_package_name() {
         system_applications: temp.path().join("usr/share/applications"),
         flatpak_roots: vec![],
     };
-    assert_eq!(process::find_external(&app, &locations), None);
+    assert_eq!(platform::find_external(&app, &locations), None);
 
     fs::create_dir_all(db.join("mailcraft-0.46.0-1")).unwrap();
     assert_eq!(
-        process::find_external(&app, &locations),
+        platform::find_external(&app, &locations),
         Some(Some("0.46.0-1".into()))
     );
 }
@@ -1511,7 +1511,7 @@ fn aur_open_reads_desktop_file_from_pacman_files_list() {
         flatpak_roots: vec![],
     };
     assert_eq!(
-        process::external_desktop_path(&app, &locations),
+        platform::external_desktop_path(&app, &locations),
         Some(real_desktop)
     );
 }
@@ -1809,7 +1809,7 @@ fn desktop_entry_uses_app_icon_when_available_and_removes_it_with_app() {
     let app_dir = h.shared.store.app_dir(&id).unwrap();
     let icon_path = app_dir.join("icon.png");
     assert_eq!(fs::read(&icon_path).unwrap(), png);
-    let desktop = fs::read_to_string(process::desktop_path(&h.shared.data_home, &id)).unwrap();
+    let desktop = fs::read_to_string(platform::desktop_path(&h.shared.data_home, &id)).unwrap();
     assert!(
         desktop.contains(&format!("Icon={}\n", icon_path.display())),
         "desktop entry missing absolute app icon: {desktop}"
@@ -1818,7 +1818,7 @@ fn desktop_entry_uses_app_icon_when_available_and_removes_it_with_app() {
     // Removing the app removes icon.png, desktop entry, and empty app folder.
     remove(&h.shared, id.clone());
     assert!(!icon_path.exists());
-    assert!(!process::desktop_path(&h.shared.data_home, &id).exists());
+    assert!(!platform::desktop_path(&h.shared.data_home, &id).exists());
     assert!(!app_dir.exists());
 
     // 2. Install without icon -> Icon=oxideshelf fallback.
@@ -1845,7 +1845,7 @@ fn desktop_entry_uses_app_icon_when_available_and_removes_it_with_app() {
         .unwrap()
         .join("icon.png")
         .exists());
-    let desktop2 = fs::read_to_string(process::desktop_path(&h2.shared.data_home, &id)).unwrap();
+    let desktop2 = fs::read_to_string(platform::desktop_path(&h2.shared.data_home, &id)).unwrap();
     assert!(desktop2.contains("Icon=oxideshelf\n"));
 }
 

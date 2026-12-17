@@ -30,6 +30,8 @@ How to stay inside them:
 | `crates/core` (`oxideshelf-core`) | Catalog refresh, installed apps, downloads, checks, install, update, remove, open. No UI code. |
 | `crates/app` (`oxideshelf`) | The window: egui with eframe and its `glow` renderer. No network or file work. |
 
+Inside the core, `crates/core/src/platform/` holds everything that depends on the operating system, chosen with `cfg`: `linux.rs`, `macos.rs` and `windows.rs`. It covers the base folders, finding and opening apps, menu entries, opening a web page and the lock file. macOS and Windows only have their own folders (macOS: `~/Library/Application Support/oxideshelf`, `~/Library/Caches/oxideshelf` and `~/Applications/Oxideshelf` for apps; Windows: `%LOCALAPPDATA%\Oxideshelf`) and offer the release page of every app. They do not install yet. The catalog's `other_systems` facts (file name, address, size, SHA-256) are read from the live facts; an older catalog without them still loads.
+
 The window talks to the core only through this interface:
 
 ```rust

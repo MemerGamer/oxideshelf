@@ -1,7 +1,7 @@
 use crate::{
     catalog::{Catalog, CatalogApp, ReleaseAsset, MAX_CATALOG_BYTES},
     network::{self, NetworkConfig},
-    process::{self, SystemLocations},
+    platform::{self, SystemLocations},
     store::{self, InstalledRecord, Store},
     AppId, AppState, Command, Engine, Event, Paths, Snapshot,
 };
@@ -108,7 +108,10 @@ fn start_with_network(
     let store = Store::new(&paths.data_dir);
     let records_result = store.read();
     let records = records_result.clone().unwrap_or_default();
-    let cache_path = paths.cache_dir.join("oxideshelf/catalog.json");
+    let cache_path = paths
+        .cache_dir
+        .join(platform::DIR_NAME)
+        .join("catalog.json");
     let catalog = load_startup_catalog(&cache_path, include_bytes!("../assets/catalog.json"));
     let mut icons = crate::media::load_icons(&paths.cache_dir, &catalog);
     crate::media::load_installed_icons(&store, &records, &mut icons);
@@ -119,7 +122,7 @@ fn start_with_network(
         store,
         data_home: paths.data_dir.clone(),
         cache_home: paths.cache_dir.clone(),
-        locations: SystemLocations::from_xdg(&paths.data_dir),
+        locations: SystemLocations::for_data_dir(&paths.data_dir),
         network,
         agent: network::agent(),
         catalog: Mutex::new(catalog),
@@ -254,7 +257,7 @@ fn dispatch(
                 .apps
                 .iter()
                 .filter_map(|app| {
-                    process::find_external(app, &shared.locations)
+                    platform::find_external(app, &shared.locations)
                         .map(|version| (app.app.id.clone(), version))
                 })
                 .collect()
@@ -586,13 +589,13 @@ fn refresh(shared: &Shared) -> bool {
         let catalog = Catalog::parse(&bytes)?;
         {
             let _lock = shared.store.acquire_lock_wait()?;
-            let cache_dir = shared.cache_home.join("oxideshelf");
+            let cache_dir = shared.cache_home.join(platform::DIR_NAME);
             store::ensure_dir(&cache_dir)?;
             store::atomic_write(&cache_dir.join("catalog.json"), &bytes, 0o600)?;
         }
         let mut found = BTreeMap::new();
         for app in &catalog.apps {
-            if let Some(version) = process::find_external(app, &shared.locations) {
+            if let Some(version) = platform::find_external(app, &shared.locations) {
                 found.insert(app.app.id.clone(), version);
             }
         }
@@ -661,6 +664,12 @@ fn install(
 ) -> Result<InstalledRecord, String> {
     if !id.is_valid() {
         return Err("The app id is invalid; refresh the catalog and try again".into());
+    }
+    if let Some(system) = platform::SYSTEM {
+        return Err(format!(
+            "The launcher cannot install apps on {} yet; use the release page",
+            system.label()
+        ));
     }
     let source = shared
         .catalog
@@ -877,7 +886,7 @@ fn install(
     } else {
         None
     };
-    let menu_result = process::write_desktop(
+    let menu_result = platform::write_desktop(
         &shared.data_home,
         id,
         &source.app.name,
@@ -1124,7 +1133,7 @@ fn remove(shared: &Shared, id: AppId) {
                 }
             }
         }
-        if let Err(error) = process::remove_desktop(&shared.data_home, &id) {
+        if let Err(error) = platform::remove_desktop(&shared.data_home, &id) {
             if staged_file {
                 let _ = fs::rename(&tombstone, &file);
             }
@@ -1149,7 +1158,7 @@ fn remove(shared: &Shared, id: AppId) {
                 })
                 .unwrap_or_else(|| id.0.clone());
             let desktop_icon = has_icon_file.then_some(icon_path.as_deref()).flatten();
-            let _ = process::write_desktop(&shared.data_home, &id, &name, &file, desktop_icon);
+            let _ = platform::write_desktop(&shared.data_home, &id, &name, &file, desktop_icon);
             return Err(error);
         }
         if staged_file {
@@ -1182,7 +1191,7 @@ fn open(shared: &Shared, id: AppId) {
         }
         if let Some(record) = shared.store.read()?.get(&id.0).cloned() {
             let path = shared.store.checked_app_file(&id, &record.file)?;
-            return process::open_managed(&path);
+            return platform::open_managed(&path);
         }
         let catalog = shared
             .catalog
@@ -1193,8 +1202,8 @@ fn open(shared: &Shared, id: AppId) {
             .iter()
             .find(|app| app.app.id == id.0)
             .ok_or("The app is not in the catalog; refresh the catalog and try again")?;
-        if process::find_external(source, &shared.locations).is_some() {
-            process::open_external(source, &shared.locations)
+        if platform::find_external(source, &shared.locations).is_some() {
+            platform::open_external(source, &shared.locations)
         } else {
             Err("This app is not installed; install it before opening it".into())
         }
@@ -1232,31 +1241,12 @@ fn open_url(shared: &Shared, value: &str) {
         fail(shared, None, "Only HTTPS project links can be opened");
         return;
     }
-    #[cfg(target_os = "linux")]
-    let result = std::process::Command::new("xdg-open")
-        .arg(url.as_str())
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .map(|child| {
-            let mut child = child;
-            thread::spawn(move || {
-                let _ = child.wait();
-            });
-        });
-    #[cfg(not(target_os = "linux"))]
-    let result: Result<(), std::io::Error> = Err(std::io::Error::other("unsupported"));
-    if result.is_err() {
-        fail(
-            shared,
-            None,
-            "The project link could not be opened; install xdg-open and try again",
-        );
+    if let Err(message) = platform::open_url(url.as_str()) {
+        fail(shared, None, message);
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 fn start_with_test_origin(
     paths: Paths,
     wake: Box<dyn Fn() + Send + Sync>,
@@ -1265,5 +1255,6 @@ fn start_with_test_origin(
     start_with_network(paths, wake, network::test_config(origin))
 }
 
-#[cfg(test)]
+// These tests install and open AppImage files, so they only run on Linux.
+#[cfg(all(test, target_os = "linux"))]
 mod tests;

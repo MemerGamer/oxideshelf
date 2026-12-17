@@ -26,6 +26,8 @@ pub(crate) struct CatalogApp {
     pub stars: Option<u64>,
     pub problems: Vec<String>,
     pub assets: Vec<Option<ReleaseAsset>>,
+    /// Releases for macOS and Windows, one per `other_systems` entry of the app.
+    pub other_assets: Vec<Option<ReleaseAsset>>,
     pub icon: Option<Picture>,
     pub screenshots: Vec<Picture>,
 }
@@ -320,6 +322,9 @@ pub(crate) fn has_sha256(source: &CatalogApp, asset: &ReleaseAsset) -> bool {
 }
 
 fn offer_for(source: &CatalogApp, host_arch: oxideshelf_catalog::Arch) -> Offer {
+    if let Some(system) = crate::platform::SYSTEM {
+        return release_page_offer(source, system, host_arch);
+    }
     if let Some((index, choice)) = find_appimage_choice(source, host_arch) {
         if let (Some(version), Some(Some(asset))) =
             (source.version.as_ref(), source.assets.get(index))
@@ -340,6 +345,82 @@ fn offer_for(source: &CatalogApp, host_arch: oxideshelf_catalog::Arch) -> Offer 
     } else {
         Offer::Manual { choices }
     }
+}
+
+/// macOS and Windows: the launcher does not install yet. It opens the release page of the
+/// project, and says so when the catalog lists no build for this system and processor.
+fn release_page_offer(
+    source: &CatalogApp,
+    system: oxideshelf_catalog::System,
+    host_arch: oxideshelf_catalog::Arch,
+) -> Offer {
+    let has_build = find_other_asset(source, system, host_arch).is_some();
+    let label = if has_build {
+        "Release page".to_owned()
+    } else {
+        format!("Release page (no {} build is listed)", system.label())
+    };
+    Offer::Manual {
+        choices: vec![ManualChoice {
+            label,
+            command: None,
+            url: format!("https://github.com/{}/releases", source.app.repo),
+        }],
+    }
+}
+
+/// The checked release file for `system` and the processor, from the live facts.
+pub(crate) fn find_other_asset(
+    source: &CatalogApp,
+    system: oxideshelf_catalog::System,
+    host_arch: oxideshelf_catalog::Arch,
+) -> Option<(&oxideshelf_catalog::OtherSystem, &ReleaseAsset)> {
+    use oxideshelf_catalog::{Arch, OtherArch};
+    source
+        .app
+        .other_systems
+        .iter()
+        .zip(&source.other_assets)
+        .filter(|(choice, _)| {
+            choice.system == system
+                && match choice.arch {
+                    OtherArch::Universal => true,
+                    OtherArch::Aarch64 => host_arch == Arch::Aarch64,
+                    OtherArch::X86_64 => host_arch == Arch::X86_64,
+                }
+        })
+        .find_map(|(choice, asset)| {
+            let asset = asset.as_ref()?;
+            validate_asset(source, Some(&choice.asset), asset)
+                .ok()
+                .map(|()| (choice, asset))
+        })
+}
+
+/// Older catalogs have no such facts. A fact that is missing or wrong means "no release known";
+/// it never removes the app from the catalog.
+fn parse_other_assets(live: &Value, count: usize) -> Vec<Option<ReleaseAsset>> {
+    let facts = live
+        .get("other_systems")
+        .and_then(Value::as_array)
+        .filter(|facts| facts.len() == count);
+    (0..count)
+        .map(|n| {
+            let item = facts?.get(n)?;
+            Some(ReleaseAsset {
+                name: item.get("name")?.as_str()?.to_owned(),
+                url: item.get("url")?.as_str()?.to_owned(),
+                size: item.get("size")?.as_u64().filter(|size| *size > 0)?,
+                sha256: item
+                    .get("sha256")
+                    .and_then(Value::as_str)
+                    .filter(|hash| valid_digest(hash))
+                    .map(str::to_owned),
+                checksum_url: None,
+                checksum_algorithm: None,
+            })
+        })
+        .collect()
 }
 
 fn parse_app(row: &Value) -> Result<CatalogApp, String> {
@@ -395,6 +476,7 @@ fn parse_app(row: &Value) -> Result<CatalogApp, String> {
     let app: App = serde_json::from_value(catalog)
         .map_err(|_| "A catalog entry has invalid fields".to_string())?;
     oxideshelf_catalog::validate(&app, &app.id).map_err(|_| "A catalog entry is invalid")?;
+    let app_other_systems = app.other_systems.len();
     let id = AppId(app.id.clone());
     if !id.is_valid() {
         return Err("A catalog entry has an invalid app id".into());
@@ -485,6 +567,7 @@ fn parse_app(row: &Value) -> Result<CatalogApp, String> {
             })
             .unwrap_or_default(),
         assets,
+        other_assets: parse_other_assets(&live, app_other_systems),
         icon: None,
         screenshots: Vec::new(),
     };
@@ -769,4 +852,147 @@ pub(crate) fn fixture_json() -> Vec<u8> {
     let app = include_str!("../../../fixtures/catalog/sample.toml");
     let app: App = toml::from_str(app).unwrap();
     serde_json::to_vec(&serde_json::json!({"schema_version":1,"generated_at":"2030-01-01T00:00:00Z","apps":[{"catalog":app,"live":{"version":"v1","released":"2026-12-17T00:00:00Z","stars":1,"installs":[{"name":"sample-1.AppImage","url":"https://github.com/example/sample/releases/download/v1/sample-1.AppImage","size":3,"sha256":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","checksum":null}],"problems":[]}}]})).unwrap()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use oxideshelf_catalog::{Arch, System};
+    use std::collections::BTreeMap;
+
+    const DMG: &str = "sample-1.0-macos.dmg";
+    const ZIP: &str = "sample-1.0-windows-x64.zip";
+    const DIGEST: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+
+    fn release_url(name: &str) -> String {
+        format!("https://github.com/example/sample/releases/download/v1/{name}")
+    }
+
+    /// The fixture with a macOS and a Windows build; `live` becomes the `other_systems` facts.
+    fn with_other_systems(live: Option<serde_json::Value>) -> Catalog {
+        let mut value: serde_json::Value = serde_json::from_slice(&fixture_json()).unwrap();
+        value["apps"][0]["catalog"]["other_systems"] = serde_json::json!([
+            {"system": "macos", "arch": "universal", "asset": r"^sample-[0-9.]+-macos\.dmg$"},
+            {"system": "windows", "arch": "x86_64", "asset": r"^sample-[0-9.]+-windows-x64\.zip$"},
+        ]);
+        if let Some(live) = live {
+            value["apps"][0]["live"]["other_systems"] = live;
+        }
+        Catalog::parse(&serde_json::to_vec(&value).unwrap()).unwrap()
+    }
+    fn good_facts() -> serde_json::Value {
+        serde_json::json!([
+            {"name": DMG, "url": release_url(DMG), "size": 7, "sha256": DIGEST},
+            {"name": ZIP, "url": release_url(ZIP), "size": 9},
+        ])
+    }
+
+    #[test]
+    fn release_files_for_other_systems_are_found_by_system_and_processor() {
+        let catalog = with_other_systems(Some(good_facts()));
+        let app = &catalog.apps[0];
+        let (choice, asset) = find_other_asset(app, System::Macos, Arch::Aarch64).unwrap();
+        assert_eq!(choice.system, System::Macos);
+        assert_eq!(asset.name, DMG);
+        assert_eq!(asset.url, release_url(DMG));
+        assert_eq!(asset.size, 7);
+        assert_eq!(asset.sha256.as_deref(), Some(DIGEST));
+        // A universal build runs on both processors.
+        assert!(find_other_asset(app, System::Macos, Arch::X86_64).is_some());
+        let (_, asset) = find_other_asset(app, System::Windows, Arch::X86_64).unwrap();
+        assert_eq!(asset.name, ZIP);
+        assert_eq!(asset.sha256, None);
+        assert!(find_other_asset(app, System::Windows, Arch::Aarch64).is_none());
+    }
+
+    #[test]
+    fn the_release_page_is_offered_and_says_when_no_build_is_listed() {
+        let catalog = with_other_systems(Some(good_facts()));
+        let app = &catalog.apps[0];
+        let Offer::Manual { choices } = release_page_offer(app, System::Macos, Arch::Aarch64)
+        else {
+            panic!("expected a manual offer");
+        };
+        assert_eq!(choices.len(), 1);
+        assert_eq!(choices[0].label, "Release page");
+        assert_eq!(choices[0].command, None);
+        assert_eq!(choices[0].url, "https://github.com/example/sample/releases");
+        let Offer::Manual { choices } = release_page_offer(app, System::Windows, Arch::Aarch64)
+        else {
+            panic!("expected a manual offer");
+        };
+        assert_eq!(
+            choices[0].label,
+            "Release page (no Windows build is listed)"
+        );
+        assert_eq!(choices[0].url, "https://github.com/example/sample/releases");
+    }
+
+    #[test]
+    fn older_catalogs_without_other_system_facts_still_load() {
+        let catalog = with_other_systems(None);
+        let app = &catalog.apps[0];
+        assert_eq!(app.app.other_systems.len(), 2);
+        assert!(app.other_assets.iter().all(Option::is_none));
+        assert!(find_other_asset(app, System::Macos, Arch::Aarch64).is_none());
+        assert!(matches!(
+            release_page_offer(app, System::Macos, Arch::Aarch64),
+            Offer::Manual { .. }
+        ));
+    }
+
+    #[test]
+    fn wrong_other_system_facts_are_ignored_and_never_remove_the_app() {
+        let bad = [
+            // A different number of facts than choices.
+            serde_json::json!([null]),
+            // No size, no address, a size of zero.
+            serde_json::json!([{"name": DMG, "url": release_url(DMG)}, {"name": ZIP, "size": 3}]),
+            serde_json::json!([{"name": DMG, "url": release_url(DMG), "size": 0}, null]),
+            // An address outside the project's releases.
+            serde_json::json!([
+                {"name": DMG, "url": format!("https://example.org/{DMG}"), "size": 7},
+                null
+            ]),
+            // A file name that the catalog rule does not accept.
+            serde_json::json!([
+                {"name": "other.dmg", "url": release_url("other.dmg"), "size": 7},
+                null
+            ]),
+        ];
+        for facts in bad {
+            let catalog = with_other_systems(Some(facts.clone()));
+            let app = &catalog.apps[0];
+            assert!(
+                find_other_asset(app, System::Macos, Arch::Aarch64).is_none(),
+                "{facts}"
+            );
+        }
+        // A bad SHA-256 is dropped; the file stays listed without one.
+        let catalog = with_other_systems(Some(serde_json::json!([
+            {"name": DMG, "url": release_url(DMG), "size": 7, "sha256": "ABC"},
+            null
+        ])));
+        let (_, asset) = find_other_asset(&catalog.apps[0], System::Macos, Arch::X86_64).unwrap();
+        assert_eq!(asset.sha256, None);
+    }
+
+    #[test]
+    fn macos_and_windows_offer_the_release_page_and_no_install() {
+        let catalog = with_other_systems(Some(good_facts()));
+        let snapshot = catalog.snapshot(&BTreeMap::new(), &BTreeMap::new(), &BTreeMap::new());
+        let offer = &snapshot.entries[0].offer;
+        if crate::platform::SYSTEM.is_some() {
+            let Offer::Manual { choices } = offer else {
+                panic!("expected a manual offer");
+            };
+            assert!(choices[0].label.starts_with("Release page"));
+            assert!(!matches!(offer, Offer::Managed { .. }));
+        } else {
+            assert!(matches!(
+                offer,
+                Offer::Manual { .. } | Offer::Managed { .. }
+            ));
+        }
+    }
 }

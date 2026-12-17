@@ -17,24 +17,10 @@ use crate::{
     ui::{active_theme, draw_app, handle_keyboard},
 };
 use egui::{ViewportBuilder, ViewportCommand};
-use std::{env, ffi::OsStr, path::PathBuf, process, sync::Arc, time::Instant};
+use std::{env, path::PathBuf, process, sync::Arc, time::Instant};
 
 pub(crate) fn xdg_paths() -> Paths {
-    let home = env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."));
-    // The XDG specification says that a path that is not absolute must be ignored.
-    let xdg = |name| {
-        env::var_os(name)
-            .map(PathBuf::from)
-            .filter(|path| path.is_absolute())
-    };
-    let data_dir = xdg("XDG_DATA_HOME").unwrap_or_else(|| home.join(".local/share"));
-    let cache_dir = xdg("XDG_CACHE_HOME").unwrap_or_else(|| home.join(".cache"));
-    Paths {
-        data_dir,
-        cache_dir,
-    }
+    oxideshelf_core::default_paths()
 }
 
 struct CliOptions {
@@ -184,9 +170,11 @@ fn save_window_geometry(path: &std::path::Path, geom: &WindowGeometry) {
 
 const MAX_THEME_FILE_BYTES: u64 = 64;
 
+/// On Linux the theme is a setting in the XDG config folder.
+#[cfg(target_os = "linux")]
 pub(crate) fn resolve_theme_path(
-    home: Option<&OsStr>,
-    xdg_config_home: Option<&OsStr>,
+    home: Option<&std::ffi::OsStr>,
+    xdg_config_home: Option<&std::ffi::OsStr>,
 ) -> Option<PathBuf> {
     let config_dir = xdg_config_home
         .filter(|v| !v.is_empty())
@@ -201,11 +189,18 @@ pub(crate) fn resolve_theme_path(
     Some(config_dir.join("oxideshelf").join("theme.txt"))
 }
 
+#[cfg(target_os = "linux")]
 fn theme_preference_path() -> Option<PathBuf> {
     resolve_theme_path(
         env::var_os("HOME").as_deref(),
         env::var_os("XDG_CONFIG_HOME").as_deref(),
     )
+}
+
+/// macOS and Windows keep it beside the launcher's other files.
+#[cfg(not(target_os = "linux"))]
+fn theme_preference_path() -> Option<PathBuf> {
+    Some(xdg_paths().data_root().join("theme.txt"))
 }
 
 pub(crate) fn load_theme_preference(path: &std::path::Path) -> Option<ThemeMode> {
@@ -549,8 +544,7 @@ fn main() {
     let paths = xdg_paths();
     let custom_size = opts.width != 1040.0 || opts.height != 700.0;
     let persist_geometry = !opts.bench_startup && !custom_size;
-    let geometry_path =
-        persist_geometry.then(|| paths.data_dir.join("oxideshelf").join("window.txt"));
+    let geometry_path = persist_geometry.then(|| paths.data_root().join("window.txt"));
     let theme_path = theme_preference_path();
     let saved_theme = if opts.theme.is_some() {
         None

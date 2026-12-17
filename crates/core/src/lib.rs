@@ -6,7 +6,7 @@ mod catalog;
 mod engine;
 mod media;
 mod network;
-mod process;
+mod platform;
 mod store;
 
 pub use engine::start;
@@ -26,11 +26,27 @@ impl AppId {
     }
 }
 
-/// XDG base directories. The core adds `oxideshelf` below each directory.
+/// The base folders for data and cache. The core adds its own folder (`oxideshelf`) below each.
+/// On Linux they are the XDG directories.
 #[derive(Debug, Clone)]
 pub struct Paths {
     pub data_dir: PathBuf,
     pub cache_dir: PathBuf,
+}
+impl Paths {
+    /// The folder of the launcher below `data_dir`: its record, locks and window position.
+    pub fn data_root(&self) -> PathBuf {
+        self.data_dir.join(platform::DIR_NAME)
+    }
+    /// The folder for the apps that the launcher installs.
+    pub fn apps_dir(&self) -> PathBuf {
+        platform::apps_dir(self)
+    }
+}
+
+/// The folders of this system for the current person's account.
+pub fn default_paths() -> Paths {
+    platform::default_paths()
 }
 
 /// A checked PNG supplied by the catalog.
