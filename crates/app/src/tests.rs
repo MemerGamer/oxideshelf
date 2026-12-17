@@ -994,3 +994,72 @@ fn a_startup_error_stays_visible_when_the_first_list_arrives() {
         Some("The installed-app record is damaged.")
     );
 }
+
+#[test]
+fn clicking_a_card_button_installs_and_clicking_the_card_opens_details() {
+    let ctx = egui::Context::default();
+    fonts::install_fonts(&ctx);
+    let icons = IconAtlas::default();
+    let mut gallery = ScreenshotGallery::Idle;
+    let mut model = AppModel::new(sample_snapshot(), Some(ThemeMode::Light));
+    let mut pass = |model: &mut AppModel, events: Vec<Event>| {
+        let mut report = LayoutReport::default();
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1040.0, 700.0))),
+            events,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            draw_app(
+                ui,
+                model,
+                &icons,
+                &mut gallery,
+                ThemeMode::Light,
+                Some(&mut report),
+            );
+        });
+        out.textures_delta.clear();
+        report
+    };
+    let mut click = |model: &mut AppModel, pos: Pos2| {
+        pass(model, vec![Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            pass(
+                model,
+                vec![Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Modifiers::NONE,
+                }],
+            );
+        }
+        pass(model, Vec::new())
+    };
+    let report = click(&mut model, Pos2::new(1.0, 1.0));
+    let action = |model: &AppModel, i: usize| {
+        PrimaryAction::for_entry(&model.entries[model.visible_entries[i]].entry)
+    };
+    let i = (0..report.button_rects.len())
+        .find(|&i| action(&model, i) == PrimaryAction::Install)
+        .expect("a visible app that can be installed");
+    let expected = model.entries[model.visible_entries[i]].entry.app.id.clone();
+
+    click(&mut model, report.button_rects[i].center());
+    assert!(
+        model.selected_id.is_none(),
+        "the button must not open details"
+    );
+    let commands = model.drain_commands();
+    assert!(
+        matches!(commands.as_slice(), [Command::Install { app }] if app.0 == expected),
+        "{commands:?}"
+    );
+
+    click(
+        &mut model,
+        report.card_rects[i].left_center() + Vec2::new(150.0, 0.0),
+    );
+    assert_eq!(model.selected_id, Some(AppId(expected)));
+}

@@ -1039,18 +1039,7 @@ fn draw_app_card(
         Vec2::new(btn_w, btn_h),
     );
 
-    // Interact with the action button FIRST so clicks on it do not fall through to the card
-    let btn_resp = draw_action_button(
-        ui,
-        ui.make_persistent_id(("card_action", row_idx, &item.entry.app.id)),
-        btn_rect,
-        &action,
-        &action_label,
-        &item.entry.app.name,
-        p,
-    );
-
-    // Card click target covers everything except the action button
+    // Card click target covers the whole card
     let card_resp = ui.interact(
         rect,
         ui.make_persistent_id(("card_body", row_idx, &item.entry.app.id)),
@@ -1070,6 +1059,17 @@ fn draw_app_card(
             ),
         )
     });
+
+    // The widget that comes later gets the click, so the button must follow the card.
+    let btn_resp = draw_action_button(
+        ui,
+        ui.make_persistent_id(("card_action", row_idx, &item.entry.app.id)),
+        btn_rect,
+        &action,
+        &action_label,
+        &item.entry.app.name,
+        p,
+    );
 
     let pointer_on_btn = btn_resp.hovered() || btn_resp.is_pointer_button_down_on();
     let card_hovered = card_resp.hovered() && !pointer_on_btn;
