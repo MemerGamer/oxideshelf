@@ -166,6 +166,15 @@ The window never calls an app safe. It says what was checked: "Matches the file 
 - Errors are one plain sentence saying what happened and what to do. No dialogs for things that can be undone; removing asks once.
 - Screen readers: every control has a name (AccessKit stays on).
 
+## Test builds for macOS and Windows
+
+Unsigned test builds for Apple silicon (`aarch64-apple-darwin`), Intel Mac (`x86_64-apple-darwin`), and Windows (`x86_64-pc-windows-msvc`) are built by the **Test Builds** workflow in GitHub Actions. You can download them from the workflow run's artifacts while signed in to GitHub (kept for 14 days, with `SHA256SUMS`).
+
+- These test builds are unsigned and not notarised.
+- On macOS, unzip the archive, open `Oxideshelf.app`, and when Gatekeeper blocks it, go to **System Settings → Privacy & Security → Open Anyway**.
+- On Windows, unzip the archive, run `oxideshelf.exe`, and in Microsoft Defender SmartScreen choose **More info → Run anyway**.
+- They show the catalog and open each app's release page, and cannot install, update, or remove apps yet.
+
 ## Not in version 1
 
 Accounts, telemetry, background service, tray icon, plugins, ratings, installing system packages, other systems than Linux, updating itself.
