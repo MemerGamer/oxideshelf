@@ -25,7 +25,7 @@ jobs:
         run: |
           cargo run -p xtask -- check-live || true
           if [ -f .cache/live.json ]; then
-            python3 -c 'import json; d=json.load(open(".cache/live.json")); print("### Live catalog checks\n" + ("\n".join("- " + x for x in d["warnings"]) or "All entries passed."))' >> "$GITHUB_STEP_SUMMARY"
+            python3 -c 'import json; d=json.load(open(".cache/live.json")); p=["- " + k + ": " + "; ".join(v["problems"]) for k,v in d["apps"].items() if v["problems"]]; print("### Live catalog checks\n" + ("\n".join(p) or "All entries passed."))' >> "$GITHUB_STEP_SUMMARY"
           fi
       - run: cargo run -p xtask -- site
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa

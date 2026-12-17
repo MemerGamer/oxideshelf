@@ -13,8 +13,9 @@ caveats = ["Fixture only; it is not a real catalog entry."]
 checked = 2026-12-17
 
 [verify]
-signature = "none"
-signature_note = ""
+checksums = "SHA256SUMS.txt"
+signature = "gpg"
+signature_note = "The project publishes its signing key in the repository."
 
 [[install]]
 kind = "appimage"
