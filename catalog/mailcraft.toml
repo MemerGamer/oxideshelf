@@ -1,5 +1,5 @@
 id = "mailcraft"
-name = "MailCraft"
+name = "MailCraft (ZIDAN44)"
 replaces = ["Microsoft Outlook"]
 category = "mail"
 summary = "Local-first Outlook-style mail, calendar, and contacts client in Rust."
