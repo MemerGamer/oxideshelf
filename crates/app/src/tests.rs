@@ -1063,3 +1063,87 @@ fn clicking_a_card_button_installs_and_clicking_the_card_opens_details() {
     );
     assert_eq!(model.selected_id, Some(AppId(expected)));
 }
+
+#[test]
+fn theme_preference_resolves_absolute_xdg_paths_and_handles_invalid_files() {
+    use std::ffi::OsStr;
+
+    // Ignores relative XDG_CONFIG_HOME and falls back to absolute HOME/.config
+    let resolved = crate::resolve_theme_path(
+        Some(OsStr::new("/tmp/test-home")),
+        Some(OsStr::new("relative/config")),
+    );
+    assert_eq!(
+        resolved,
+        Some(std::path::PathBuf::from(
+            "/tmp/test-home/.config/oxideshelf/theme.txt"
+        ))
+    );
+
+    // Ignores relative HOME when XDG_CONFIG_HOME is missing
+    assert_eq!(
+        crate::resolve_theme_path(Some(OsStr::new("relative/home")), None),
+        None
+    );
+
+    // Uses absolute XDG_CONFIG_HOME when valid
+    assert_eq!(
+        crate::resolve_theme_path(
+            Some(OsStr::new("/tmp/test-home")),
+            Some(OsStr::new("/tmp/xdg-cfg")),
+        ),
+        Some(std::path::PathBuf::from(
+            "/tmp/xdg-cfg/oxideshelf/theme.txt"
+        ))
+    );
+
+    let dir = std::env::temp_dir().join(format!("oxideshelf-theme-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let path = dir.join("oxideshelf/theme.txt");
+
+    // Missing file returns None
+    assert_eq!(crate::load_theme_preference(&path), None);
+
+    // Round-trip Light and Dark
+    crate::save_theme_preference(&path, ThemeMode::Dark);
+    assert_eq!(crate::load_theme_preference(&path), Some(ThemeMode::Dark));
+    crate::save_theme_preference(&path, ThemeMode::Light);
+    assert_eq!(crate::load_theme_preference(&path), Some(ThemeMode::Light));
+
+    // Damaged content is ignored
+    std::fs::write(&path, "purple\n").expect("write damaged");
+    assert_eq!(crate::load_theme_preference(&path), None);
+
+    // Oversized file is ignored
+    std::fs::write(&path, "dark ".repeat(30)).expect("write oversized");
+    assert_eq!(crate::load_theme_preference(&path), None);
+
+    // Directory at target path is ignored
+    let _ = std::fs::remove_file(&path);
+    std::fs::create_dir_all(&path).expect("create dir at path");
+    assert_eq!(crate::load_theme_preference(&path), None);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn cli_theme_override_does_not_request_save_and_missing_choice_follows_system() {
+    let ctx = egui::Context::default();
+
+    // Without override, follows system (default light in headless ctx)
+    let model_auto = AppModel::new(sample_snapshot(), None);
+    assert_eq!(model_auto.theme_override, None);
+    assert!(!model_auto.theme_save_requested);
+    assert_eq!(crate::ui::active_theme(&ctx, &model_auto), ThemeMode::Light);
+
+    // --theme dark sets override without requesting save
+    let mut model_cli = AppModel::new(sample_snapshot(), Some(ThemeMode::Dark));
+    assert_eq!(model_cli.theme_override, Some(ThemeMode::Dark));
+    assert!(!model_cli.theme_save_requested);
+    assert_eq!(crate::ui::active_theme(&ctx, &model_cli), ThemeMode::Dark);
+
+    // Clicking the header toggle sets user choice and marks for saving
+    model_cli.set_user_theme(ThemeMode::Light);
+    assert_eq!(model_cli.theme_override, Some(ThemeMode::Light));
+    assert!(model_cli.theme_save_requested);
+}

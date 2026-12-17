@@ -712,7 +712,7 @@ fn draw_top_bar(
             |painter, r, col| icon::paint_theme_icon(painter, r, mode == ThemeMode::Dark, col),
         );
         if theme_resp.clicked() {
-            model.theme_override = Some(match mode {
+            model.set_user_theme(match mode {
                 ThemeMode::Light => ThemeMode::Dark,
                 ThemeMode::Dark => ThemeMode::Light,
             });

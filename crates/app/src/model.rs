@@ -230,6 +230,7 @@ pub struct AppModel {
     canceled_apps: HashSet<AppId>,
     pub copied_command: Option<String>,
     pub theme_override: Option<ThemeMode>,
+    pub theme_save_requested: bool,
     pub focus_search_requested: bool,
     pub scroll_to_focused: bool,
     pub quit_requested: bool,
@@ -261,6 +262,7 @@ impl AppModel {
             canceled_apps: HashSet::new(),
             copied_command: None,
             theme_override,
+            theme_save_requested: false,
             focus_search_requested: false,
             scroll_to_focused: false,
             quit_requested: false,
@@ -455,6 +457,11 @@ impl AppModel {
     pub fn trigger_remove(&mut self, app_id: AppId) {
         self.confirm_remove = None;
         self.pending_commands.push(Command::Remove { app: app_id });
+    }
+
+    pub fn set_user_theme(&mut self, mode: ThemeMode) {
+        self.theme_override = Some(mode);
+        self.theme_save_requested = true;
     }
 
     pub fn move_focus(&mut self, delta: isize) {
