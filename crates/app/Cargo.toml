@@ -1,6 +1,6 @@
 [package]
 name = "oxideshelf"
-version = "0.1.0"
+version = "0.1.1"
 edition.workspace = true
 license = "MIT"
 description = "Desktop launcher for Oxideshelf, a curated catalog of Rust alternatives to Microsoft apps on Linux"
