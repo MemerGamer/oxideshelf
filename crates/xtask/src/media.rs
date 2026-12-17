@@ -1,4 +1,4 @@
-use crate::live::{LiveMedia, LiveMediaFile, LiveScreenshot};
+use crate::live::{check_commit_origin, LiveMedia, LiveMediaFile, LiveScreenshot};
 use image::{
     codecs::{
         jpeg::JpegEncoder,
@@ -26,6 +26,7 @@ const MAX_ICON_PNG_BYTES: usize = 64 * 1024;
 const MAX_SCREENSHOT_BYTES: usize = 1024 * 1024;
 const MAX_SCREENSHOT_WIDTH: u32 = 1280;
 const MAX_SCREENSHOT_HEIGHT: u32 = 2000;
+const MAX_SVG_BYTES: usize = 1024 * 1024;
 const THUMB_WIDTH: u32 = 640;
 const CACHE_VERSION: &str = "v1";
 
@@ -209,6 +210,11 @@ fn decode_raster(bytes: &[u8]) -> Result<DynamicImage, String> {
 }
 
 fn render_svg_icon(bytes: &[u8], size: u32) -> Result<RgbaImage, String> {
+    if bytes.len() > MAX_SVG_BYTES {
+        return Err(format!("SVG is over {MAX_SVG_BYTES} byte limit"));
+    }
+    // Text only: usvg would unpack a compressed SVG without a size limit.
+    let text = std::str::from_utf8(bytes).map_err(|_| "SVG is not plain text".to_string())?;
     let opt = usvg::Options {
         resources_dir: None,
         image_href_resolver: usvg::ImageHrefResolver {
@@ -217,7 +223,7 @@ fn render_svg_icon(bytes: &[u8], size: u32) -> Result<RgbaImage, String> {
         },
         ..Default::default()
     };
-    let tree = usvg::Tree::from_data(bytes, &opt).map_err(|e| format!("invalid SVG: {e}"))?;
+    let tree = usvg::Tree::from_str(text, &opt).map_err(|e| format!("invalid SVG: {e}"))?;
     let svg_size = tree.size();
     let sw = svg_size.width();
     let sh = svg_size.height();
@@ -498,6 +504,17 @@ fn ensure_screenshot(
     Ok((dir, meta))
 }
 
+/// Checks once per repository and commit, then remembers the result in the cache.
+fn ensure_commit_origin(cache_root: &Path, repo: &str, commit: &str) -> Result<(), String> {
+    let marker = cache_root.join(format!("{}.commit", cache_key(repo, commit, "")));
+    if marker.is_file() {
+        return Ok(());
+    }
+    let token = std::env::var("GITHUB_TOKEN").ok();
+    check_commit_origin(repo, commit, token.as_deref())?;
+    fs::write(&marker, b"").map_err(|e| e.to_string())
+}
+
 fn process_app_media(
     agent: &ureq::Agent,
     cache_root: &Path,
@@ -508,6 +525,10 @@ fn process_app_media(
     let dist_app_dir = dist_root.join("media").join(&app.id);
     if dist_app_dir.exists() {
         let _ = fs::remove_dir_all(&dist_app_dir);
+    }
+    if let Err(err) = ensure_commit_origin(cache_root, &app.repo, &media.commit) {
+        eprintln!("warning: {}: pictures skipped: {err}", app.id);
+        return None;
     }
 
     let mut live_icon = None;
@@ -764,6 +785,13 @@ mod tests {
             d96.to_rgba8().get_pixel(48, 48),
             &Rgba([0x9a, 0x43, 0x24, 255])
         );
+    }
+
+    #[test]
+    fn compressed_or_oversized_svg_is_rejected() {
+        let gzip = [0x1f, 0x8b, 0x08, 0, 0, 0, 0, 0, 0, 3];
+        assert!(process_icon(&gzip, true).is_err());
+        assert!(process_icon(&vec![b' '; MAX_SVG_BYTES + 1], true).is_err());
     }
 
     #[test]
