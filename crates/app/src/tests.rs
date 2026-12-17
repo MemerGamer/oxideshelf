@@ -1326,12 +1326,12 @@ fn screenshot_lightbox_opens_navigates_frees_memory_and_restores_focus() {
     for _ in 0..100 {
         if let Some(DecodedMedia::FullScreenshot { image, .. }) = decoder.poll().into_iter().next()
         {
-            full_img = Some(image);
+            full_img = image;
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
-    gallery.set_full_decoded(&ctx, &app_id, 0, full_img.expect("full image"));
+    gallery.set_full_decoded(&ctx, &app_id, 0, Some(full_img.expect("full image")));
     assert!(gallery.has_full_texture());
 
     // Clicking inside the lightbox image does NOT close it
@@ -1594,4 +1594,226 @@ fn installed_list_offers_remove_with_confirmation() {
     );
     let cmds = model.drain_commands();
     assert!(matches!(cmds.as_slice(), [Command::Remove { app }] if app.0 == "wordcraft"));
+}
+
+#[test]
+fn duplicate_update_and_update_all_skip_active_updates() {
+    let mut snap = sample_snapshot();
+    snap.entries[0].state = AppState::UpdateAvailable {
+        installed: "v0.20.0".into(),
+        available: "v0.21.0".into(),
+    };
+    let mut model = AppModel::new(snap, Some(ThemeMode::Light));
+    model.set_filter(FilterKind::Updates);
+
+    let rt_idx = model
+        .entries
+        .iter()
+        .position(|e| e.entry.app.id == "rusty-teams")
+        .expect("rusty-teams index");
+
+    // Triggering Update twice on the same app before State arrives sends only one Command::Update
+    model.trigger_primary_action(rt_idx);
+    model.trigger_primary_action(rt_idx);
+    let cmds = model.drain_commands();
+    assert_eq!(cmds.len(), 1);
+    assert!(matches!(&cmds[0], Command::Update { app } if app.0 == "rusty-teams"));
+
+    // trigger_update_all skips rusty-teams (already in active_updates) and only updates wordcraft
+    model.trigger_update_all();
+    let cmds = model.drain_commands();
+    assert_eq!(cmds.len(), 1);
+    assert!(matches!(&cmds[0], Command::Update { app } if app.0 == "wordcraft"));
+
+    // A second trigger_update_all sends nothing because both are active
+    model.trigger_update_all();
+    assert!(model.drain_commands().is_empty());
+}
+
+#[test]
+fn lightbox_disables_background_focus_and_activation() {
+    use crate::media::DecodedScreenshot;
+    use std::sync::Arc;
+
+    let ctx = egui::Context::default();
+    fonts::install_fonts(&ctx);
+    apply_theme(&ctx, ThemeMode::Light, true);
+    let icons = IconAtlas::default();
+
+    let app_id = AppId("wordcraft".into());
+    let mut model = AppModel::new(sample_snapshot(), Some(ThemeMode::Light));
+    model.select_app(Some(app_id.clone()));
+    let _ = model.drain_commands();
+
+    let png: Arc<[u8]> = Arc::from(make_test_png(480, 300, [40, 80, 120]));
+    let img = decode_png(&png, crate::media::MAX_SCREENSHOT_BYTES).expect("decode png");
+    let mut gallery = ScreenshotGallery::Idle;
+    gallery.set_decoded(
+        &ctx,
+        app_id,
+        vec![DecodedScreenshot {
+            preview: img,
+            full_size: [480, 300],
+            png,
+            alt: "Only screenshot".into(),
+        }],
+    );
+
+    let pass = |model: &mut AppModel, gallery: &mut ScreenshotGallery, events: Vec<Event>| {
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1040.0, 700.0))),
+            events,
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            handle_keyboard(ui.ctx(), model);
+            draw_app(ui, model, &icons, gallery, ThemeMode::Light, None);
+        });
+        out.textures_delta.clear();
+    };
+
+    model.open_lightbox();
+    pass(&mut model, &mut gallery, Vec::new());
+
+    // Pressing Tab many times and pressing Space/Enter must not reach or activate any background widget
+    let initial_focus = ctx.memory(|m| m.focused());
+    assert!(
+        initial_focus.is_some(),
+        "lightbox close button receives focus on open"
+    );
+    for _ in 0..12 {
+        pass(
+            &mut model,
+            &mut gallery,
+            vec![Event::Key {
+                key: Key::Tab,
+                physical_key: Some(Key::Tab),
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            }],
+        );
+        let cur = ctx.memory(|m| m.focused());
+        assert!(
+            cur == initial_focus || cur.is_none(),
+            "Tab must not move focus onto disabled background widgets while lightbox is open: {cur:?}"
+        );
+        pass(
+            &mut model,
+            &mut gallery,
+            vec![Event::Key {
+                key: Key::Enter,
+                physical_key: Some(Key::Enter),
+                pressed: true,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            }],
+        );
+        assert_eq!(model.filter, FilterKind::All);
+        assert!(model.confirm_remove.is_none());
+        assert!(model.drain_commands().is_empty());
+        // Re-open if Enter activated the focused lightbox close button
+        if !model.screenshot_lightbox_open {
+            model.open_lightbox();
+            pass(&mut model, &mut gallery, Vec::new());
+        }
+    }
+
+    // Space on the focused lightbox close button closes the lightbox cleanly
+    pass(
+        &mut model,
+        &mut gallery,
+        vec![Event::Key {
+            key: Key::Space,
+            physical_key: Some(Key::Space),
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }],
+    );
+    assert!(!model.screenshot_lightbox_open);
+    assert_eq!(model.filter, FilterKind::All);
+    assert!(model.confirm_remove.is_none());
+    assert!(model.drain_commands().is_empty());
+}
+
+#[cfg(unix)]
+#[test]
+fn theme_preference_follows_and_preserves_symlinks() {
+    let dir = std::env::temp_dir().join(format!("oxideshelf-theme-symlink-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let target = dir.join("dotfiles/theme.txt");
+    let link = dir.join("config/oxideshelf/theme.txt");
+    std::fs::create_dir_all(target.parent().expect("target parent")).expect("mkdir target");
+    std::fs::create_dir_all(link.parent().expect("link parent")).expect("mkdir link");
+    std::fs::write(&target, "dark\n").expect("write target");
+    std::os::unix::fs::symlink(&target, &link).expect("create symlink");
+
+    // Loading follows symlink
+    assert_eq!(crate::load_theme_preference(&link), Some(ThemeMode::Dark));
+
+    // Saving through symlink updates target and keeps symlink intact
+    crate::save_theme_preference(&link, ThemeMode::Light);
+    assert!(std::fs::symlink_metadata(&link)
+        .expect("link meta")
+        .file_type()
+        .is_symlink());
+    assert_eq!(crate::load_theme_preference(&link), Some(ThemeMode::Light));
+    assert_eq!(
+        std::fs::read_to_string(&target).expect("read target"),
+        "light\n"
+    );
+
+    // Dangling symlink is ignored
+    std::fs::remove_file(&target).expect("remove target");
+    assert_eq!(crate::load_theme_preference(&link), None);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn failed_full_screenshot_decode_clears_loading_state() {
+    use crate::media::{DecodedMedia, DecodedScreenshot, MediaDecoder};
+    use std::sync::Arc;
+
+    let ctx = egui::Context::default();
+    let app_id = AppId("wordcraft".into());
+    let small_png: Arc<[u8]> = Arc::from(make_test_png(480, 300, [40, 80, 120]));
+    let preview_img = decode_png(&small_png, crate::media::MAX_SCREENSHOT_BYTES).expect("preview");
+
+    let mut gallery = ScreenshotGallery::Idle;
+    gallery.set_decoded(
+        &ctx,
+        app_id.clone(),
+        vec![DecodedScreenshot {
+            preview: preview_img,
+            full_size: [1200, 800],
+            png: Arc::from(b"corrupt png bytes".as_slice()),
+            alt: "Broken full image".into(),
+        }],
+    );
+
+    let (req_app, req_idx, req_png) = gallery
+        .pending_full_request()
+        .expect("requests full decode");
+    assert!(gallery.is_loading_full());
+
+    let decoder = MediaDecoder::start(Arc::new(|| {}));
+    decoder.decode_full_screenshot(req_app, req_idx, req_png);
+
+    let mut received = None;
+    for _ in 0..100 {
+        if let Some(DecodedMedia::FullScreenshot { app, index, image }) =
+            decoder.poll().into_iter().next()
+        {
+            received = Some((app, index, image));
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let (app, idx, image) = received.expect("MediaDecoder sends result even on failure");
+    assert!(image.is_none());
+    gallery.set_full_decoded(&ctx, &app, idx, image);
+    assert!(!gallery.is_loading_full());
+    assert!(!gallery.has_full_texture());
 }

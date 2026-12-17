@@ -146,6 +146,9 @@ pub fn draw_app(
                     .inner_margin(Margin::symmetric(12, 16)),
             )
             .show(ui, |ui| {
+                if model.screenshot_lightbox_open {
+                    ui.disable();
+                }
                 draw_sidebar(ui, model, p);
             });
         // Crisp 1 px right hairline
@@ -171,6 +174,9 @@ pub fn draw_app(
                     .inner_margin(Margin::symmetric(20, 16)),
             )
             .show(ui, |ui| {
+                if model.screenshot_lightbox_open {
+                    ui.disable();
+                }
                 draw_details(
                     ui,
                     model,
@@ -196,6 +202,9 @@ pub fn draw_app(
     egui::CentralPanel::default()
         .frame(Frame::new().fill(p.bg).inner_margin(Margin::ZERO))
         .show(ui, |ui| {
+            if model.screenshot_lightbox_open {
+                ui.disable();
+            }
             if show_full_detail {
                 let rect = ui.available_rect_before_wrap();
                 Frame::new()

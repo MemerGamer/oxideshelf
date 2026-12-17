@@ -385,7 +385,7 @@ impl ScreenshotGallery {
         ctx: &egui::Context,
         app_id: &AppId,
         index: usize,
-        img: ColorImage,
+        img: Option<ColorImage>,
     ) {
         let Self::Loaded {
             app,
@@ -400,6 +400,10 @@ impl ScreenshotGallery {
         if app != app_id || *active != index {
             return;
         }
+        *loading_full_index = None;
+        let Some(img) = img else {
+            return;
+        };
         let [w, h] = img.resolution();
         let texture = ctx.load_texture(
             format!("oxideshelf_shot_full_{}_{index}", app.0),
@@ -411,7 +415,17 @@ impl ScreenshotGallery {
             texture,
             size: egui::vec2(w as f32, h as f32),
         });
-        *loading_full_index = None;
+    }
+
+    #[cfg(test)]
+    pub fn is_loading_full(&self) -> bool {
+        matches!(
+            self,
+            Self::Loaded {
+                loading_full_index: Some(_),
+                ..
+            }
+        )
     }
 
     #[cfg(test)]
@@ -455,7 +469,7 @@ pub enum DecodedMedia {
     FullScreenshot {
         app: AppId,
         index: usize,
-        image: ColorImage,
+        image: Option<ColorImage>,
     },
 }
 
@@ -517,13 +531,12 @@ impl MediaDecoder {
                             wake();
                         }
                         MediaJob::FullScreenshot { app, index, png } => {
-                            if let Some(image) = decode_png(&png, MAX_SCREENSHOT_BYTES) {
-                                ready_bg
-                                    .lock()
-                                    .expect("media queue lock")
-                                    .push(DecodedMedia::FullScreenshot { app, index, image });
-                                wake();
-                            }
+                            let image = decode_png(&png, MAX_SCREENSHOT_BYTES);
+                            ready_bg
+                                .lock()
+                                .expect("media queue lock")
+                                .push(DecodedMedia::FullScreenshot { app, index, image });
+                            wake();
                         }
                     }
                 }

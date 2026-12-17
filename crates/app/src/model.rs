@@ -444,6 +444,9 @@ impl AppModel {
                 self.pending_commands.push(Command::Install { app: app_id });
             }
             PrimaryAction::Update => {
+                if self.active_updates.contains(&app_id) {
+                    return;
+                }
                 self.canceled_apps.remove(&app_id);
                 self.app_errors.remove(&app_id);
                 self.active_updates.insert(app_id.clone());
@@ -456,6 +459,7 @@ impl AppModel {
                 self.select_app(Some(app_id));
             }
             PrimaryAction::CancelDownload { .. } => {
+                self.active_updates.remove(&app_id);
                 self.canceled_apps.insert(app_id.clone());
                 self.app_errors.remove(&app_id);
                 self.pending_commands.push(Command::Cancel { app: app_id });
@@ -490,10 +494,11 @@ impl AppModel {
             .iter()
             .copied()
             .filter(|&idx| {
-                matches!(
-                    self.entries[idx].entry.state,
-                    AppState::UpdateAvailable { .. }
-                )
+                let item = &self.entries[idx];
+                matches!(item.entry.state, AppState::UpdateAvailable { .. })
+                    && !self
+                        .active_updates
+                        .contains(&AppId(item.entry.app.id.clone()))
             })
             .collect();
         for idx in targets {

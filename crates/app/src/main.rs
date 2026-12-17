@@ -209,7 +209,7 @@ fn theme_preference_path() -> Option<PathBuf> {
 }
 
 pub(crate) fn load_theme_preference(path: &std::path::Path) -> Option<ThemeMode> {
-    let meta = std::fs::symlink_metadata(path).ok()?;
+    let meta = std::fs::metadata(path).ok()?;
     if !meta.file_type().is_file() || meta.len() > MAX_THEME_FILE_BYTES {
         return None;
     }
@@ -232,6 +232,12 @@ pub(crate) fn save_theme_preference(path: &std::path::Path, mode: ThemeMode) {
         ThemeMode::Light => "light\n",
         ThemeMode::Dark => "dark\n",
     };
+    if std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink()) {
+        if std::fs::metadata(path).is_ok_and(|m| m.file_type().is_file()) {
+            let _ = std::fs::write(path, value);
+        }
+        return;
+    }
     let tmp = path.with_file_name(format!(".theme.txt.tmp-{}", process::id()));
     if std::fs::write(&tmp, value).is_ok() && std::fs::rename(&tmp, path).is_err() {
         let _ = std::fs::remove_file(&tmp);
