@@ -94,7 +94,16 @@ pub(crate) fn reap(mut child: std::process::Child) {
 
 /// Holds a lock on a file until it is dropped.
 pub(crate) struct FileLock {
-    _file: File,
+    file: File,
+}
+
+impl Drop for FileLock {
+    /// Closing the file is not enough on Unix: a program that another thread starts holds a copy
+    /// of the open file until it runs, and the lock belongs to the open file, not to the copy of
+    /// the number. An explicit unlock ends the lock at once for every copy.
+    fn drop(&mut self) {
+        let _ = self.file.unlock();
+    }
 }
 
 /// Locks `path` for this launcher. `wait` is how long to try; zero tries once.
@@ -115,7 +124,7 @@ pub(crate) fn lock_file(
     let started = Instant::now();
     loop {
         match file.try_lock() {
-            Ok(()) => return Ok(Some(FileLock { _file: file })),
+            Ok(()) => return Ok(Some(FileLock { file })),
             Err(std::fs::TryLockError::WouldBlock) => {}
             Err(std::fs::TryLockError::Error(_)) => return Err(lock_error.into()),
         }
@@ -209,6 +218,29 @@ mod tests {
         assert!(started.elapsed() >= Duration::from_millis(50));
         drop(first);
         assert!(lock(Duration::ZERO).unwrap().is_some());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_lock_ends_when_dropped_even_if_another_copy_of_the_file_is_open() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("test.lock");
+        let lock = || {
+            lock_file(
+                path.clone(),
+                Duration::ZERO,
+                "not regular",
+                "open",
+                "inspect",
+                "lock",
+            )
+        };
+        let first = lock().unwrap().expect("the first lock");
+        // A program started by another thread holds such a copy until it runs.
+        let copy = first.file.try_clone().unwrap();
+        drop(first);
+        assert!(lock().unwrap().is_some());
+        drop(copy);
     }
 
     #[test]
