@@ -30,7 +30,7 @@ How to stay inside them:
 | `crates/core` (`oxideshelf-core`) | Catalog refresh, installed apps, downloads, checks, install, update, remove, open. No UI code. |
 | `crates/app` (`oxideshelf`) | The window: egui with eframe and its `glow` renderer. No network or file work. |
 
-Inside the core, `crates/core/src/platform/` holds everything that depends on the operating system, chosen with `cfg`: `linux.rs`, `macos.rs` and `windows.rs`. It covers the base folders, finding and opening apps, menu entries, opening a web page and the lock file. macOS only has its own folders (`~/Library/Application Support/oxideshelf`, `~/Library/Caches/oxideshelf` and `~/Applications/Oxideshelf` for apps) and offers the release page of every app; it does not install yet. Windows installs portable apps, as described in "Windows" below. The catalog's `other_systems` facts (file name, address, size, SHA-256) are read from the live facts; an older catalog without them still loads.
+Inside the core, `crates/core/src/platform/` holds everything that depends on the operating system, chosen with `cfg`: `linux.rs`, `macos.rs` and `windows.rs`. It covers the base folders, finding and opening apps, menu entries, opening a web page and the lock file. macOS has its own folders (`~/Library/Application Support/oxideshelf`, `~/Library/Caches/oxideshelf` and `~/Applications/Oxideshelf` for apps) and installs `.app` folders itself; see "Installing on macOS". Its code is in `crates/core/src/macos/` and `engine/macos.rs`, and reading `.zip` files safely is in `zipcheck.rs`, which does not depend on the system. Windows has `%LOCALAPPDATA%\Oxideshelf` and installs portable apps itself; see "Windows". Its code is in `platform/windows*` and `engine/windows.rs`, and it reads `.zip` files with the same `zipcheck.rs`. The catalog's `other_systems` facts (file name, address, size, SHA-256) are read from the live facts; an older catalog without them still loads.
 
 The window talks to the core only through this interface:
 
@@ -135,6 +135,20 @@ Version 1 manages **AppImage** files for the person's own account. It never asks
 - Menu entries: `$XDG_DATA_HOME/applications/oxideshelf-<id>.desktop`, written by the launcher. When the catalog has a checked 96x96 icon for the app, it is saved in the app's folder and used as the menu icon; otherwise the launcher's own icon is used. The launcher does not unpack or run an app to get its icon.
 - Cache: `$XDG_CACHE_HOME/oxideshelf/`.
 
+### Installing on macOS
+
+On a Mac the launcher installs `.app` folders from `.dmg` and `.zip` release files, for the person's own account and without administrator rights. This is in the unsigned test builds. An app that only has a `.tar.gz` file gets a link to its release page, where the project explains how to install it.
+
+- Apps: `~/Applications/Oxideshelf/<Name>.app`. The record (`installed.json`), downloads and icons stay in `~/Library/Application Support/oxideshelf/`.
+- File: the one made for this processor (Apple silicon or Intel) comes before a universal one. Only `.dmg` and `.zip` are installed, and only with a SHA-256 from GitHub.
+- Download, size, SHA-256, update rules, busy states and the record are the same code as on Linux.
+- A `.zip` is checked from its list of entries before anything is written. The launcher refuses absolute paths, `..`, backslashes and colons in names, links that point outside the app, a link that is written through, encrypted or split archives, zip64, and entries that unpack to another size than they say or have a wrong CRC-32. At most 30,000 entries, 2 GiB unpacked and 1 GiB for one file.
+- A `.dmg` is attached with `hdiutil attach -readonly -nobrowse -noverify -noautoopen`, with no input and a time limit of two minutes. A licence prompt therefore ends the install with a message; it never waits and the launcher never accepts a licence for the person. The one `.app` in it is copied with the same limits and link rules, and the image is detached again when the copy ends, also after an error.
+- Programs (`hdiutil`, `open`, `spctl`) run with a list of arguments and never through a shell.
+- Every change is made in `.oxideshelf-stage-<id>`, a hidden folder next to the apps, so that each step is a rename on the same volume. The new app is unpacked there, checked (an `Info.plist`, a program in `Contents/MacOS`, only files, folders and links that stay inside the app) and marked. Then the previous version steps aside, the new one is renamed into place and the record is written. If any step fails, the previous version is put back. After a crash, the next start finishes or undoes the change from the record.
+- Gatekeeper: the `.app` folder and every file and folder in it get the `com.apple.quarantine` mark before the app is put in place, as a browser's archive tool would give it. Links are not marked. The launcher never removes the mark and never changes its flags. It opens an app with `open`, so macOS checks it as usual. When the app has not been approved and `spctl --assess` (which does not run it) says that Gatekeeper refuses it, the window explains how to use **System Settings → Privacy & Security → Open Anyway**. macOS makes that decision, not the launcher.
+- Removing deletes only the `.app` folder that the record names, and only if it is a real folder. Documents and settings of the app stay.
+
 ### Rules that must hold
 
 1. The catalog comes from `https://memergamer.github.io/oxideshelf/catalog.json` only, at most 4 MB, with a supported `schema_version`, and every entry passes the same validation as in `crates/catalog`. A bad download never replaces a good cache.
@@ -184,19 +198,18 @@ Unsigned test builds for Apple silicon (`aarch64-apple-darwin`), Intel Mac (`x86
 - These test builds are unsigned and not notarised.
 - On macOS, unzip the archive, open `Oxideshelf.app`, and when Gatekeeper blocks it, go to **System Settings → Privacy & Security → Open Anyway**.
 - On Windows, unzip the archive, run `oxideshelf.exe`, and in Microsoft Defender SmartScreen choose **More info → Run anyway**.
-- The macOS test build shows the catalog and opens each app's release page; it cannot install, update, or remove apps yet.
-- The Windows test build installs, opens, updates and removes portable apps (see "Windows"). This has been tested in CI only, not yet on a real Windows PC.
+- On macOS they install, open, update and remove `.app` folders from `.dmg` and `.zip` files as described above. On Windows they install, open, update and remove portable apps (see "Windows"). This has been tested in CI only, not yet on a real Windows PC.
 
 ## Windows
 
 The launcher installs a portable `.zip` or a single `.exe` from the project's release, in the person's own folder, without administrator rights.
 
 - **Files.** An app lives in `%LOCALAPPDATA%\Oxideshelf\apps\<id>\current`. The Start menu entry is a shortcut in `Start Menu\Programs\Oxideshelf`. Settings that an app keeps inside its own folder are lost when it is updated or removed.
-- **Which file.** The file for the processor of the computer (x64 or ARM64) that the catalog lists, or a file for any processor. A release with a SHA-256 is needed; the launcher checks it the same way as on Linux. An app that only has an installer (`.msi`, `.msix`, a setup `.exe`) shows a link to it. The launcher never runs an installer.
+- **Which file.** The file for the processor of the computer (x64 or ARM64) that the catalog lists, or a file for any processor. A release with a SHA-256 (from the catalog or from the checksum file of the release) is needed; the launcher downloads and checks it the same way as on Linux and macOS. An app that only has an installer (`.msi`, `.msix`, a setup `.exe`) shows a link to it. The launcher never runs an installer.
 - **Mark of the web.** Every file that the launcher unpacks gets the `Zone.Identifier` stream, as a browser would add it, and the launcher never removes it. SmartScreen checks the app when it starts, as for any download. An app is started through the shell for this reason.
-- **Archives are not trusted.** An archive with an absolute path, a drive letter, `..`, a data stream, a reserved device name (`CON`, `NUL`, `COM1`, ...), a link, or a password is refused as a whole, before a file is written. An archive may have at most 20 000 entries and 3 GB when unpacked. Programs start with an argument list, never through `cmd` or a shell string.
+- **Archives are not trusted.** The `.zip` is read with `zipcheck.rs`, the same code as on macOS, and then checked for what only Windows needs. An archive with an absolute path, a drive letter, `..`, a data stream, a reserved device name (`CON`, `NUL`, `COM1`, ...), a name that ends with a dot or a space, two names that differ only in case, a link, a password, or a wrong CRC-32 is refused as a whole, before a file is written. An archive may have at most 30 000 entries, and 2 GB when unpacked (1 GB for one file). Programs start with an argument list, never through `cmd` or a shell string.
 - **Update and removal.** The new version is unpacked and checked in `.new` next to `current`, and then swapped in with two renames on the same volume. When the app is running, or a step fails, `current` is unchanged and the launcher says so. Only a folder with the launcher's own marker file is removed. After an interruption, the next start of the launcher repairs the folders from the installed-app record.
 
 ## Not in version 1
 
-Accounts, telemetry, background service, tray icon, plugins, ratings, installing system packages, other systems than Linux and Windows, replacing its own files.
+Accounts, telemetry, background service, tray icon, plugins, ratings, installing system packages, replacing its own files.

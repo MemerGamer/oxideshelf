@@ -1,13 +1,14 @@
 //! Names: which release files the launcher installs, which names inside an archive Windows
 //! accepts, and the file names the launcher makes itself.
-use crate::safe_zip::{safe_components, NameProblem};
+use crate::zipcheck::split_name;
 
 /// The file in an installed app that says which download it came from. The launcher writes it
 /// and removes an app folder only when it finds it.
 pub(crate) const MARKER: &str = ".oxideshelf-release";
 
-const MAX_PATH_CHARS: usize = 240;
-const MAX_NAME_CHARS: usize = 255;
+/// The longest path inside an app. The folder of the app comes before it, and Windows stops at
+/// 260 characters in many programs.
+const MAX_PATH_CHARS: usize = 200;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PackageKind {
@@ -49,22 +50,49 @@ fn looks_like_installer(lower_name: &str) -> bool {
             .any(|word| word == "install")
 }
 
+/// Why Windows would not accept a name from an archive. The checks that every system needs
+/// (`..`, drives, data streams, control characters, length) are done by `zipcheck`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Problem {
+    BadCharacter,
+    TrailingDot,
+    Reserved,
+    PathTooLong,
+}
+impl Problem {
+    pub(crate) fn reason(self) -> &'static str {
+        match self {
+            Self::BadCharacter => "it has a character that Windows does not allow in a name",
+            Self::TrailingDot => "it ends with a dot or a space",
+            Self::Reserved => "it is a reserved Windows device name",
+            Self::PathTooLong => "its path is too long for Windows",
+        }
+    }
+}
+
 /// Checks one name of a path from an archive against what every Windows file system accepts.
-pub(crate) fn check_part(part: &str) -> Result<(), NameProblem> {
+pub(crate) fn check_part(part: &str) -> Result<(), Problem> {
     if part
         .chars()
         .any(|c| c.is_control() || matches!(c, '<' | '>' | '"' | '|' | '?' | '*'))
     {
-        return Err(NameProblem::BadCharacter);
+        return Err(Problem::BadCharacter);
     }
     if part.ends_with('.') || part.ends_with(' ') {
-        return Err(NameProblem::TrailingDot);
-    }
-    if part.chars().count() > MAX_NAME_CHARS {
-        return Err(NameProblem::TooLong);
+        return Err(Problem::TrailingDot);
     }
     if is_reserved(part) {
-        return Err(NameProblem::Reserved);
+        return Err(Problem::Reserved);
+    }
+    Ok(())
+}
+
+/// Checks every name of a path, and the length of the whole path.
+pub(crate) fn check_path(parts: &[String]) -> Result<(), Problem> {
+    parts.iter().try_for_each(|part| check_part(part))?;
+    let length: usize = parts.iter().map(|part| part.chars().count() + 1).sum();
+    if length > MAX_PATH_CHARS {
+        return Err(Problem::PathTooLong);
     }
     Ok(())
 }
@@ -106,10 +134,11 @@ pub(crate) fn valid_program_path(file: &str) -> bool {
     if file.contains('\\') || rest.ends_with('/') || rest.len() > MAX_PATH_CHARS {
         return false;
     }
-    let Ok(parts) = safe_components(rest, check_part) else {
+    let Ok(parts) = split_name(rest) else {
         return false;
     };
     parts.join("/") == rest
+        && check_path(&parts).is_ok()
         && parts
             .last()
             .is_some_and(|name| name.to_ascii_lowercase().ends_with(".exe"))
@@ -153,51 +182,26 @@ pub(crate) fn zone_identifier(download_url: &str, referrer_url: &str) -> String 
 mod tests {
     use super::*;
 
-    fn ok(name: &str) -> Vec<&str> {
-        safe_components(name, check_part).unwrap_or_else(|why| panic!("{name}: {why:?}"))
+    fn parts(path: &str) -> Vec<String> {
+        split_name(path).unwrap()
     }
-    fn bad(name: &str) -> NameProblem {
-        safe_components(name, check_part).expect_err(name)
-    }
-
-    #[test]
-    fn plain_paths_are_safe() {
-        assert_eq!(ok("app.exe"), ["app.exe"]);
-        assert_eq!(ok("App 1.2/bin/app.exe"), ["App 1.2", "bin", "app.exe"]);
-        assert_eq!(ok("./data/a.txt"), ["data", "a.txt"]);
-        assert_eq!(ok("data/"), ["data"]);
-        assert_eq!(ok("data\\sub\\"), ["data", "sub"]);
-        assert_eq!(ok("Ünïcode/日本語.txt"), ["Ünïcode", "日本語.txt"]);
-        assert_eq!(ok("a.b.c"), ["a.b.c"]);
-        assert_eq!(ok("console.log"), ["console.log"]);
-        assert_eq!(ok("comet.txt"), ["comet.txt"]);
+    fn problem(path: &str) -> Problem {
+        check_path(&parts(path)).expect_err(path)
     }
 
     #[test]
-    fn absolute_paths_and_drives_are_refused() {
-        assert_eq!(bad("/etc/passwd"), NameProblem::Absolute);
-        assert_eq!(bad("\\windows\\system32"), NameProblem::Absolute);
-        assert_eq!(bad("\\\\server\\share\\a"), NameProblem::Absolute);
-        assert_eq!(bad("C:\\Windows\\a.dll"), NameProblem::Drive);
-        assert_eq!(bad("c:a.txt"), NameProblem::Drive);
-        assert_eq!(bad("D:/x"), NameProblem::Drive);
-    }
-
-    #[test]
-    fn parent_folders_are_refused_with_both_separators() {
-        assert_eq!(bad("../a"), NameProblem::ParentFolder);
-        assert_eq!(bad("a/../../b"), NameProblem::ParentFolder);
-        assert_eq!(bad("a\\..\\b"), NameProblem::ParentFolder);
-        assert_eq!(bad(".."), NameProblem::ParentFolder);
-        assert_eq!(bad("a/b/.."), NameProblem::ParentFolder);
-    }
-
-    #[test]
-    fn data_streams_are_refused() {
-        assert_eq!(bad("a.txt:hidden"), NameProblem::Stream);
-        assert_eq!(bad("a.txt::$DATA"), NameProblem::Stream);
-        assert_eq!(bad("dir/a.exe:Zone.Identifier"), NameProblem::Stream);
-        assert_eq!(bad("ab:c/d"), NameProblem::Stream);
+    fn plain_paths_are_accepted() {
+        for path in [
+            "app.exe",
+            "App 1.2/bin/app.exe",
+            "data/a.txt",
+            "Ünïcode/日本語.txt",
+            "a.b.c",
+            "console.log",
+            "comet.txt",
+        ] {
+            assert_eq!(check_path(&parts(path)), Ok(()), "{path}");
+        }
     }
 
     #[test]
@@ -212,42 +216,31 @@ mod tests {
             "COM9.exe",
             "lpt3",
             "LPT1.txt",
-            "nul ",
-            "con.",
             "dir/NUL",
             "COM¹",
             "LPT².txt",
             "CONIN$",
             "conout$.x",
-            "COM0",
         ] {
-            assert!(
-                matches!(
-                    safe_components(name, check_part),
-                    Err(NameProblem::Reserved | NameProblem::TrailingDot)
-                ),
-                "{name}"
-            );
+            assert_eq!(problem(name), Problem::Reserved, "{name}");
         }
+        assert_eq!(problem("con."), Problem::TrailingDot);
+        assert_eq!(problem("nul "), Problem::TrailingDot);
     }
 
     #[test]
     fn other_bad_names_are_refused() {
-        assert_eq!(bad("a|b"), NameProblem::BadCharacter);
-        assert_eq!(bad("a?.txt"), NameProblem::BadCharacter);
-        assert_eq!(bad("a*"), NameProblem::BadCharacter);
-        assert_eq!(bad("a\"b"), NameProblem::BadCharacter);
-        assert_eq!(bad("a<b>"), NameProblem::BadCharacter);
-        assert_eq!(bad("a\u{1}b"), NameProblem::BadCharacter);
-        assert_eq!(bad("a\0b"), NameProblem::BadCharacter);
-        assert_eq!(bad("name."), NameProblem::TrailingDot);
-        assert_eq!(bad("dir/name "), NameProblem::TrailingDot);
-        assert_eq!(bad(""), NameProblem::Empty);
-        assert_eq!(bad("a//b"), NameProblem::Empty);
-        assert_eq!(bad("./"), NameProblem::Empty);
-        assert_eq!(bad(&"a".repeat(256)), NameProblem::TooLong);
-        assert_eq!(bad(&("a/".repeat(60) + "x")), NameProblem::TooLong);
-        assert_eq!(bad(&"abcdefghij/".repeat(30)), NameProblem::TooLong);
+        for name in ["a|b", "a?.txt", "a*", "a\"b", "a<b>", "a\u{1}b"] {
+            let parts: Vec<String> = vec![name.to_owned()];
+            assert_eq!(check_path(&parts), Err(Problem::BadCharacter), "{name}");
+        }
+        assert_eq!(problem("name."), Problem::TrailingDot);
+        assert_eq!(problem("dir/name "), Problem::TrailingDot);
+        assert_eq!(
+            problem(&format!("{}/{}", "a".repeat(100), "b".repeat(101))),
+            Problem::PathTooLong
+        );
+        assert_eq!(problem(&"abcdefghij/".repeat(30)), Problem::PathTooLong);
     }
 
     #[test]

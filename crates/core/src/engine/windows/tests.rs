@@ -1,6 +1,7 @@
 //! The Windows steps with a small `.zip` and a small `.exe`, served from this computer. They
 //! run on every system with a fake host; on Windows `real` runs them with the real one.
 use super::*;
+use crate::zipcheck::testzip::{zip, Part};
 use crate::{
     catalog::{fixture_json, Catalog},
     network,
@@ -11,13 +12,12 @@ use crate::{
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
-    io::{Cursor, Read, Write},
+    io::{Read, Write},
     net::TcpListener,
     path::PathBuf,
     sync::{atomic::AtomicUsize, mpsc, Arc, Mutex},
     thread,
 };
-use zip::{write::SimpleFileOptions, ZipWriter};
 
 const NAME: &str = "Sample Client";
 
@@ -68,14 +68,11 @@ fn hex_digest(bytes: &[u8]) -> String {
 }
 
 fn zip_bytes(files: &[(&str, &[u8])]) -> Vec<u8> {
-    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
-    for (name, bytes) in files {
-        writer
-            .start_file(*name, SimpleFileOptions::default())
-            .unwrap();
-        writer.write_all(bytes).unwrap();
-    }
-    writer.finish().unwrap().into_inner()
+    let parts: Vec<Part> = files
+        .iter()
+        .map(|(name, bytes)| Part::file(name, bytes).deflated())
+        .collect();
+    zip(&parts)
 }
 
 /// The catalog of the sample app with the Windows file of `release`.
@@ -464,11 +461,11 @@ fn an_archive_that_is_not_safe_is_not_unpacked() {
     let host = TestHost::default();
     let app = world.app_dir();
     for (path, why) in [
-        ("../evil.exe", "leaves the folder"),
-        ("C:\\evil.exe", "drive"),
-        ("Sample.exe:hidden", "data stream"),
+        ("../evil.exe", "not safe"),
+        ("C:\\evil.exe", "not safe"),
+        ("Sample.exe:hidden", "not safe"),
         ("aux.exe", "reserved"),
-        ("/evil.exe", "root"),
+        ("/evil.exe", "not safe"),
     ] {
         let release = Release::zip(1, &[("Sample.exe", b"fine"), (path, b"evil")]);
         let error = world.install(&host, &release, false).unwrap_err();

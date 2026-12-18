@@ -272,6 +272,12 @@ fn dispatch(
         }
         Err(error) => fail(&shared, None, error),
     }
+    #[cfg(target_os = "macos")]
+    {
+        for (app, error) in macos::recover(&shared) {
+            fail(&shared, app, error);
+        }
+    }
     if let Ok(records) = shared.store.read() {
         if let Ok(mut state) = shared.records.lock() {
             *state = records;
@@ -398,7 +404,15 @@ fn dispatch(
                     thread::spawn(move || remove(&worker, app));
                 }
             }
-            Ok(DispatchMessage::Command(Command::Open { app })) => open(&shared, app),
+            Ok(DispatchMessage::Command(Command::Open { app })) => {
+                if platform::BUNDLES {
+                    // Asking macOS about an app can take a moment.
+                    let worker = shared.clone();
+                    thread::spawn(move || open(&worker, app));
+                } else {
+                    open(&shared, app)
+                }
+            }
             Ok(DispatchMessage::Command(Command::OpenUrl { url })) => open_url(&shared, &url),
             Ok(DispatchMessage::Command(Command::LoadScreenshots { app })) => {
                 let worker = shared.clone();
@@ -496,6 +510,11 @@ fn download_size(shared: &Shared, app: &AppId) -> u64 {
         .and_then(|source| {
             if cfg!(windows) {
                 return windows_flow::download_size(source);
+            }
+            if platform::BUNDLES {
+                let (_, asset, _) =
+                    crate::catalog::find_bundle_asset(source, crate::catalog::native_arch())?;
+                return Some(asset.size);
             }
             let (index, _) =
                 crate::catalog::find_appimage_choice(source, crate::catalog::native_arch())?;
@@ -696,6 +715,12 @@ fn install(
     if !id.is_valid() {
         return Err("The app id is invalid; refresh the catalog and try again".into());
     }
+    #[cfg(any(target_os = "macos", all(test, unix)))]
+    {
+        if platform::BUNDLES {
+            return macos::install(shared, id, cancel, updating, agent);
+        }
+    }
     if let Some(system) = platform::SYSTEM {
         if cfg!(windows) {
             return windows_flow::install(shared, id, cancel, updating, agent);
@@ -722,38 +747,13 @@ fn install(
     let app_dir = shared.store.ensure_app_dir(id)?;
     let final_path = app_dir.join("app.AppImage");
     let temp_path = app_dir.join(".download.part");
-    let expected = download_checked(shared, id, &source, &asset, cancel, agent, &temp_path)?;
+    let expected = download_verified(shared, id, agent, &source, &asset, &temp_path, cancel)?;
     let _temp_cleanup = TempCleanup(temp_path.clone());
     if cancel.load(Ordering::Acquire) {
         return Err("The download was canceled; the previous version is still available".into());
     }
     store::set_mode(&temp_path, 0o755)?;
-    let app_icon_bytes: Option<Arc<[u8]>> = source.icon.as_ref().and_then(|picture| {
-        let existing = shared
-            .icons
-            .lock()
-            .ok()
-            .and_then(|icons| icons.get(&id.0).cloned())
-            .filter(|bytes| crate::media::valid_picture(bytes, picture));
-        if existing.is_some() {
-            return existing;
-        }
-        let fetched = crate::media::fetch_icon(
-            &shared.agent,
-            &shared.network,
-            &shared.cache_home,
-            id,
-            picture,
-            &shared.store,
-        )
-        .ok();
-        if let Some(bytes) = &fetched {
-            if let Ok(mut icons) = shared.icons.lock() {
-                icons.insert(id.0.clone(), bytes.clone());
-            }
-        }
-        fetched
-    });
+    let app_icon_bytes = release_icon(shared, id, &source);
     let version = source
         .version
         .clone()
@@ -877,16 +877,16 @@ fn install(
     Ok(record)
 }
 
-/// Downloads the release file into `temp_path`, and checks its size and its SHA-256. The same
-/// steps run on every system. On any error the file is gone.
-fn download_checked(
+/// Downloads `asset` to `temp_path` and checks its size and SHA-256 (from the catalog or from the
+/// checksum file of the release). Returns the SHA-256. The file is removed after any error.
+fn download_verified(
     shared: &Shared,
     id: &AppId,
+    agent: &ureq::Agent,
     source: &CatalogApp,
     asset: &ReleaseAsset,
-    cancel: &AtomicBool,
-    agent: &ureq::Agent,
     temp_path: &Path,
+    cancel: &AtomicBool,
 ) -> Result<String, String> {
     let _permit = shared.transfers.acquire(Some(cancel))?;
     let mut temp = OpenOptions::new().write(true).create_new(true).open(temp_path).map_err(|_| "Oxideshelf could not create a temporary download file; close another launcher and try again")?;
@@ -969,6 +969,36 @@ fn check_install_state(
         ensure_update_compatible(record, source)?;
     }
     Ok(old)
+}
+
+/// The checked icon of the app: the one the window already has, or the one from the project.
+fn release_icon(shared: &Shared, id: &AppId, source: &CatalogApp) -> Option<Arc<[u8]>> {
+    source.icon.as_ref().and_then(|picture| {
+        let existing = shared
+            .icons
+            .lock()
+            .ok()
+            .and_then(|icons| icons.get(&id.0).cloned())
+            .filter(|bytes| crate::media::valid_picture(bytes, picture));
+        if existing.is_some() {
+            return existing;
+        }
+        let fetched = crate::media::fetch_icon(
+            &shared.agent,
+            &shared.network,
+            &shared.cache_home,
+            id,
+            picture,
+            &shared.store,
+        )
+        .ok();
+        if let Some(bytes) = &fetched {
+            if let Ok(mut icons) = shared.icons.lock() {
+                icons.insert(id.0.clone(), bytes.clone());
+            }
+        }
+        fetched
+    })
 }
 
 fn ensure_update_compatible(record: &InstalledRecord, source: &CatalogApp) -> Result<(), String> {
@@ -1132,6 +1162,12 @@ fn remove(shared: &Shared, id: AppId) {
     let result = (|| {
         if cfg!(windows) {
             return windows_flow::remove(shared, &id);
+        }
+        #[cfg(any(target_os = "macos", all(test, unix)))]
+        {
+            if platform::BUNDLES {
+                return macos::remove(shared, &id);
+            }
         }
         let _app_lock = shared.store.acquire_app_lock(&id)?;
         let _lock = shared.store.acquire_lock_wait()?;
@@ -1305,6 +1341,9 @@ fn open_url(shared: &Shared, value: &str) {
         fail(shared, None, message);
     }
 }
+
+#[cfg(any(target_os = "macos", all(test, unix)))]
+mod macos;
 
 #[cfg(all(test, target_os = "linux"))]
 fn start_with_test_origin(

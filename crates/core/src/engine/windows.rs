@@ -1,13 +1,15 @@
 //! Install, update and remove of portable apps on Windows.
 //!
-//! The download, the size check and the SHA-256 check are the ones that Linux uses
-//! (`download_checked`), and so are the checks of the record and the states in the window. What
+//! The download, the size check and the SHA-256 check are the ones that Linux and macOS use
+//! (`download_verified`), and so are the checks of the record and the states in the window. What
 //! is different is the end: the file is unpacked into `.new`, checked, and swapped in as the
 //! folder `current`, with a Start menu entry. The steps need the system only through [`Host`],
 //! so the tests run on every system, and on Windows they run with the real host as well.
 //!
 //! An app lives in `apps/<id>/current/`, and its record names the program below it.
-use super::{begin_install, check_install_state, download_checked, Shared, TempCleanup};
+use super::{
+    begin_install, check_install_state, download_verified, release_icon, Shared, TempCleanup,
+};
 use crate::{
     platform::{
         self,
@@ -16,7 +18,7 @@ use crate::{
             swap_in, zone_identifier, Download, Host, PackageKind, CURRENT,
         },
     },
-    store::InstalledRecord,
+    store::{self, InstalledRecord},
     AppId,
 };
 use std::{
@@ -81,7 +83,7 @@ pub(super) fn install_with(
         return Err(in_use_message(&name, UNCHANGED));
     }
     let temp_path = app_dir.join(".download.part");
-    let sha256 = download_checked(shared, id, &source, &asset, cancel, agent, &temp_path)?;
+    let sha256 = download_verified(shared, id, agent, &source, &asset, &temp_path, cancel)?;
     let _temp_cleanup = TempCleanup(temp_path.clone());
     if cancel.load(Ordering::Acquire) {
         return Err(CANCELED.into());
@@ -99,7 +101,9 @@ pub(super) fn install_with(
         PackageKind::Zip => Download::Zip(&temp_path),
         PackageKind::Exe => Download::Exe(&temp_path),
     };
-    let staged = stage(&app_dir, download, &id.0, &name, &sha256, &mut mark)?;
+    let stop = || cancel.load(Ordering::Acquire);
+    let staged = stage(&app_dir, download, &id.0, &name, &sha256, &mut mark, &stop)?;
+    let icon = release_icon(shared, id, &source);
     let record = InstalledRecord {
         version,
         released: source.released.clone(),
@@ -113,9 +117,18 @@ pub(super) fn install_with(
         summary: Some(source.app.summary.clone()),
         homepage: source.app.homepage.clone(),
         license: Some(source.app.license.clone()),
-        icon: None,
+        icon: icon.as_ref().map(|_| "icon.png".into()),
     };
-    let result = activate(host, shared, id, &source, updating, &app_dir, &record);
+    let result = activate(
+        host,
+        shared,
+        id,
+        &source,
+        updating,
+        &app_dir,
+        &record,
+        icon.as_deref(),
+    );
     if result.is_err() {
         discard_staged(&app_dir);
     }
@@ -124,6 +137,7 @@ pub(super) fn install_with(
 
 /// Puts the staged version in place, writes the Start menu entry and the record. When a step
 /// fails, the old version is back and the record is as it was.
+#[allow(clippy::too_many_arguments)]
 fn activate(
     host: &dyn Host,
     shared: &Shared,
@@ -132,12 +146,39 @@ fn activate(
     updating: bool,
     app_dir: &Path,
     record: &InstalledRecord,
+    icon: Option<&[u8]>,
 ) -> Result<(), String> {
     let name = &source.app.name;
     let _global_lock = shared.store.acquire_lock_wait()?;
     let mut records = shared.store.read()?;
     let old = check_install_state(&records, id, source, updating)?;
+    let icon_path = app_dir.join("icon.png");
+    let old_icon =
+        match fs::symlink_metadata(&icon_path) {
+            Ok(meta) if meta.file_type().is_file() => fs::read(&icon_path).ok(),
+            Ok(_) => return Err(
+                "The app icon path is not a regular file; remove the unexpected link and try again"
+                    .into(),
+            ),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+            Err(_) => return Err("Oxideshelf could not inspect the app icon path".into()),
+        };
     let swapped = swap_in(app_dir, host, name)?;
+    let put_back_icon = || match &old_icon {
+        Some(bytes) => {
+            let _ = store::atomic_write(&icon_path, bytes, 0o644);
+        }
+        None => {
+            let _ = fs::remove_file(&icon_path);
+        }
+    };
+    if let Some(bytes) = icon {
+        if let Err(error) = store::atomic_write(&icon_path, bytes, 0o644) {
+            swapped.undo(host);
+            put_back_icon();
+            return Err(error);
+        }
+    }
     // What to write in the Start menu again when a later step fails.
     let put_back_menu = || match &old {
         Some(old) => {
@@ -151,16 +192,21 @@ fn activate(
     let program = program_path(app_dir, &record.file);
     if let Err(error) = host.write_menu_entry(&id.0, name, &program) {
         swapped.undo(host);
+        put_back_icon();
         put_back_menu();
         return Err(error);
     }
     records.insert(id.0.clone(), record.clone());
     if let Err(error) = shared.store.write(&records) {
         swapped.undo(host);
+        put_back_icon();
         put_back_menu();
         return Err(error);
     }
     swapped.commit();
+    if icon.is_none() && old_icon.is_some() {
+        let _ = fs::remove_file(&icon_path);
+    }
     if let Some(old_name) = old
         .as_ref()
         .and_then(|old| old.name.as_deref())
@@ -209,6 +255,7 @@ pub(super) fn remove_with(host: &dyn Host, shared: &Shared, id: &AppId) -> Resul
     }
     removal.finish();
     // Only an empty folder goes; anything else in it is not ours.
+    let _ = fs::remove_file(app_dir.join("icon.png"));
     let _ = fs::remove_dir(&app_dir);
     if let Ok(mut state) = shared.records.lock() {
         *state = records;

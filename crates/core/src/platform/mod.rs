@@ -1,8 +1,8 @@
 //! Everything that depends on the operating system: where the launcher keeps its files, how it
 //! finds, opens and lists apps, how it opens a web page and how it locks its data folder.
 //!
-//! Linux does all of it. Windows installs portable `.zip` and `.exe` files. macOS has its own
-//! folders and opens web pages, and offers the release page of every app; it does not install yet.
+//! Linux does all of it. macOS installs and opens `.app` folders (see `crate::macos`). Windows
+//! installs portable `.zip` and `.exe` files (see `windows_install`).
 use crate::Paths;
 use std::{
     fs::{File, OpenOptions},
@@ -41,7 +41,7 @@ pub(crate) use linux::{
     find_external, open_external, open_managed, remove_desktop, write_desktop, SystemLocations,
 };
 #[cfg(target_os = "macos")]
-pub(crate) use unmanaged::open_managed;
+pub(crate) use macos::open_managed;
 #[cfg(not(target_os = "linux"))]
 pub(crate) use unmanaged::{
     find_external, open_external, remove_desktop, write_desktop, SystemLocations,
@@ -52,6 +52,8 @@ pub(crate) use windows::{open_managed, windows_host};
 /// The system of the Microsoft-app catalog entries (`other_systems`) that this computer uses.
 /// `None` on Linux, whose builds are listed in `install`.
 pub(crate) const SYSTEM: Option<oxideshelf_catalog::System> = system::SYSTEM;
+/// Whether the apps of this system are `.app` folders that the launcher installs itself.
+pub(crate) const BUNDLES: bool = cfg!(target_os = "macos");
 /// The name of the launcher's folder below the data and cache folders.
 pub(crate) const DIR_NAME: &str = system::DIR_NAME;
 
@@ -162,7 +164,16 @@ pub(crate) fn reap(mut child: std::process::Child) {
 
 /// Holds a lock on a file until it is dropped.
 pub(crate) struct FileLock {
-    _file: File,
+    file: File,
+}
+
+impl Drop for FileLock {
+    /// Closing the file is not enough on Unix: a program that another thread starts holds a copy
+    /// of the open file until it runs, and the lock belongs to the open file, not to the copy of
+    /// the number. An explicit unlock ends the lock at once for every copy.
+    fn drop(&mut self) {
+        let _ = self.file.unlock();
+    }
 }
 
 /// Locks `path` for this launcher. `wait` is how long to try; zero tries once.
@@ -183,7 +194,7 @@ pub(crate) fn lock_file(
     let started = Instant::now();
     loop {
         match file.try_lock() {
-            Ok(()) => return Ok(Some(FileLock { _file: file })),
+            Ok(()) => return Ok(Some(FileLock { file })),
             Err(std::fs::TryLockError::WouldBlock) => {}
             Err(std::fs::TryLockError::Error(_)) => return Err(lock_error.into()),
         }
@@ -215,7 +226,7 @@ fn open_lock_file(path: &Path) -> std::io::Result<File> {
         .open(path)
 }
 
-/// What macOS does until its installer exists. Windows only uses the parts that it needs.
+/// What macOS and Windows do for apps that were not installed by the launcher.
 #[cfg(not(target_os = "linux"))]
 mod unmanaged {
     use super::*;
@@ -240,10 +251,6 @@ mod unmanaged {
         _app: &CatalogApp,
         _locations: &SystemLocations,
     ) -> Result<(), String> {
-        Err(NOT_YET.into())
-    }
-    #[cfg(target_os = "macos")]
-    pub(crate) fn open_managed(_path: &Path) -> Result<(), String> {
         Err(NOT_YET.into())
     }
     pub(crate) fn write_desktop(
@@ -276,6 +283,29 @@ mod tests {
         assert!(started.elapsed() >= Duration::from_millis(50));
         drop(first);
         assert!(lock(Duration::ZERO).unwrap().is_some());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_lock_ends_when_dropped_even_if_another_copy_of_the_file_is_open() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("test.lock");
+        let lock = || {
+            lock_file(
+                path.clone(),
+                Duration::ZERO,
+                "not regular",
+                "open",
+                "inspect",
+                "lock",
+            )
+        };
+        let first = lock().unwrap().expect("the first lock");
+        // A program started by another thread holds such a copy until it runs.
+        let copy = first.file.try_clone().unwrap();
+        drop(first);
+        assert!(lock().unwrap().is_some());
+        drop(copy);
     }
 
     #[test]

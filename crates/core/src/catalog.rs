@@ -328,9 +328,26 @@ pub(crate) fn has_sha256(source: &CatalogApp, asset: &ReleaseAsset) -> bool {
 }
 
 fn offer_for(source: &CatalogApp, host_arch: oxideshelf_catalog::Arch) -> Offer {
-    if let Some(system) = crate::platform::SYSTEM {
-        return crate::platform::offer(source, host_arch)
-            .unwrap_or_else(|| release_page_offer(source, system, host_arch));
+    offer_for_system(source, crate::platform::SYSTEM, host_arch)
+}
+
+fn offer_for_system(
+    source: &CatalogApp,
+    system: Option<oxideshelf_catalog::System>,
+    host_arch: oxideshelf_catalog::Arch,
+) -> Offer {
+    if let Some(system) = system {
+        if system == oxideshelf_catalog::System::Macos {
+            if let Some(offer) = bundle_offer(source, host_arch) {
+                return offer;
+            }
+        }
+        if system == oxideshelf_catalog::System::Windows {
+            if let Some(offer) = crate::platform::offer(source, host_arch) {
+                return offer;
+            }
+        }
+        return release_page_offer(source, system, host_arch);
     }
     if let Some((index, choice)) = find_appimage_choice(source, host_arch) {
         if let (Some(version), Some(Some(asset))) =
@@ -354,18 +371,72 @@ fn offer_for(source: &CatalogApp, host_arch: oxideshelf_catalog::Arch) -> Offer 
     }
 }
 
-/// macOS, and Windows when it has no file for this computer: the launcher shows the release page
-/// of the project, and says so when the catalog lists no build for this system and processor.
+/// The kind of release file that holds a Mac app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum BundleFile {
+    Dmg,
+    Zip,
+}
+impl BundleFile {
+    pub fn of(name: &str) -> Option<Self> {
+        let name = name.to_ascii_lowercase();
+        if name.ends_with(".dmg") {
+            Some(Self::Dmg)
+        } else if name.ends_with(".zip") {
+            Some(Self::Zip)
+        } else {
+            None
+        }
+    }
+}
+fn is_tarball(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    name.ends_with(".tar.gz") || name.ends_with(".tgz")
+}
+
+/// The release file that the launcher installs on a Mac: a `.dmg` or `.zip` that fits this
+/// processor, the one made for it before a universal one.
+pub(crate) fn find_bundle_asset(
+    source: &CatalogApp,
+    host_arch: oxideshelf_catalog::Arch,
+) -> Option<(&oxideshelf_catalog::OtherSystem, &ReleaseAsset, BundleFile)> {
+    let (choice, asset) = find_other_asset_where(
+        source,
+        oxideshelf_catalog::System::Macos,
+        host_arch,
+        |name| BundleFile::of(name).is_some(),
+    )?;
+    Some((choice, asset, BundleFile::of(&asset.name)?))
+}
+
+/// Managed on a Mac when there is such a file, a release tag and a SHA-256 for it.
+fn bundle_offer(source: &CatalogApp, host_arch: oxideshelf_catalog::Arch) -> Option<Offer> {
+    let (_, asset, _) = find_bundle_asset(source, host_arch)?;
+    if !has_sha256(source, asset) {
+        return None;
+    }
+    Some(Offer::Managed {
+        version: source.version.clone()?,
+        size: asset.size,
+    })
+}
+
+/// The launcher does not install on this system (or not this app, or not this file): it opens the
+/// release page of the project, and says so when the catalog lists no build for this system and
+/// processor.
 fn release_page_offer(
     source: &CatalogApp,
     system: oxideshelf_catalog::System,
     host_arch: oxideshelf_catalog::Arch,
 ) -> Offer {
-    let has_build = find_other_asset(source, system, host_arch).is_some();
-    let label = if has_build {
-        "Release page".to_owned()
-    } else {
-        format!("Release page (no {} build is listed)", system.label())
+    let label = match find_other_asset(source, system, host_arch) {
+        None => format!("Release page (no {} build is listed)", system.label()),
+        Some((_, asset))
+            if system == oxideshelf_catalog::System::Macos && is_tarball(&asset.name) =>
+        {
+            "Release page (a .tar.gz file: follow the project's own install steps)".to_owned()
+        }
+        Some(_) => "Release page".to_owned(),
     };
     Offer::Manual {
         choices: vec![ManualChoice {
@@ -382,6 +453,17 @@ pub(crate) fn find_other_asset(
     system: oxideshelf_catalog::System,
     host_arch: oxideshelf_catalog::Arch,
 ) -> Option<(&oxideshelf_catalog::OtherSystem, &ReleaseAsset)> {
+    find_other_asset_where(source, system, host_arch, |_| true)
+}
+
+/// The same, for file names that `accept` likes. A file made for exactly this processor comes
+/// before a universal one.
+fn find_other_asset_where(
+    source: &CatalogApp,
+    system: oxideshelf_catalog::System,
+    host_arch: oxideshelf_catalog::Arch,
+    accept: impl Fn(&str) -> bool,
+) -> Option<(&oxideshelf_catalog::OtherSystem, &ReleaseAsset)> {
     use oxideshelf_catalog::{Arch, OtherArch};
     source
         .app
@@ -396,12 +478,13 @@ pub(crate) fn find_other_asset(
                     OtherArch::X86_64 => host_arch == Arch::X86_64,
                 }
         })
-        .find_map(|(choice, asset)| {
-            let asset = asset.as_ref()?;
+        .filter_map(|(choice, asset)| {
+            let asset = asset.as_ref().filter(|asset| accept(&asset.name))?;
             validate_asset(source, Some(&choice.asset), asset)
                 .ok()
                 .map(|()| (choice, asset))
         })
+        .min_by_key(|(choice, _)| u8::from(choice.arch == OtherArch::Universal))
 }
 
 /// Older catalogs have no such facts. A fact that is missing or wrong means "no release known";
@@ -984,28 +1067,160 @@ mod tests {
         assert_eq!(asset.sha256, None);
     }
 
+    /// The fixture with the given `other_systems` rules and facts.
+    fn catalog_with(systems: serde_json::Value, facts: serde_json::Value) -> Catalog {
+        let mut value: serde_json::Value = serde_json::from_slice(&fixture_json()).unwrap();
+        value["apps"][0]["catalog"]["other_systems"] = systems;
+        value["apps"][0]["live"]["other_systems"] = facts;
+        Catalog::parse(&serde_json::to_vec(&value).unwrap()).unwrap()
+    }
+    fn mac(arch: &str, name: &str) -> (serde_json::Value, serde_json::Value) {
+        let rule = format!("^{}$", name.replace('.', r"\."));
+        (
+            serde_json::json!({"system": "macos", "arch": arch, "asset": rule}),
+            serde_json::json!({"name": name, "url": release_url(name), "size": 7, "sha256": DIGEST}),
+        )
+    }
+    fn mac_catalog(files: &[(&str, &str)]) -> Catalog {
+        let (rules, facts): (Vec<_>, Vec<_>) =
+            files.iter().map(|(arch, name)| mac(arch, name)).unzip();
+        catalog_with(rules.into(), facts.into())
+    }
+
     #[test]
-    fn macos_offers_the_release_page_and_windows_offers_the_file_without_a_checksum_as_a_link() {
+    fn a_mac_app_with_a_dmg_or_zip_and_a_sha256_is_installed_by_the_launcher() {
+        for name in ["sample-1.0-macos.dmg", "sample-1.0-macos.ZIP"] {
+            let catalog = mac_catalog(&[("universal", name)]);
+            let offer = offer_for_system(&catalog.apps[0], Some(System::Macos), Arch::Aarch64);
+            let Offer::Managed { version, size } = offer else {
+                panic!("{name}: expected a managed offer");
+            };
+            assert_eq!((version.as_str(), size), ("v1", 7));
+        }
+        // The same app is not installed on Windows, and Linux keeps its own rules.
+        let catalog = mac_catalog(&[("universal", "sample-1.0-macos.dmg")]);
+        let app = &catalog.apps[0];
+        assert!(matches!(
+            offer_for_system(app, Some(System::Windows), Arch::X86_64),
+            Offer::Manual { .. }
+        ));
+        assert!(matches!(
+            offer_for_system(app, None, Arch::X86_64),
+            Offer::Managed { .. }
+        ));
+    }
+
+    #[test]
+    fn a_mac_file_without_a_sha256_or_with_another_kind_is_only_a_release_page() {
+        let (rule, mut fact) = mac("universal", "sample-1.0-macos.dmg");
+        fact.as_object_mut().unwrap().remove("sha256");
+        let catalog = catalog_with(vec![rule].into(), vec![fact].into());
+        let Offer::Manual { choices } =
+            offer_for_system(&catalog.apps[0], Some(System::Macos), Arch::Aarch64)
+        else {
+            panic!("a file without SHA-256 must not be installed");
+        };
+        assert_eq!(choices[0].label, "Release page");
+        for name in [
+            "sample-1.0-macos.tar.gz",
+            "sample-1.0-macos.pkg",
+            "sample-1.0-macos.tgz",
+        ] {
+            let catalog = mac_catalog(&[("universal", name)]);
+            let Offer::Manual { choices } =
+                offer_for_system(&catalog.apps[0], Some(System::Macos), Arch::Aarch64)
+            else {
+                panic!("{name}: expected a manual offer");
+            };
+            let tarball = name.ends_with("gz");
+            assert_eq!(
+                choices[0].label.contains("install steps"),
+                tarball,
+                "{name}"
+            );
+            assert_eq!(choices[0].url, "https://github.com/example/sample/releases");
+        }
+    }
+
+    #[test]
+    fn the_file_for_this_processor_comes_before_the_universal_one() {
+        let catalog = mac_catalog(&[
+            ("universal", "sample-1.0-universal.dmg"),
+            ("aarch64", "sample-1.0-arm.zip"),
+            ("x86_64", "sample-1.0-intel.dmg"),
+        ]);
+        let app = &catalog.apps[0];
+        let pick = |arch| find_bundle_asset(app, arch).map(|(_, asset, _)| asset.name.as_str());
+        assert_eq!(pick(Arch::Aarch64), Some("sample-1.0-arm.zip"));
+        assert_eq!(pick(Arch::X86_64), Some("sample-1.0-intel.dmg"));
+        // Only a universal file is left for a processor that has no file of its own.
+        let catalog = mac_catalog(&[
+            ("universal", "sample-1.0-universal.dmg"),
+            ("aarch64", "sample-1.0-arm.zip"),
+        ]);
+        let pick = |arch| {
+            find_bundle_asset(&catalog.apps[0], arch)
+                .map(|(_, asset, kind)| (asset.name.as_str(), kind))
+        };
+        assert_eq!(
+            pick(Arch::X86_64),
+            Some(("sample-1.0-universal.dmg", BundleFile::Dmg))
+        );
+    }
+
+    #[test]
+    fn an_installable_file_wins_over_a_tarball_made_for_the_same_processor() {
+        let catalog = mac_catalog(&[
+            ("aarch64", "sample-1.0-arm.tar.gz"),
+            ("universal", "sample-1.0-universal.zip"),
+        ]);
+        let (_, asset, kind) = find_bundle_asset(&catalog.apps[0], Arch::Aarch64).unwrap();
+        assert_eq!(
+            (asset.name.as_str(), kind),
+            ("sample-1.0-universal.zip", BundleFile::Zip)
+        );
+    }
+
+    #[test]
+    fn a_mac_without_a_build_for_its_processor_is_told_so() {
+        let catalog = mac_catalog(&[("aarch64", "sample-1.0-arm.zip")]);
+        let app = &catalog.apps[0];
+        assert!(find_bundle_asset(app, Arch::X86_64).is_none());
+        let Offer::Manual { choices } = offer_for_system(app, Some(System::Macos), Arch::X86_64)
+        else {
+            panic!("expected a manual offer");
+        };
+        assert_eq!(choices[0].label, "Release page (no macOS build is listed)");
+    }
+
+    #[test]
+    fn bundle_files_are_told_apart_by_their_ending() {
+        assert_eq!(BundleFile::of("A.dmg"), Some(BundleFile::Dmg));
+        assert_eq!(BundleFile::of("A-1.0.ZIP"), Some(BundleFile::Zip));
+        for other in ["A.tar.gz", "A.zip.sig", "dmg", "A.pkg", ""] {
+            assert_eq!(BundleFile::of(other), None, "{other}");
+        }
+    }
+
+    #[test]
+    fn windows_offers_the_release_page_and_macos_installs_a_checked_dmg() {
         let catalog = with_other_systems(Some(good_facts()));
         let snapshot = catalog.snapshot(&BTreeMap::new(), &BTreeMap::new(), &BTreeMap::new());
         let offer = &snapshot.entries[0].offer;
-        if crate::platform::SYSTEM.is_some() {
-            let Offer::Manual { choices } = offer else {
-                panic!("expected a manual offer");
-            };
-            if cfg!(windows) {
+        match crate::platform::SYSTEM {
+            Some(System::Macos) => assert!(matches!(offer, Offer::Managed { .. })),
+            Some(System::Windows) => {
+                let Offer::Manual { choices } = offer else {
+                    panic!("expected a manual offer");
+                };
                 // The Windows file of the fixture has no SHA-256, so it is only linked.
                 assert!(choices[0].label.contains("no published SHA-256"));
                 assert_eq!(choices[0].url, release_url(ZIP));
-            } else {
-                assert!(choices[0].label.starts_with("Release page"));
             }
-            assert!(!matches!(offer, Offer::Managed { .. }));
-        } else {
-            assert!(matches!(
+            None => assert!(matches!(
                 offer,
                 Offer::Manual { .. } | Offer::Managed { .. }
-            ));
+            )),
         }
     }
 }

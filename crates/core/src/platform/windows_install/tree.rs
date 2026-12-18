@@ -10,6 +10,7 @@ use std::{
 };
 
 const STAGING: &str = ".new";
+const UNPACKING: &str = ".unpacking";
 const PREVIOUS: &str = ".previous";
 const REMOVING: &str = ".removing";
 const DOWNLOAD: &str = ".download.part";
@@ -119,9 +120,10 @@ pub(crate) fn locked_file(root: &Path) -> Option<PathBuf> {
     None
 }
 
-/// Checks a tree that was just unpacked: only files and folders, no links.
-fn ensure_plain_tree(root: &Path) -> Result<(), String> {
+/// Checks a tree that was just unpacked (only files and folders, no links) and lists its files.
+fn plain_files(root: &Path) -> Result<Vec<PathBuf>, String> {
     let mut pending = vec![root.to_owned()];
+    let mut files = Vec::new();
     while let Some(folder) = pending.pop() {
         let entries = fs::read_dir(&folder).map_err(|_| "The unpacked app could not be checked")?;
         for entry in entries {
@@ -131,19 +133,21 @@ fn ensure_plain_tree(root: &Path) -> Result<(), String> {
                 .map_err(|_| "The unpacked app could not be checked")?;
             if kind.is_dir() {
                 pending.push(entry.path());
-            } else if !kind.is_file() {
+            } else if kind.is_file() {
+                files.push(entry.path());
+            } else {
                 return Err(
                     "The unpacked app has a link, which the launcher does not accept".into(),
                 );
             }
         }
     }
-    Ok(())
+    Ok(files)
 }
 
 /// Unpacks and checks a new version in `.new`, next to `current`, so that the last step is a
-/// rename on the same volume. `mark` is called for every program file that comes from the
-/// internet. On any error `.new` is removed.
+/// rename on the same volume. `mark` is called for every file that comes from the internet.
+/// `stop` is asked often and ends the work. On any error `.new` is removed.
 pub(crate) fn stage(
     app_dir: &Path,
     download: Download<'_>,
@@ -151,41 +155,52 @@ pub(crate) fn stage(
     name: &str,
     sha256: &str,
     mark: &mut dyn FnMut(&Path) -> Result<(), String>,
+    stop: &dyn Fn() -> bool,
 ) -> Result<Staged, String> {
     let staging = app_dir.join(STAGING);
-    remove_tree(&staging).map_err(|_| "Oxideshelf could not clear an earlier unfinished update")?;
-    let result = stage_into(&staging, download, id, name, sha256, mark);
+    let holder = app_dir.join(UNPACKING);
+    for leftover in [&staging, &holder] {
+        remove_tree(leftover)
+            .map_err(|_| "Oxideshelf could not clear an earlier unfinished update")?;
+    }
+    let result = stage_into(&staging, &holder, download, id, name, sha256, mark, stop);
     if result.is_err() {
         let _ = remove_tree(&staging);
+        let _ = remove_tree(&holder);
     }
     result
 }
 
+#[allow(clippy::too_many_arguments)]
+
 fn stage_into(
     staging: &Path,
+    holder: &Path,
     download: Download<'_>,
     id: &str,
     name: &str,
     sha256: &str,
     mark: &mut dyn FnMut(&Path) -> Result<(), String>,
+    stop: &dyn Fn() -> bool,
 ) -> Result<Staged, String> {
-    fs::create_dir(staging)
-        .map_err(|_| "Oxideshelf could not create a folder for the new version")?;
     let program = match download {
         Download::Zip(zip) => {
-            let files = archive::unpack(zip, staging, mark)?;
+            let files = archive::unpack(zip, holder, staging, stop)?;
             program::choose(id, name, &files)?
         }
         Download::Exe(exe) => {
+            fs::create_dir(staging)
+                .map_err(|_| "Oxideshelf could not create a folder for the new version")?;
             let file = format!("{id}.exe");
-            let target = staging.join(&file);
-            fs::rename(exe, &target)
+            fs::rename(exe, staging.join(&file))
                 .map_err(|_| "Oxideshelf could not move the downloaded program")?;
-            mark(&target)?;
             file
         }
     };
-    ensure_plain_tree(staging)?;
+    // Every file carries the mark of the internet before anything else happens to the tree.
+    for file in plain_files(staging)? {
+        mark(&file)?;
+    }
     let program_path = program
         .split('/')
         .fold(staging.to_owned(), |path, part| path.join(part));
@@ -377,6 +392,8 @@ pub(crate) fn recover(app_dir: &Path, record_sha: Option<&str>) -> Result<(), St
         .map_err(|_| "Oxideshelf could not clear an interrupted download")?;
     remove_tree(&app_dir.join(STAGING))
         .map_err(|_| "Oxideshelf could not clear an interrupted update")?;
+    remove_tree(&app_dir.join(UNPACKING))
+        .map_err(|_| "Oxideshelf could not clear an interrupted update")?;
     let Some(sha) = record_sha else {
         remove_tree(&previous).map_err(|_| "Oxideshelf could not clear a leftover app folder")?;
         remove_tree(&removing).map_err(|_| "Oxideshelf could not clear a leftover app folder")?;
@@ -424,22 +441,18 @@ pub(crate) fn recover(app_dir: &Path, record_sha: Option<&str>) -> Result<(), St
 mod tests {
     use super::*;
     use crate::platform::windows_install::testing::TestHost;
-    use std::io::Write;
-    use zip::{write::SimpleFileOptions, ZipWriter};
+    use crate::zipcheck::testzip::{zip, Part};
 
     const OLD: &str = "1111111111111111111111111111111111111111111111111111111111111111";
     const NEW: &str = "2222222222222222222222222222222222222222222222222222222222222222";
 
     fn zip_with(dir: &Path, name: &str, files: &[(&str, &[u8])]) -> PathBuf {
         let path = dir.join(name);
-        let mut writer = ZipWriter::new(fs::File::create(&path).unwrap());
-        for (file, bytes) in files {
-            writer
-                .start_file(*file, SimpleFileOptions::default())
-                .unwrap();
-            writer.write_all(bytes).unwrap();
-        }
-        writer.finish().unwrap();
+        let parts: Vec<Part> = files
+            .iter()
+            .map(|(file, bytes)| Part::file(file, bytes))
+            .collect();
+        fs::write(&path, zip(&parts)).unwrap();
         path
     }
     fn no_mark(_: &Path) -> Result<(), String> {
@@ -463,6 +476,7 @@ mod tests {
             "Sample",
             sha,
             &mut no_mark,
+            &|| false,
         )?;
         fs::remove_file(&zip).unwrap();
         swap_in(app, host, "Sample")
@@ -594,6 +608,7 @@ mod tests {
             "Sample",
             NEW,
             &mut no_mark,
+            &|| false,
         )
         .unwrap_err();
         assert!(error.contains("not safe"), "{error}");
@@ -605,6 +620,7 @@ mod tests {
             "Sample",
             NEW,
             &mut no_mark,
+            &|| false,
         )
         .unwrap_err();
         assert!(error.contains("no program"), "{error}");
@@ -630,6 +646,7 @@ mod tests {
                 marked.push(path.to_owned());
                 Ok(())
             },
+            &|| false,
         )
         .unwrap();
         assert_eq!(staged.program, "rusty-teams.exe");
@@ -650,6 +667,7 @@ mod tests {
             "Sample",
             OLD,
             &mut |_| Err("The folder cannot keep the internet mark".to_owned()),
+            &|| false,
         )
         .unwrap_err();
         assert!(error.contains("internet mark"));
@@ -661,7 +679,7 @@ mod tests {
     fn a_link_in_the_unpacked_tree_is_refused() {
         let dir = tempfile::tempdir().unwrap();
         std::os::unix::fs::symlink("/etc", dir.path().join("link")).unwrap();
-        assert!(ensure_plain_tree(dir.path()).unwrap_err().contains("link"));
+        assert!(plain_files(dir.path()).unwrap_err().contains("link"));
     }
 
     #[test]
