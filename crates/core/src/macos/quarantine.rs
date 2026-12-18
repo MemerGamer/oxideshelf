@@ -1,6 +1,6 @@
 //! The `com.apple.quarantine` mark. Browsers put it on every file they download, and Gatekeeper
 //! checks a marked app the first time it is opened. The launcher puts the same mark on the apps
-//! it installs. It never removes the mark and never changes a flag in it.
+//! it installs, on the app folder and on everything inside it. It never removes the mark and never changes a flag in it.
 use std::path::Path;
 
 pub(crate) const ATTRIBUTE: &str = "com.apple.quarantine";
@@ -41,24 +41,62 @@ pub(crate) fn needs_check(value: &str) -> bool {
     flags(value).is_some_and(|flags| flags & USER_APPROVED == 0)
 }
 
-/// Puts the mark on the folder of an app. Not on the files inside it: macOS looks at the app.
+/// Puts the mark on an app folder and on every file and folder inside it, as a browser's
+/// archive tool does. Links are not marked and not followed. Any entry that cannot be marked
+/// is an error.
+pub(crate) fn mark_tree(root: &Path) -> Result<(), String> {
+    let text = fresh_value()?;
+    mark_with(root, &mut |path| set(path, &text))
+}
+
+/// Calls `mark` for `root` and for everything below it that is a folder or a regular file.
+pub(crate) fn mark_with(
+    root: &Path,
+    mark: &mut dyn FnMut(&Path) -> Result<(), String>,
+) -> Result<(), String> {
+    const FAILED: &str = "The app could not be read to mark it as downloaded";
+    mark(root)?;
+    for entry in std::fs::read_dir(root).map_err(|_| FAILED)? {
+        let path = entry.map_err(|_| FAILED)?.path();
+        let kind = std::fs::symlink_metadata(&path)
+            .map_err(|_| FAILED)?
+            .file_type();
+        if kind.is_dir() {
+            mark_with(&path, mark)?;
+        } else if kind.is_file() {
+            mark(&path)?;
+        }
+    }
+    Ok(())
+}
+
 #[cfg(target_os = "macos")]
-pub(crate) fn mark(path: &Path) -> Result<(), String> {
-    use std::{ffi::CString, io::Read, os::unix::ffi::OsStrExt, time::SystemTime};
-    const FAILED: &str =
-        "The app could not be marked as downloaded, so it was not installed. Check the folder permissions and try again";
+const MARK_FAILED: &str = "The app could not be marked as downloaded, so it was not installed. Check the folder permissions and try again";
+
+#[cfg(target_os = "macos")]
+fn fresh_value() -> Result<String, String> {
+    use std::{io::Read, time::SystemTime};
     let now = SystemTime::now()
         .duration_since(SystemTime::UNIX_EPOCH)
         .map_or(0, |time| time.as_secs());
     let mut random = [0u8; 16];
     std::fs::File::open("/dev/urandom")
         .and_then(|mut file| file.read_exact(&mut random))
-        .map_err(|_| FAILED)?;
-    let text = value(now, random);
-    let path = CString::new(path.as_os_str().as_bytes()).map_err(|_| FAILED)?;
-    let name = CString::new(ATTRIBUTE).map_err(|_| FAILED)?;
+        .map_err(|_| MARK_FAILED)?;
+    Ok(value(now, random))
+}
+#[cfg(not(target_os = "macos"))]
+fn fresh_value() -> Result<String, String> {
+    Ok(value(0, [0; 16]))
+}
+
+#[cfg(target_os = "macos")]
+fn set(path: &Path, text: &str) -> Result<(), String> {
+    use std::{ffi::CString, os::unix::ffi::OsStrExt};
+    let path = CString::new(path.as_os_str().as_bytes()).map_err(|_| MARK_FAILED)?;
+    let name = CString::new(ATTRIBUTE).map_err(|_| MARK_FAILED)?;
     // SAFETY: both names are NUL-terminated and live for the call; the value is a byte buffer of
-    // the given length. `XATTR_NOFOLLOW` keeps a link from being marked instead of the folder.
+    // the given length. `XATTR_NOFOLLOW` keeps a link from being marked instead of its target.
     let result = unsafe {
         libc::setxattr(
             path.as_ptr(),
@@ -72,11 +110,11 @@ pub(crate) fn mark(path: &Path) -> Result<(), String> {
     if result == 0 {
         Ok(())
     } else {
-        Err(FAILED.into())
+        Err(MARK_FAILED.into())
     }
 }
 #[cfg(not(target_os = "macos"))]
-pub(crate) fn mark(_path: &Path) -> Result<(), String> {
+fn set(_path: &Path, _text: &str) -> Result<(), String> {
     Ok(())
 }
 
@@ -120,6 +158,38 @@ mod tests {
         // A version 4 id with the variant bits of RFC 4122.
         assert_eq!(parts[3], "FFFFFFFF-FFFF-4FFF-BFFF-FFFFFFFFFFFF");
         assert_eq!(parts.len(), 4);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn every_folder_and_file_is_marked_and_links_are_not() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path().join("A.app");
+        std::fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
+        std::fs::write(app.join("Contents/Info.plist"), b"x").unwrap();
+        std::fs::write(app.join("Contents/MacOS/a"), b"x").unwrap();
+        std::os::unix::fs::symlink("../Info.plist", app.join("Contents/MacOS/link")).unwrap();
+        let mut seen = Vec::new();
+        mark_with(&app, &mut |path| {
+            seen.push(path.strip_prefix(dir.path()).unwrap().to_owned());
+            Ok(())
+        })
+        .unwrap();
+        seen.sort();
+        let names: Vec<_> = seen.iter().map(|p| p.to_str().unwrap()).collect();
+        assert_eq!(
+            names,
+            [
+                "A.app",
+                "A.app/Contents",
+                "A.app/Contents/Info.plist",
+                "A.app/Contents/MacOS",
+                "A.app/Contents/MacOS/a"
+            ]
+        );
+        // The first failure ends the work.
+        let result = mark_with(&app, &mut |_| Err("no".into()));
+        assert_eq!(result, Err("no".into()));
     }
 
     #[test]

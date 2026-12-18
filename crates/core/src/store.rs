@@ -487,7 +487,8 @@ mod tests {
     #[test]
     fn the_record_survives_a_write_and_the_data_folder_lock_is_exclusive() {
         let dir = tempfile::tempdir().unwrap();
-        let store = Store::new(dir.path());
+        let mut store = Store::new(dir.path());
+        store.bundles = false;
         assert!(store.read().unwrap().is_empty());
         let mut apps = BTreeMap::new();
         apps.insert(

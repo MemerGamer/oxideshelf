@@ -389,6 +389,9 @@ pub(crate) fn split_name(name: &str) -> Result<Vec<String>, String> {
 
 /// Whether a link at `path` (its last part is the link itself) that points to `target` stays
 /// inside the first folder of `path`. A link at the top never does.
+///
+/// `..` is only allowed at the start of the target. After a name, `..` would depend on where
+/// that name really leads, and the name may be another link.
 pub(crate) fn link_stays_inside(path: &[String], target: &str) -> bool {
     if path.len() < 2 || target.is_empty() || target.starts_with('/') {
         return false;
@@ -397,16 +400,20 @@ pub(crate) fn link_stays_inside(path: &[String], target: &str) -> bool {
         return false;
     }
     let mut depth = path.len() - 1;
+    let mut named = false;
     for part in target.split('/') {
         match part {
             "" | "." => {}
             ".." => {
-                if depth <= 1 {
+                if named || depth <= 1 {
                     return false;
                 }
                 depth -= 1;
             }
-            _ => depth += 1,
+            _ => {
+                named = true;
+                depth += 1;
+            }
         }
     }
     true
@@ -632,12 +639,14 @@ mod tests {
             "../F/A",
             "../../Frameworks",
             "../../../Info.plist",
-            "x/../y",
+            "../x/y",
         ] {
             assert!(link_stays_inside(&link, good), "{good}");
         }
         for bad in [
             "",
+            "x/../y",
+            "a/../../../../..",
             "/tmp",
             "../../../../..",
             "../../../../../etc",

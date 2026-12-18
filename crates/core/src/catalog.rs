@@ -1197,21 +1197,22 @@ mod tests {
     }
 
     #[test]
-    fn macos_and_windows_offer_the_release_page_and_no_install() {
+    fn windows_offers_the_release_page_and_macos_installs_a_checked_dmg() {
         let catalog = with_other_systems(Some(good_facts()));
         let snapshot = catalog.snapshot(&BTreeMap::new(), &BTreeMap::new(), &BTreeMap::new());
         let offer = &snapshot.entries[0].offer;
-        if crate::platform::SYSTEM.is_some() {
-            let Offer::Manual { choices } = offer else {
-                panic!("expected a manual offer");
-            };
-            assert!(choices[0].label.starts_with("Release page"));
-            assert!(!matches!(offer, Offer::Managed { .. }));
-        } else {
-            assert!(matches!(
+        match crate::platform::SYSTEM {
+            Some(System::Macos) => assert!(matches!(offer, Offer::Managed { .. })),
+            Some(_) => {
+                let Offer::Manual { choices } = offer else {
+                    panic!("expected a manual offer");
+                };
+                assert!(choices[0].label.starts_with("Release page"));
+            }
+            None => assert!(matches!(
                 offer,
                 Offer::Manual { .. } | Offer::Managed { .. }
-            ));
+            )),
         }
     }
 }

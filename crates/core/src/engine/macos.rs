@@ -157,9 +157,10 @@ pub(super) fn install(
     if canceled() {
         return Err(CANCELED.into());
     }
-    // The mark that every browser puts on a download. Gatekeeper checks the app when it is
-    // opened for the first time. It is put on before the app is in place and never removed.
-    quarantine::mark(&staged)?;
+    // The mark that a browser puts on a download, on the app and on everything in it. Gatekeeper
+    // checks the app when it is opened for the first time. It is put on before the app is in
+    // place and never removed.
+    quarantine::mark_tree(&staged)?;
 
     let icon = release_icon(shared, id, &source);
     let version = source
