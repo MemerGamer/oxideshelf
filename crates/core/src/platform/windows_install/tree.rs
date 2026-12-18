@@ -172,7 +172,6 @@ pub(crate) fn stage(
 }
 
 #[allow(clippy::too_many_arguments)]
-
 fn stage_into(
     staging: &Path,
     holder: &Path,
