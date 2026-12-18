@@ -184,7 +184,10 @@ impl World {
         }
     }
     fn store(&self) -> Store {
-        Store::new(&self.data)
+        let mut store = Store::new(&self.data);
+        // The apps are folders of one app each, also when the tests run on a Mac.
+        store.bundles = false;
+        store
     }
     fn app_dir(&self) -> PathBuf {
         self.store().app_dir(&sample()).unwrap()
