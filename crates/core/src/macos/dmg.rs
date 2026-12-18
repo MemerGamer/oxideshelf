@@ -7,8 +7,9 @@
 //! also after an error.
 use super::process::{run, RunError};
 use std::{
-    ffi::OsString,
+    ffi::{OsStr, OsString},
     fs,
+    os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
     process::Command,
     thread,
@@ -38,8 +39,8 @@ pub(crate) fn attach_args(image: &Path, mount_dir: &Path) -> Vec<OsString> {
     args
 }
 
-pub(crate) fn detach_args(target: &OsString, force: bool) -> Vec<OsString> {
-    let mut args = vec![OsString::from("detach"), target.clone()];
+pub(crate) fn detach_args(target: &OsStr, force: bool) -> Vec<OsString> {
+    let mut args = vec![OsString::from("detach"), target.to_owned()];
     if force {
         args.push("-force".into());
     }
@@ -168,6 +169,9 @@ impl Mounted {
             "This disk image asks you to accept a licence, which the launcher cannot do for you; use the release page"
         } else if output.status.success() {
             "The disk image has no volume that could be opened"
+        } else if said.contains("not recognized") {
+            // Trying again does not help here.
+            "The file is not a disk image that macOS can open"
         } else {
             NOT_OPENED
         }
@@ -181,18 +185,25 @@ impl Mounted {
 
 impl Drop for Mounted {
     fn drop(&mut self) {
-        let mut targets: Vec<OsString> = self.devices.iter().map(OsString::from).collect();
-        if targets.is_empty() {
+        // By folder where there is one: macOS gives the number of a detached disk to the next
+        // image, so a second try by number could detach an image of another install.
+        let mut folders = self.points.clone();
+        if folders.is_empty() && self.devices.is_empty() {
             // Something may be mounted although the output was not understood.
-            targets = fs::read_dir(&self.dir)
+            folders = fs::read_dir(&self.dir)
                 .into_iter()
                 .flatten()
                 .flatten()
-                .map(|entry| entry.path().into_os_string())
+                .map(|entry| entry.path())
                 .collect();
         }
-        for target in &targets {
-            detach(target);
+        for folder in &folders {
+            detach(folder.as_os_str(), &|| is_mounted(folder, &self.dir));
+        }
+        if folders.is_empty() {
+            for device in &self.devices {
+                detach(OsStr::new(device), &|| true);
+            }
         }
         for point in &self.points {
             let _ = fs::remove_dir(point);
@@ -205,8 +216,20 @@ impl Drop for Mounted {
     }
 }
 
-fn detach(target: &OsString) {
+/// Whether a volume is mounted at `folder`, which is inside `parent`: it is then on another disk.
+fn is_mounted(folder: &Path, parent: &Path) -> bool {
+    match (fs::metadata(folder), fs::metadata(parent)) {
+        (Ok(folder), Ok(parent)) => folder.dev() != parent.dev(),
+        _ => false,
+    }
+}
+
+/// Detaches the image of `target`. `attached` is asked before every try.
+fn detach(target: &OsStr, attached: &dyn Fn() -> bool) {
     for attempt in 0..3 {
+        if !attached() {
+            return;
+        }
         let done = run(
             Command::new(HDIUTIL).args(detach_args(target, false)),
             DETACH_LIMIT,
@@ -219,6 +242,9 @@ fn detach(target: &OsString) {
             // Spotlight or a virus scanner may still hold the volume for a moment.
             thread::sleep(Duration::from_millis(700));
         }
+    }
+    if !attached() {
+        return;
     }
     let _ = run(
         Command::new(HDIUTIL).args(detach_args(target, true)),
@@ -327,7 +353,7 @@ mod tests {
         assert_eq!(args[at + 1], "/tmp/mnt");
         // The file name is one argument, with its space.
         assert_eq!(args.last(), Some(&"/tmp/a b.dmg"));
-        let detach = detach_args(&OsString::from("/dev/disk4"), true);
+        let detach = detach_args(OsStr::new("/dev/disk4"), true);
         assert_eq!(detach, ["detach", "/dev/disk4", "-force", "-quiet"]);
     }
 }
