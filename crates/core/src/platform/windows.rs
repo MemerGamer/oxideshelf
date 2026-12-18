@@ -7,7 +7,7 @@ use std::{
     sync::OnceLock,
 };
 
-use super::windows_install::{arch_from_machine, menu_dir, shell_open_args, SystemHost};
+use super::windows_install::{arch_from_machine, menu_dir, open_program, SystemHost};
 
 pub(crate) const SYSTEM: Option<System> = Some(System::Windows);
 pub(crate) const DIR_NAME: &str = "Oxideshelf";
@@ -51,13 +51,7 @@ pub(crate) fn open_managed(path: &Path) -> Result<(), String> {
         Ok(meta) if meta.is_file() => {}
         _ => return Err("The app file is missing; install the app again".into()),
     }
-    let mut command = Command::new(system_tool("rundll32.exe"));
-    command.args(shell_open_args(path));
-    if let Some(folder) = path.parent() {
-        command.current_dir(folder);
-    }
-    super::spawn_detached(&mut command)
-        .map_err(|_| "Windows could not start the app; try again".into())
+    open_program(path).map_err(|_| "Windows could not start the app; try again".into())
 }
 
 #[link(name = "kernel32")]

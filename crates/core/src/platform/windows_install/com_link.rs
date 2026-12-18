@@ -136,10 +136,10 @@ impl<T> Drop for Interface<T> {
 }
 
 /// Leaves COM when it goes out of scope, if this thread entered it.
-struct ComScope(bool);
+pub(super) struct ComScope(bool);
 
 impl ComScope {
-    fn enter() -> Self {
+    pub(super) fn enter() -> Self {
         // SAFETY: plain call with a null reserved pointer. Success (also "already entered")
         // must be matched by `CoUninitialize`; a failure (another mode) must not be.
         Self(unsafe { CoInitializeEx(ptr::null_mut(), COINIT_APARTMENTTHREADED) } >= 0)
@@ -155,7 +155,7 @@ impl Drop for ComScope {
     }
 }
 
-fn wide(text: &OsStr) -> Result<Vec<u16>, Hresult> {
+pub(super) fn wide(text: &OsStr) -> Result<Vec<u16>, Hresult> {
     let mut units: Vec<u16> = text.encode_wide().collect();
     if units.contains(&0) {
         return Err(-1);

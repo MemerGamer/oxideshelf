@@ -24,6 +24,8 @@ mod com_link;
 mod host;
 mod names;
 mod offer;
+#[cfg(windows)]
+mod open;
 mod program;
 #[cfg(test)]
 pub(crate) mod testing;
@@ -35,6 +37,8 @@ pub(crate) use names::{shortcut_file_name, valid_program_path, zone_identifier, 
 pub(crate) use offer::managed_release;
 #[cfg(windows)]
 pub(crate) use offer::offer;
+#[cfg(windows)]
+pub(crate) use open::open_program;
 #[cfg(windows)]
 pub(crate) use tree::recover;
 pub(crate) use tree::{begin_remove, discard_staged, stage, swap_in, Download};
@@ -94,15 +98,6 @@ pub(crate) fn arch_from_machine(machine: u16) -> Option<oxideshelf_catalog::Arch
     }
 }
 
-/// The arguments that start a program through the shell, so that the checks for files from the
-/// internet (SmartScreen) run as for a program that the person starts in the file manager.
-pub(crate) fn shell_open_args(program: &Path) -> Vec<std::ffi::OsString> {
-    vec![
-        "url.dll,FileProtocolHandler".into(),
-        program.as_os_str().to_owned(),
-    ]
-}
-
 /// The folder for the Start menu entries. Only the person's own account uses the real Start
 /// menu; any other data folder (a test) keeps the entries inside itself.
 pub(crate) fn menu_dir(
@@ -153,14 +148,6 @@ mod tests {
         assert_eq!(arch_from_machine(0xAA64), Some(Arch::Aarch64));
         assert_eq!(arch_from_machine(0x014c), None);
         assert_eq!(arch_from_machine(0), None);
-    }
-
-    #[test]
-    fn programs_start_through_an_argument_list() {
-        let args = shell_open_args(Path::new("C:\\apps\\a b\\x.exe"));
-        assert_eq!(args.len(), 2);
-        assert_eq!(args[0], "url.dll,FileProtocolHandler");
-        assert_eq!(args[1], "C:\\apps\\a b\\x.exe");
     }
 
     #[test]
