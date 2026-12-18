@@ -19,6 +19,33 @@ use std::{
     time::{Duration, Instant},
 };
 
+// Windows installs portable apps. Its steps are in `windows.rs`, which tests build everywhere.
+#[cfg(any(windows, test))]
+mod windows;
+#[cfg(windows)]
+use windows as windows_flow;
+/// Other systems never reach the Windows steps.
+#[cfg(not(windows))]
+mod windows_flow {
+    use super::*;
+    const NEVER: &str = "This system does not use the Windows steps";
+    pub(super) fn install(
+        _: &Shared,
+        _: &AppId,
+        _: &AtomicBool,
+        _: bool,
+        _: &ureq::Agent,
+    ) -> Result<InstalledRecord, String> {
+        Err(NEVER.into())
+    }
+    pub(super) fn remove(_: &Shared, _: &AppId) -> Result<(), String> {
+        Err(NEVER.into())
+    }
+    pub(super) fn download_size(_: &CatalogApp) -> Option<u64> {
+        None
+    }
+}
+
 pub(crate) enum DispatchMessage {
     Command(Command),
     InstallDone(AppId),
@@ -467,6 +494,9 @@ fn download_size(shared: &Shared, app: &AppId) -> u64 {
         .iter()
         .find(|source| source.app.id == app.0)
         .and_then(|source| {
+            if cfg!(windows) {
+                return windows_flow::download_size(source);
+            }
             let (index, _) =
                 crate::catalog::find_appimage_choice(source, crate::catalog::native_arch())?;
             source.assets.get(index)?.as_ref().map(|asset| asset.size)
@@ -667,37 +697,15 @@ fn install(
         return Err("The app id is invalid; refresh the catalog and try again".into());
     }
     if let Some(system) = platform::SYSTEM {
+        if cfg!(windows) {
+            return windows_flow::install(shared, id, cancel, updating, agent);
+        }
         return Err(format!(
             "The launcher cannot install apps on {} yet; use the release page",
             system.label()
         ));
     }
-    let source = shared
-        .catalog
-        .lock()
-        .map_err(|_| "The catalog is unavailable")?
-        .apps
-        .iter()
-        .find(|x| x.app.id == id.0)
-        .cloned()
-        .ok_or("The app is not in the catalog; refresh the catalog and try again")?;
-    if cancel.load(Ordering::Acquire) {
-        return Err("The download was canceled; the previous version is still available".into());
-    }
-    let _app_lock = shared.store.acquire_app_lock(id)?;
-    let prior = shared.store.read()?;
-    let old = prior.get(&id.0).cloned();
-    if updating && old.is_none() {
-        return Err("This app is not managed by Oxideshelf; install it before updating".into());
-    }
-    if !updating && old.is_some() {
-        return Err(
-            "This app is already managed by Oxideshelf; use Update to replace its release".into(),
-        );
-    }
-    if let Some(record) = &old {
-        ensure_update_compatible(record, &source)?;
-    }
+    let (source, _app_lock) = begin_install(shared, id, cancel, updating)?;
     let (index, choice) =
         crate::catalog::find_appimage_choice(&source, crate::catalog::native_arch())
             .ok_or("This app has no AppImage for this computer; use the manual install choice")?;
@@ -714,42 +722,7 @@ fn install(
     let app_dir = shared.store.ensure_app_dir(id)?;
     let final_path = app_dir.join("app.AppImage");
     let temp_path = app_dir.join(".download.part");
-    let expected = {
-        let _permit = shared.transfers.acquire(Some(cancel))?;
-        let mut temp = OpenOptions::new().write(true).create_new(true).open(&temp_path).map_err(|_| "Oxideshelf could not create a temporary download file; close another launcher and try again")?;
-        let _temp_cleanup = TempCleanup(temp_path.clone());
-        store::set_mode(&temp_path, 0o600)?;
-        let result = download_to_file(shared, agent, &source, &asset, &mut temp, cancel);
-        let (digest, bytes) = match result {
-            Ok(value) => value,
-            Err(error) => {
-                drop(temp);
-                let _ = fs::remove_file(&temp_path);
-                return Err(error);
-            }
-        };
-        temp.sync_all()
-            .map_err(|_| "Oxideshelf could not finish writing the download")?;
-        drop(temp);
-        set_busy(shared, id, AppState::Checking);
-        if let Err(message) = validate_download_size(bytes, asset.size) {
-            let _ = fs::remove_file(&temp_path);
-            return Err(message);
-        }
-        let expected = asset.sha256.as_deref().map(str::to_owned);
-        let expected = match expected {
-            Some(value) => value,
-            None => checksum_sha256(shared, &network::agent(), &source, &asset)?.ok_or(
-                "The catalog has no SHA-256 for this file; ask the project to publish one",
-            )?,
-        };
-        if !digest_matches(&digest, &expected) {
-            let _ = fs::remove_file(&temp_path);
-            return Err("The downloaded file did not match the published SHA-256; refresh the catalog and try again".into());
-        }
-        std::mem::forget(_temp_cleanup);
-        expected
-    };
+    let expected = download_checked(shared, id, &source, &asset, cancel, agent, &temp_path)?;
     let _temp_cleanup = TempCleanup(temp_path.clone());
     if cancel.load(Ordering::Acquire) {
         return Err("The download was canceled; the previous version is still available".into());
@@ -803,18 +776,7 @@ fn install(
     };
     let _global_lock = shared.store.acquire_lock_wait()?;
     let mut current = shared.store.read()?;
-    let current_old = current.get(&id.0).cloned();
-    if updating && current_old.is_none() {
-        return Err("This app is not managed by Oxideshelf; install it before updating".into());
-    }
-    if !updating && current_old.is_some() {
-        return Err(
-            "This app is already managed by Oxideshelf; use Update to replace its release".into(),
-        );
-    }
-    if let Some(existing) = &current_old {
-        ensure_update_compatible(existing, &source)?;
-    }
+    check_install_state(&current, id, &source, updating)?;
     let before_commit = current.clone();
     let old_path = app_dir.join(".previous.part");
     if match fs::symlink_metadata(&old_path) {
@@ -913,6 +875,100 @@ fn install(
         *records = current;
     }
     Ok(record)
+}
+
+/// Downloads the release file into `temp_path`, and checks its size and its SHA-256. The same
+/// steps run on every system. On any error the file is gone.
+fn download_checked(
+    shared: &Shared,
+    id: &AppId,
+    source: &CatalogApp,
+    asset: &ReleaseAsset,
+    cancel: &AtomicBool,
+    agent: &ureq::Agent,
+    temp_path: &Path,
+) -> Result<String, String> {
+    let _permit = shared.transfers.acquire(Some(cancel))?;
+    let mut temp = OpenOptions::new().write(true).create_new(true).open(temp_path).map_err(|_| "Oxideshelf could not create a temporary download file; close another launcher and try again")?;
+    let _temp_cleanup = TempCleanup(temp_path.to_owned());
+    store::set_mode(temp_path, 0o600)?;
+    let result = download_to_file(shared, agent, source, asset, &mut temp, cancel);
+    let (digest, bytes) = match result {
+        Ok(value) => value,
+        Err(error) => {
+            drop(temp);
+            let _ = fs::remove_file(temp_path);
+            return Err(error);
+        }
+    };
+    temp.sync_all()
+        .map_err(|_| "Oxideshelf could not finish writing the download")?;
+    drop(temp);
+    set_busy(shared, id, AppState::Checking);
+    if let Err(message) = validate_download_size(bytes, asset.size) {
+        let _ = fs::remove_file(temp_path);
+        return Err(message);
+    }
+    let expected = asset.sha256.as_deref().map(str::to_owned);
+    let expected = match expected {
+        Some(value) => value,
+        None => checksum_sha256(shared, &network::agent(), source, asset)?
+            .ok_or("The catalog has no SHA-256 for this file; ask the project to publish one")?,
+    };
+    if !digest_matches(&digest, &expected) {
+        let _ = fs::remove_file(temp_path);
+        return Err("The downloaded file did not match the published SHA-256; refresh the catalog and try again".into());
+    }
+    std::mem::forget(_temp_cleanup);
+    Ok(expected)
+}
+
+/// The steps before a download: the app is in the catalog, no other launcher works on it, and
+/// the record agrees with an install or an update. The lock lasts until it is dropped.
+fn begin_install(
+    shared: &Shared,
+    id: &AppId,
+    cancel: &AtomicBool,
+    updating: bool,
+) -> Result<(CatalogApp, crate::platform::FileLock), String> {
+    let source = shared
+        .catalog
+        .lock()
+        .map_err(|_| "The catalog is unavailable")?
+        .apps
+        .iter()
+        .find(|x| x.app.id == id.0)
+        .cloned()
+        .ok_or("The app is not in the catalog; refresh the catalog and try again")?;
+    if cancel.load(Ordering::Acquire) {
+        return Err("The download was canceled; the previous version is still available".into());
+    }
+    let app_lock = shared.store.acquire_app_lock(id)?;
+    check_install_state(&shared.store.read()?, id, &source, updating)?;
+    Ok((source, app_lock))
+}
+
+/// The record of the app, when it fits what is asked: an update needs a record of this project
+/// and an install needs none.
+fn check_install_state(
+    records: &BTreeMap<String, InstalledRecord>,
+    id: &AppId,
+    source: &CatalogApp,
+    updating: bool,
+) -> Result<Option<InstalledRecord>, String> {
+    let old = records.get(&id.0).cloned();
+    if updating && old.is_none() {
+        return Err("This app is not managed by Oxideshelf; install it before updating".into());
+    }
+    if !updating && old.is_some() {
+        return Err(
+            "This app is already managed by Oxideshelf; use Update to replace its release".into(),
+        );
+    }
+    if let Some(record) = &old {
+        ensure_update_compatible(record, source)?;
+    }
+    Ok(old)
 }
 
 fn ensure_update_compatible(record: &InstalledRecord, source: &CatalogApp) -> Result<(), String> {
@@ -1074,6 +1130,9 @@ fn remove(shared: &Shared, id: AppId) {
     }
     set_busy(shared, &id, AppState::Removing);
     let result = (|| {
+        if cfg!(windows) {
+            return windows_flow::remove(shared, &id);
+        }
         let _app_lock = shared.store.acquire_app_lock(&id)?;
         let _lock = shared.store.acquire_lock_wait()?;
         let mut records = shared.store.read()?;

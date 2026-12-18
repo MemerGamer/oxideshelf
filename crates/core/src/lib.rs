@@ -8,6 +8,9 @@ mod launcher;
 mod media;
 mod network;
 mod platform;
+// Unpacks release archives. Windows uses it; tests build it everywhere.
+#[cfg(any(windows, test))]
+mod safe_zip;
 mod store;
 
 pub use engine::start;

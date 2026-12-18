@@ -19,6 +19,14 @@ png = "0.18"
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
+# Unpacks the portable .zip files of Windows apps. Only Windows builds contain it.
+[target.'cfg(windows)'.dependencies]
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+
 [dev-dependencies]
 tempfile = "3"
 toml.workspace = true
+# The tests of the Windows install make small archives on every system.
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }

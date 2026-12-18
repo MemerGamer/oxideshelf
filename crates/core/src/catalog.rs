@@ -99,7 +99,7 @@ impl Catalog {
         found: &std::collections::BTreeMap<String, Option<String>>,
         icons: &std::collections::BTreeMap<String, Arc<[u8]>>,
     ) -> Snapshot {
-        self.snapshot_for_arch(installed, found, icons, native_arch())
+        self.snapshot_for_arch(installed, found, icons, crate::platform::host_arch())
     }
 
     pub fn snapshot_for_arch(
@@ -329,7 +329,8 @@ pub(crate) fn has_sha256(source: &CatalogApp, asset: &ReleaseAsset) -> bool {
 
 fn offer_for(source: &CatalogApp, host_arch: oxideshelf_catalog::Arch) -> Offer {
     if let Some(system) = crate::platform::SYSTEM {
-        return release_page_offer(source, system, host_arch);
+        return crate::platform::offer(source, host_arch)
+            .unwrap_or_else(|| release_page_offer(source, system, host_arch));
     }
     if let Some((index, choice)) = find_appimage_choice(source, host_arch) {
         if let (Some(version), Some(Some(asset))) =
@@ -353,8 +354,8 @@ fn offer_for(source: &CatalogApp, host_arch: oxideshelf_catalog::Arch) -> Offer 
     }
 }
 
-/// macOS and Windows: the launcher does not install yet. It opens the release page of the
-/// project, and says so when the catalog lists no build for this system and processor.
+/// macOS, and Windows when it has no file for this computer: the launcher shows the release page
+/// of the project, and says so when the catalog lists no build for this system and processor.
 fn release_page_offer(
     source: &CatalogApp,
     system: oxideshelf_catalog::System,
@@ -984,7 +985,7 @@ mod tests {
     }
 
     #[test]
-    fn macos_and_windows_offer_the_release_page_and_no_install() {
+    fn macos_offers_the_release_page_and_windows_offers_the_file_without_a_checksum_as_a_link() {
         let catalog = with_other_systems(Some(good_facts()));
         let snapshot = catalog.snapshot(&BTreeMap::new(), &BTreeMap::new(), &BTreeMap::new());
         let offer = &snapshot.entries[0].offer;
@@ -992,7 +993,13 @@ mod tests {
             let Offer::Manual { choices } = offer else {
                 panic!("expected a manual offer");
             };
-            assert!(choices[0].label.starts_with("Release page"));
+            if cfg!(windows) {
+                // The Windows file of the fixture has no SHA-256, so it is only linked.
+                assert!(choices[0].label.contains("no published SHA-256"));
+                assert_eq!(choices[0].url, release_url(ZIP));
+            } else {
+                assert!(choices[0].label.starts_with("Release page"));
+            }
             assert!(!matches!(offer, Offer::Managed { .. }));
         } else {
             assert!(matches!(

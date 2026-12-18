@@ -2401,9 +2401,11 @@ fn draw_details(
                     detail_section_divider(ui, p);
                     detail_section_heading(ui, "How to install", p);
                     ui.label(
-                        RichText::new(
-                            "No managed AppImage is available for this app. Use one of the options below.",
-                        )
+                        RichText::new(if cfg!(windows) {
+                            "The launcher cannot install this app itself. Use one of the options below."
+                        } else {
+                            "No managed AppImage is available for this app. Use one of the options below."
+                        })
                         .font(FontId::new(TEXT_CAPTION, FontFamily::Proportional))
                         .color(p.ink_muted),
                     );
@@ -2448,7 +2450,12 @@ fn draw_details(
                                     });
                                 }
                                 ui.add_space(SPACE_XS);
-                                if link_button(ui, "Open release page", p).clicked() {
+                                let label = if cfg!(windows) && choice.url.contains("/releases/download/") {
+                                    "Open download link"
+                                } else {
+                                    "Open release page"
+                                };
+                                if link_button(ui, label, p).clicked() {
                                     model.trigger_open_url(choice.url.clone());
                                 }
                             });

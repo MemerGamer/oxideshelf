@@ -30,7 +30,7 @@ How to stay inside them:
 | `crates/core` (`oxideshelf-core`) | Catalog refresh, installed apps, downloads, checks, install, update, remove, open. No UI code. |
 | `crates/app` (`oxideshelf`) | The window: egui with eframe and its `glow` renderer. No network or file work. |
 
-Inside the core, `crates/core/src/platform/` holds everything that depends on the operating system, chosen with `cfg`: `linux.rs`, `macos.rs` and `windows.rs`. It covers the base folders, finding and opening apps, menu entries, opening a web page and the lock file. macOS and Windows only have their own folders (macOS: `~/Library/Application Support/oxideshelf`, `~/Library/Caches/oxideshelf` and `~/Applications/Oxideshelf` for apps; Windows: `%LOCALAPPDATA%\Oxideshelf`) and offer the release page of every app. They do not install yet. The catalog's `other_systems` facts (file name, address, size, SHA-256) are read from the live facts; an older catalog without them still loads.
+Inside the core, `crates/core/src/platform/` holds everything that depends on the operating system, chosen with `cfg`: `linux.rs`, `macos.rs` and `windows.rs`. It covers the base folders, finding and opening apps, menu entries, opening a web page and the lock file. macOS only has its own folders (`~/Library/Application Support/oxideshelf`, `~/Library/Caches/oxideshelf` and `~/Applications/Oxideshelf` for apps) and offers the release page of every app; it does not install yet. Windows installs portable apps, as described in "Windows" below. The catalog's `other_systems` facts (file name, address, size, SHA-256) are read from the live facts; an older catalog without them still loads.
 
 The window talks to the core only through this interface:
 
@@ -184,8 +184,19 @@ Unsigned test builds for Apple silicon (`aarch64-apple-darwin`), Intel Mac (`x86
 - These test builds are unsigned and not notarised.
 - On macOS, unzip the archive, open `Oxideshelf.app`, and when Gatekeeper blocks it, go to **System Settings → Privacy & Security → Open Anyway**.
 - On Windows, unzip the archive, run `oxideshelf.exe`, and in Microsoft Defender SmartScreen choose **More info → Run anyway**.
-- They show the catalog and open each app's release page, and cannot install, update, or remove apps yet.
+- The macOS test build shows the catalog and opens each app's release page; it cannot install, update, or remove apps yet.
+- The Windows test build installs, opens, updates and removes portable apps (see "Windows"). This has been tested in CI only, not yet on a real Windows PC.
+
+## Windows
+
+The launcher installs a portable `.zip` or a single `.exe` from the project's release, in the person's own folder, without administrator rights.
+
+- **Files.** An app lives in `%LOCALAPPDATA%\Oxideshelf\apps\<id>\current`. The Start menu entry is a shortcut in `Start Menu\Programs\Oxideshelf`. Settings that an app keeps inside its own folder are lost when it is updated or removed.
+- **Which file.** The file for the processor of the computer (x64 or ARM64) that the catalog lists, or a file for any processor. A release with a SHA-256 is needed; the launcher checks it the same way as on Linux. An app that only has an installer (`.msi`, `.msix`, a setup `.exe`) shows a link to it. The launcher never runs an installer.
+- **Mark of the web.** Every file that the launcher unpacks gets the `Zone.Identifier` stream, as a browser would add it, and the launcher never removes it. SmartScreen checks the app when it starts, as for any download. An app is started through the shell for this reason.
+- **Archives are not trusted.** An archive with an absolute path, a drive letter, `..`, a data stream, a reserved device name (`CON`, `NUL`, `COM1`, ...), a link, or a password is refused as a whole, before a file is written. An archive may have at most 20 000 entries and 3 GB when unpacked. Programs start with an argument list, never through `cmd` or a shell string.
+- **Update and removal.** The new version is unpacked and checked in `.new` next to `current`, and then swapped in with two renames on the same volume. When the app is running, or a step fails, `current` is unchanged and the launcher says so. Only a folder with the launcher's own marker file is removed. After an interruption, the next start of the launcher repairs the folders from the installed-app record.
 
 ## Not in version 1
 
-Accounts, telemetry, background service, tray icon, plugins, ratings, installing system packages, other systems than Linux, replacing its own files.
+Accounts, telemetry, background service, tray icon, plugins, ratings, installing system packages, other systems than Linux and Windows, replacing its own files.
