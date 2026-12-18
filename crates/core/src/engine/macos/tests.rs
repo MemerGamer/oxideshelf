@@ -611,25 +611,17 @@ mod mac {
         assert!(out.status.success(), "no quarantine mark on {path:?}");
         String::from_utf8(out.stdout).unwrap().trim().to_owned()
     }
-    /// Whether an image of this test stays attached. Other tests attach images at the same time,
-    /// and every folder of a test is below its own temporary folder. macOS can list an image for a
-    /// moment after `hdiutil detach` has ended well, so it gets some time to go.
+    /// Whether an image that the launcher opened in this test is still attached. It lies in the
+    /// data folder of the test and is mounted in its cache folder. Other images do not count: tests
+    /// run at the same time, and `hdiutil create` in [`make_dmg`] sometimes leaves its own attached.
     fn still_attached(h: &Harness) -> bool {
+        let out = Process::new("hdiutil").arg("info").output().unwrap();
+        assert!(out.status.success(), "hdiutil info failed");
+        let info = String::from_utf8_lossy(&out.stdout);
         let own = h._temp.path().file_name().unwrap().to_str().unwrap();
-        let started = Instant::now();
-        loop {
-            let out = Process::new("hdiutil").arg("info").output().unwrap();
-            assert!(out.status.success(), "hdiutil info failed");
-            let info = String::from_utf8_lossy(&out.stdout);
-            if !info.contains(own) {
-                return false;
-            }
-            if started.elapsed() > Duration::from_secs(10) {
-                eprintln!("{info}");
-                return true;
-            }
-            std::thread::sleep(Duration::from_millis(100));
-        }
+        ["data", "cache"]
+            .iter()
+            .any(|folder| info.contains(&format!("{own}/{folder}/")))
     }
 
     #[test]
