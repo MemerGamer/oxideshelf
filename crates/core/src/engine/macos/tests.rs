@@ -239,9 +239,8 @@ fn installing_twice_and_updating_without_an_install_are_refused() {
     publish(&h, "v1", "sample-1.0.zip", &app_zip("v1"), None);
     assert!(run_install(&h, true).unwrap_err().contains("not managed"));
     run_install(&h, false).unwrap();
-    assert!(run_install(&h, false)
-        .unwrap_err()
-        .contains("already managed"));
+    let refused = run_install(&h, false).unwrap_err();
+    assert!(refused.contains("already managed"), "{refused}");
     assert_eq!(marker(&h), "v1");
     assert_no_leftovers(&h);
 }
