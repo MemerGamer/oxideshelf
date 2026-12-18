@@ -444,7 +444,11 @@ mod tests {
                 repo: "example/sample".into(),
                 signature: "none".into(),
                 sha256: "a".repeat(64),
-                file: "app.AppImage".into(),
+                file: if cfg!(windows) {
+                    "current/Sample.exe".into()
+                } else {
+                    "app.AppImage".into()
+                },
                 name: None,
                 replaces: None,
                 category: None,

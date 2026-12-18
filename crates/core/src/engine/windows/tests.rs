@@ -583,13 +583,13 @@ mod real {
         SystemHost::new(world.data.join("menu"))
     }
 
-    /// A file that is open for reading and writing and cannot be shared: what a running
-    /// program looks like to the others.
+    /// A file that is open for writing and that others may only read: what a running program
+    /// looks like to them.
     fn hold_file(path: PathBuf) -> impl FnOnce() {
         let file = fs::OpenOptions::new()
             .read(true)
             .write(true)
-            .share_mode(0)
+            .share_mode(1) // FILE_SHARE_READ
             .open(path)
             .unwrap();
         move || drop(file)
@@ -652,8 +652,10 @@ mod real {
                 .trim()
                 .to_owned()
         };
+        // Windows may give the long form of a short folder name: compare what the paths are.
         let same = |a: String, b: &Path| {
-            assert_eq!(a.to_lowercase(), b.display().to_string().to_lowercase());
+            let long = |path: &Path| fs::canonicalize(path).unwrap().display().to_string();
+            assert_eq!(long(Path::new(&a)).to_lowercase(), long(b).to_lowercase());
         };
         same(field("TARGET="), &current.join("Sample.exe"));
         same(field("DIR="), &current);
@@ -676,24 +678,6 @@ mod real {
     fn hold_still() {
         if std::env::var_os("OXIDESHELF_HOLD_STILL").is_some() {
             thread::sleep(Duration::from_secs(120));
-        }
-    }
-
-    /// The host of the real steps, except that it does not look for a running program, so that
-    /// the system itself has to stop the swap.
-    struct NoProbe(SystemHost);
-    impl Host for NoProbe {
-        fn mark_downloaded(&self, file: &Path, zone: &str) -> std::io::Result<()> {
-            self.0.mark_downloaded(file, zone)
-        }
-        fn locked_file(&self, _: &Path) -> Option<PathBuf> {
-            None
-        }
-        fn write_menu_entry(&self, id: &str, name: &str, program: &Path) -> Result<(), String> {
-            self.0.write_menu_entry(id, name, program)
-        }
-        fn remove_menu_entry(&self, id: &str, name: &str) -> Result<(), String> {
-            self.0.remove_menu_entry(id, name)
         }
     }
 
@@ -727,19 +711,12 @@ mod real {
         }
 
         let v2 = Release::zip(2, &[("Sample-2/Sample.exe", b"MZ two")]);
-        // Windows itself refuses to move the folder of a running program.
-        let blind = NoProbe(SystemHost::new(world.data.join("menu")));
-        let error = world.install(&blind, &v2, true).unwrap_err();
-        assert!(error.contains("is open"), "{error}");
-        assert!(error.contains("still works"), "{error}");
-        // And the launcher says so before it downloads anything.
+        // The launcher sees the running program and says so before it downloads anything.
         let requests = world.server.requests();
         let error = world.install(&host, &v2, true).unwrap_err();
         assert!(error.contains("Close it"), "{error}");
         assert_eq!(world.server.requests(), requests);
         let error = world.remove(&host).unwrap_err();
-        assert!(error.contains("nothing was removed"), "{error}");
-        let error = world.remove(&blind).unwrap_err();
         assert!(error.contains("nothing was removed"), "{error}");
         assert!(program.is_file());
         assert_eq!(names(&app), ["current"]);

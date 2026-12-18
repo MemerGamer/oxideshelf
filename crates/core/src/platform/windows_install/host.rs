@@ -1,8 +1,8 @@
 //! The real [`Host`]: the internet mark and the Start menu entries. It uses the standard library
 //! only, so its tests run on every system. On other systems the internet mark is a second file
 //! with the same name (`file:Zone.Identifier`); on Windows it is a data stream of the file.
-use super::{shortcut::shortcut_bytes, shortcut_file_name, Host};
-use crate::store::{atomic_write, ensure_dir};
+use super::{shortcut_file_name, Host};
+use crate::store::ensure_dir;
 use std::{
     fs, io,
     path::{Path, PathBuf},
@@ -30,6 +30,14 @@ pub(crate) fn zone_stream(file: &Path) -> PathBuf {
     PathBuf::from(stream)
 }
 
+/// Only Windows has shortcuts that its shell understands.
+#[cfg(windows)]
+use super::com_link::save_shortcut;
+#[cfg(not(windows))]
+fn save_shortcut(_: &Path, _: &Path, _: &Path, _: &str) -> Result<(), i32> {
+    Err(-1)
+}
+
 impl Host for SystemHost {
     fn mark_downloaded(&self, file: &Path, zone: &str) -> io::Result<()> {
         fs::write(zone_stream(file), zone)
@@ -37,14 +45,23 @@ impl Host for SystemHost {
 
     fn write_menu_entry(&self, id: &str, name: &str, program: &Path) -> Result<(), String> {
         const FAILED: &str = "The Start menu entry could not be written";
-        let folder = program.parent().and_then(Path::to_str);
-        let bytes = program
-            .to_str()
-            .zip(folder)
-            .and_then(|(target, folder)| shortcut_bytes(target, folder, name))
+        let folder = program
+            .parent()
             .ok_or("The Start menu entry cannot be made for the name of this folder")?;
         ensure_dir(&self.menu_dir).map_err(|_| FAILED)?;
-        atomic_write(&self.entry_path(id, name), &bytes, 0o644).map_err(|_| FAILED.to_owned())
+        let entry = self.entry_path(id, name);
+        // The shortcut is written under another name and moved over the old one, so that a
+        // failure leaves the old entry whole.
+        let file_name = entry.file_name().unwrap_or_default().to_string_lossy();
+        let draft = self.menu_dir.join(format!("~new-{file_name}"));
+        let _ = fs::remove_file(&draft);
+        let saved = save_shortcut(&draft, program, folder, name)
+            .map_err(|_| FAILED.to_owned())
+            .and_then(|()| fs::rename(&draft, &entry).map_err(|_| FAILED.to_owned()));
+        if saved.is_err() {
+            let _ = fs::remove_file(&draft);
+        }
+        saved
     }
 
     fn remove_menu_entry(&self, id: &str, name: &str) -> Result<(), String> {
@@ -80,6 +97,7 @@ mod tests {
         assert!(zone_stream(Path::new("a/b.exe")).ends_with("b.exe:Zone.Identifier"));
     }
 
+    #[cfg(windows)]
     #[test]
     fn a_menu_entry_is_written_replaced_and_removed() {
         let dir = tempfile::tempdir().unwrap();
@@ -102,6 +120,7 @@ mod tests {
         host.remove_menu_entry("sample", "Sample Client").unwrap();
     }
 
+    #[cfg(windows)]
     #[test]
     fn the_folder_stays_while_another_entry_is_in_it() {
         let dir = tempfile::tempdir().unwrap();

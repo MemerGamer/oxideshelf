@@ -19,11 +19,12 @@ use std::{
 };
 
 mod archive;
+#[cfg(windows)]
+mod com_link;
 mod host;
 mod names;
 mod offer;
 mod program;
-pub(crate) mod shortcut;
 #[cfg(test)]
 pub(crate) mod testing;
 mod tree;
@@ -127,8 +128,10 @@ mod tests {
 
     #[test]
     fn the_real_start_menu_is_only_used_for_the_real_account() {
-        let local = Path::new("/users/sam/local");
-        let roaming = Path::new("/users/sam/roaming");
+        let base = std::env::temp_dir().join("sam");
+        let local = base.join("local");
+        let roaming = base.join("roaming");
+        let (local, roaming) = (local.as_path(), roaming.as_path());
         let real = menu_dir(local, Some(local), Some(roaming), "Oxideshelf");
         assert!(real.starts_with(roaming));
         assert!(real.ends_with("Programs/Oxideshelf"));
@@ -140,7 +143,7 @@ mod tests {
         );
         assert_eq!(other, Path::new("/tmp/x/Oxideshelf/Start Menu"));
         let unset = menu_dir(local, None, None, "Oxideshelf");
-        assert_eq!(unset, Path::new("/users/sam/local/Oxideshelf/Start Menu"));
+        assert_eq!(unset, local.join("Oxideshelf").join("Start Menu"));
     }
 
     #[test]
