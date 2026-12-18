@@ -2401,9 +2401,11 @@ fn draw_details(
                     detail_section_divider(ui, p);
                     detail_section_heading(ui, "How to install", p);
                     ui.label(
-                        RichText::new(
-                            "No managed AppImage is available for this app. Use one of the options below.",
-                        )
+                        RichText::new(if cfg!(target_os = "linux") {
+                            "No managed AppImage is available for this app. Use one of the options below."
+                        } else {
+                            "The launcher cannot install this app on this system. Use one of the options below."
+                        })
                         .font(FontId::new(TEXT_CAPTION, FontFamily::Proportional))
                         .color(p.ink_muted),
                     );
