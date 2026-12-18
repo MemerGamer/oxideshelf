@@ -5,10 +5,16 @@ use std::{path::PathBuf, sync::Arc};
 mod catalog;
 mod engine;
 mod launcher;
+/// Installing `.app` folders. Compiled on macOS and, for tests, on other Unix systems.
+#[cfg(any(target_os = "macos", all(test, unix)))]
+mod macos;
 mod media;
 mod network;
 mod platform;
 mod store;
+/// Reading `.zip` release files safely. It does not depend on the system.
+#[cfg(any(target_os = "macos", test))]
+mod zipcheck;
 
 pub use engine::start;
 pub use launcher::{compare as compare_versions, is_update, LauncherRelease};

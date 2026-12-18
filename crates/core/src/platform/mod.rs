@@ -1,8 +1,9 @@
 //! Everything that depends on the operating system: where the launcher keeps its files, how it
 //! finds, opens and lists apps, how it opens a web page and how it locks its data folder.
 //!
-//! Linux does all of it. macOS and Windows have their own folders and open web pages, and offer the
-//! release page of every app. They do not install yet.
+//! Linux does all of it. macOS installs and opens `.app` folders (see `crate::macos`) and has
+//! its own folders. Windows has its own folders and opens web pages, and offers the release page
+//! of every app. It does not install yet.
 use crate::Paths;
 use std::{
     fs::{File, OpenOptions},
@@ -37,14 +38,20 @@ pub(crate) use linux::{
 pub(crate) use linux::{
     find_external, open_external, open_managed, remove_desktop, write_desktop, SystemLocations,
 };
+#[cfg(target_os = "macos")]
+pub(crate) use macos::open_managed;
+#[cfg(target_os = "windows")]
+pub(crate) use unmanaged::open_managed;
 #[cfg(not(target_os = "linux"))]
 pub(crate) use unmanaged::{
-    find_external, open_external, open_managed, remove_desktop, write_desktop, SystemLocations,
+    find_external, open_external, remove_desktop, write_desktop, SystemLocations,
 };
 
 /// The system of the Microsoft-app catalog entries (`other_systems`) that this computer uses.
 /// `None` on Linux, whose builds are listed in `install`.
 pub(crate) const SYSTEM: Option<oxideshelf_catalog::System> = system::SYSTEM;
+/// Whether the apps of this system are `.app` folders that the launcher installs itself.
+pub(crate) const BUNDLES: bool = cfg!(target_os = "macos");
 /// The name of the launcher's folder below the data and cache folders.
 pub(crate) const DIR_NAME: &str = system::DIR_NAME;
 
@@ -140,7 +147,8 @@ fn open_lock_file(path: &Path) -> std::io::Result<File> {
         .open(path)
 }
 
-/// What macOS and Windows do until their installers exist.
+/// What macOS and Windows do for apps found on the system, and what Windows does until its
+/// installer exists.
 #[cfg(not(target_os = "linux"))]
 mod unmanaged {
     use super::*;
@@ -167,6 +175,7 @@ mod unmanaged {
     ) -> Result<(), String> {
         Err(NOT_YET.into())
     }
+    #[cfg(not(target_os = "macos"))]
     pub(crate) fn open_managed(_path: &Path) -> Result<(), String> {
         Err(NOT_YET.into())
     }

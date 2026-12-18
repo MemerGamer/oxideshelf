@@ -34,6 +34,11 @@ pub(crate) fn applications_dir(paths: &Paths) -> Option<PathBuf> {
     (paths.data_dir == paths_in(&home).data_dir).then(|| home.join("Applications/Oxideshelf"))
 }
 
+/// Opens an installed `.app` the way Finder does.
+pub(crate) fn open_managed(path: &Path) -> Result<(), String> {
+    crate::macos::open::open_app(path)
+}
+
 pub(crate) fn open_url(url: &str) -> Result<(), String> {
     super::spawn_detached(Command::new("open").arg(url))
         .map_err(|_| "The project link could not be opened; open it in your browser".into())

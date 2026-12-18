@@ -1,6 +1,6 @@
 use crate::{
-    platform::{lock_file, FileLock, DIR_NAME},
-    AppId,
+    platform::{self, lock_file, FileLock, DIR_NAME},
+    AppId, Paths,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -58,15 +58,29 @@ impl Default for Manifest {
 #[derive(Clone)]
 pub(crate) struct Store {
     pub base: PathBuf,
+    /// The apps are `.app` folders (macOS) and not one file each. Only tests change this, to test
+    /// the folders on other systems.
+    pub bundles: bool,
 }
 impl Store {
     pub fn new(xdg_data: &Path) -> Self {
         Self {
             base: xdg_data.join(DIR_NAME),
+            bundles: platform::BUNDLES,
         }
     }
     pub fn apps_dir(&self) -> PathBuf {
         self.base.join("apps")
+    }
+    /// The folder of the apps themselves. On Linux it is `apps_dir`, where each app has a folder
+    /// of its own. On macOS it is `~/Applications/Oxideshelf` and holds the `.app` folders, while
+    /// `apps_dir` keeps the downloads and icons.
+    pub fn bundles_dir(&self) -> PathBuf {
+        let data_dir = self.base.parent().unwrap_or(&self.base).to_owned();
+        platform::apps_dir(&Paths {
+            cache_dir: data_dir.clone(),
+            data_dir,
+        })
     }
     pub fn app_dir(&self, id: &AppId) -> Result<PathBuf, String> {
         if !id.is_valid() {
@@ -96,7 +110,7 @@ impl Store {
         }
         for (id, record) in &manifest.apps {
             if !AppId(id.clone()).is_valid()
-                || record.file != "app.AppImage"
+                || !valid_record_file(&record.file, self.bundles)
                 || record
                     .icon
                     .as_deref()
@@ -314,6 +328,9 @@ impl Store {
         }
     }
     pub fn checked_app_file(&self, id: &AppId, filename: &str) -> Result<PathBuf, String> {
+        if self.bundles {
+            return self.checked_bundle(filename);
+        }
         if filename != "app.AppImage" {
             return Err("The installed-app record names an invalid file".into());
         }
@@ -330,6 +347,46 @@ impl Store {
         }
         Ok(path)
     }
+    /// The `.app` folder that a record names, if it is there and is a real folder.
+    pub fn checked_bundle(&self, filename: &str) -> Result<PathBuf, String> {
+        if !valid_bundle_name(filename) {
+            return Err("The installed-app record names an invalid file".into());
+        }
+        let path = self.bundles_dir().join(filename);
+        match fs::symlink_metadata(&path) {
+            Ok(meta) if meta.file_type().is_dir() => Ok(path),
+            Ok(_) => Err(
+                "The app is not a real folder; remove the unexpected link or file and try again"
+                    .into(),
+            ),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                Err("The app folder is missing; remove the app and install it again".into())
+            }
+            Err(_) => Err("Oxideshelf could not inspect the app folder".into()),
+        }
+    }
+}
+
+/// What a record may name as its file: the app file on Linux, the `.app` folder on macOS.
+fn valid_record_file(file: &str, bundles: bool) -> bool {
+    if bundles {
+        valid_bundle_name(file)
+    } else {
+        file == "app.AppImage"
+    }
+}
+
+/// A single folder name for an app: `Name.app`, with no path, control characters or colon.
+pub(crate) fn valid_bundle_name(name: &str) -> bool {
+    let Some(stem) = name.strip_suffix(".app") else {
+        return false;
+    };
+    !stem.is_empty()
+        && !name.starts_with('.')
+        && name.len() <= 128
+        && !name
+            .chars()
+            .any(|c| c.is_control() || matches!(c, '/' | '\\' | ':'))
 }
 
 fn regular_file(path: &Path) -> Result<bool, String> {

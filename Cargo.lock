@@ -2474,6 +2474,8 @@ name = "oxideshelf-core"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "crc32fast",
+ "flate2",
  "libc",
  "oxideshelf-catalog",
  "png",
