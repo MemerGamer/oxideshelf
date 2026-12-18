@@ -2450,7 +2450,12 @@ fn draw_details(
                                     });
                                 }
                                 ui.add_space(SPACE_XS);
-                                if link_button(ui, "Open release page", p).clicked() {
+                                let label = if cfg!(windows) && choice.url.contains("/releases/download/") {
+                                    "Open download link"
+                                } else {
+                                    "Open release page"
+                                };
+                                if link_button(ui, label, p).clicked() {
                                     model.trigger_open_url(choice.url.clone());
                                 }
                             });

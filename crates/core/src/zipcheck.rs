@@ -150,7 +150,7 @@ impl Archive {
         })
     }
 
-    #[cfg(test)]
+    #[cfg(any(windows, test))]
     pub fn entries(&self) -> &[Entry] {
         &self.entries
     }

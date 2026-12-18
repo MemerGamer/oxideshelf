@@ -1,9 +1,8 @@
 //! Everything that depends on the operating system: where the launcher keeps its files, how it
 //! finds, opens and lists apps, how it opens a web page and how it locks its data folder.
 //!
-//! Linux does all of it. macOS installs and opens `.app` folders (see `crate::macos`) and has
-//! its own folders. Windows has its own folders and opens web pages, and offers the release page
-//! of every app. It does not install yet.
+//! Linux does all of it. macOS installs and opens `.app` folders (see `crate::macos`). Windows
+//! installs portable `.zip` and `.exe` files (see `windows_install`).
 use crate::Paths;
 use std::{
     fs::{File, OpenOptions},
@@ -19,6 +18,9 @@ mod linux;
 mod macos;
 #[cfg(target_os = "windows")]
 mod windows;
+// The steps of the Windows install that do not need Windows. Tests build them on every system.
+#[cfg(any(target_os = "windows", test))]
+pub(crate) mod windows_install;
 
 #[cfg(target_os = "linux")]
 use linux as system;
@@ -40,12 +42,12 @@ pub(crate) use linux::{
 };
 #[cfg(target_os = "macos")]
 pub(crate) use macos::open_managed;
-#[cfg(target_os = "windows")]
-pub(crate) use unmanaged::open_managed;
 #[cfg(not(target_os = "linux"))]
 pub(crate) use unmanaged::{
     find_external, open_external, remove_desktop, write_desktop, SystemLocations,
 };
+#[cfg(target_os = "windows")]
+pub(crate) use windows::{open_managed, windows_host};
 
 /// The system of the Microsoft-app catalog entries (`other_systems`) that this computer uses.
 /// `None` on Linux, whose builds are listed in `install`.
@@ -69,6 +71,74 @@ pub(crate) fn apps_dir(paths: &Paths) -> PathBuf {
         }
     }
     paths.data_dir.join(DIR_NAME).join("apps")
+}
+
+/// The processor of this computer, for the choice of a release file.
+pub(crate) fn host_arch() -> oxideshelf_catalog::Arch {
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(arch) = windows::host_arch() {
+            return arch;
+        }
+    }
+    crate::catalog::native_arch()
+}
+
+/// What the launcher offers for an app on this system, when the system has an offer of its own.
+pub(crate) fn offer(
+    source: &crate::catalog::CatalogApp,
+    host_arch: oxideshelf_catalog::Arch,
+) -> Option<crate::Offer> {
+    #[cfg(target_os = "windows")]
+    {
+        windows_install::offer(source, host_arch)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (source, host_arch);
+        None
+    }
+}
+
+/// Whether `file` is a file name that an installed-app record may hold on this system.
+pub(crate) fn valid_record_file(file: &str) -> bool {
+    (cfg!(not(target_os = "windows")) && file == "app.AppImage") || windows_record_file(file)
+}
+/// Windows records name a program below `current/`. Tests of the Windows steps write them on
+/// every system.
+#[cfg(any(target_os = "windows", test))]
+fn windows_record_file(file: &str) -> bool {
+    windows_install::valid_program_path(file)
+}
+#[cfg(not(any(target_os = "windows", test)))]
+fn windows_record_file(_: &str) -> bool {
+    false
+}
+
+/// The path of the file of a record, inside the folder of its app.
+pub(crate) fn record_file_path(app_dir: &Path, file: &str) -> PathBuf {
+    #[cfg(target_os = "windows")]
+    {
+        windows_install::program_path(app_dir, file)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        app_dir.join(file)
+    }
+}
+
+/// Repairs the folder of an app after an interruption, on a system with folders like Windows.
+/// `record_sha` is the SHA-256 in the record of the app, or `None` when it has no record.
+pub(crate) fn recover_app_folder(app_dir: &Path, record_sha: Option<&str>) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        windows_install::recover(app_dir, record_sha)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (app_dir, record_sha);
+        Ok(())
+    }
 }
 
 /// Opens a web page in the person's browser. The address is already checked.
@@ -156,8 +226,7 @@ fn open_lock_file(path: &Path) -> std::io::Result<File> {
         .open(path)
 }
 
-/// What macOS and Windows do for apps found on the system, and what Windows does until its
-/// installer exists.
+/// What macOS and Windows do for apps that were not installed by the launcher.
 #[cfg(not(target_os = "linux"))]
 mod unmanaged {
     use super::*;
@@ -182,10 +251,6 @@ mod unmanaged {
         _app: &CatalogApp,
         _locations: &SystemLocations,
     ) -> Result<(), String> {
-        Err(NOT_YET.into())
-    }
-    #[cfg(not(target_os = "macos"))]
-    pub(crate) fn open_managed(_path: &Path) -> Result<(), String> {
         Err(NOT_YET.into())
     }
     pub(crate) fn write_desktop(

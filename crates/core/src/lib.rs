@@ -13,7 +13,7 @@ mod network;
 mod platform;
 mod store;
 /// Reading `.zip` release files safely. It does not depend on the system.
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", windows, test))]
 mod zipcheck;
 
 pub use engine::start;

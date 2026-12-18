@@ -18,6 +18,7 @@ use std::{
 const HDIUTIL: &str = "/usr/bin/hdiutil";
 const ATTACH_LIMIT: Duration = Duration::from_secs(120);
 const DETACH_LIMIT: Duration = Duration::from_secs(60);
+const NOT_OPENED: &str = "The disk image could not be opened";
 
 pub(crate) fn attach_args(image: &Path, mount_dir: &Path) -> Vec<OsString> {
     let mut args: Vec<OsString> = [
@@ -117,7 +118,18 @@ pub(crate) struct Mounted {
 
 impl Mounted {
     /// Attaches `image`. `dir` is a new folder; the volumes are mounted in folders below it.
+    /// The disk service of macOS is sometimes busy for a moment, so a failure is tried again.
     pub fn attach(image: &Path, dir: &Path) -> Result<Self, String> {
+        for _ in 0..2 {
+            match Self::attach_once(image, dir) {
+                Err(error) if error == NOT_OPENED => thread::sleep(Duration::from_secs(1)),
+                result => return result,
+            }
+        }
+        Self::attach_once(image, dir)
+    }
+
+    fn attach_once(image: &Path, dir: &Path) -> Result<Self, String> {
         fs::create_dir(dir)
             .map_err(|_| "The launcher could not make a folder for the disk image")?;
         // The system shows mounts with the real path (`/private/var` for `/var`).
@@ -157,7 +169,7 @@ impl Mounted {
         } else if output.status.success() {
             "The disk image has no volume that could be opened"
         } else {
-            "The disk image could not be opened"
+            NOT_OPENED
         }
         .into())
     }

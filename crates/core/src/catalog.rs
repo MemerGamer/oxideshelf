@@ -99,7 +99,7 @@ impl Catalog {
         found: &std::collections::BTreeMap<String, Option<String>>,
         icons: &std::collections::BTreeMap<String, Arc<[u8]>>,
     ) -> Snapshot {
-        self.snapshot_for_arch(installed, found, icons, native_arch())
+        self.snapshot_for_arch(installed, found, icons, crate::platform::host_arch())
     }
 
     pub fn snapshot_for_arch(
@@ -342,6 +342,11 @@ fn offer_for_system(
                 return offer;
             }
         }
+        if system == oxideshelf_catalog::System::Windows {
+            if let Some(offer) = crate::platform::offer(source, host_arch) {
+                return offer;
+            }
+        }
         return release_page_offer(source, system, host_arch);
     }
     if let Some((index, choice)) = find_appimage_choice(source, host_arch) {
@@ -416,8 +421,9 @@ fn bundle_offer(source: &CatalogApp, host_arch: oxideshelf_catalog::Arch) -> Opt
     })
 }
 
-/// The launcher does not install on this system (or not this app): it opens the release page of
-/// the project, and says so when the catalog lists no build for this system and processor.
+/// The launcher does not install on this system (or not this app, or not this file): it opens the
+/// release page of the project, and says so when the catalog lists no build for this system and
+/// processor.
 fn release_page_offer(
     source: &CatalogApp,
     system: oxideshelf_catalog::System,
@@ -1203,11 +1209,13 @@ mod tests {
         let offer = &snapshot.entries[0].offer;
         match crate::platform::SYSTEM {
             Some(System::Macos) => assert!(matches!(offer, Offer::Managed { .. })),
-            Some(_) => {
+            Some(System::Windows) => {
                 let Offer::Manual { choices } = offer else {
                     panic!("expected a manual offer");
                 };
-                assert!(choices[0].label.starts_with("Release page"));
+                // The Windows file of the fixture has no SHA-256, so it is only linked.
+                assert!(choices[0].label.contains("no published SHA-256"));
+                assert_eq!(choices[0].url, release_url(ZIP));
             }
             None => assert!(matches!(
                 offer,

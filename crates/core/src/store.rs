@@ -264,6 +264,9 @@ impl Store {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
             Err(_) => return Err("Oxideshelf could not inspect an app folder".into()),
         }
+        if cfg!(windows) {
+            return crate::platform::recover_app_folder(&folder, record.map(|r| r.sha256.as_str()));
+        }
         let download = folder.join(".download.part");
         if regular_file(&download)? {
             fs::remove_file(&download)
@@ -331,7 +334,7 @@ impl Store {
         if self.bundles {
             return self.checked_bundle(filename);
         }
-        if filename != "app.AppImage" {
+        if !platform::valid_record_file(filename) {
             return Err("The installed-app record names an invalid file".into());
         }
         let dir = self.app_dir(id)?;
@@ -339,7 +342,7 @@ impl Store {
         if !dir_meta.file_type().is_dir() {
             return Err("The app folder is not a real directory".into());
         }
-        let path = dir.join(filename);
+        let path = crate::platform::record_file_path(&dir, filename);
         if let Ok(meta) = fs::symlink_metadata(&path) {
             if !meta.file_type().is_file() {
                 return Err("The app file is not a regular file".into());
@@ -372,7 +375,7 @@ fn valid_record_file(file: &str, bundles: bool) -> bool {
     if bundles {
         valid_bundle_name(file)
     } else {
-        file == "app.AppImage"
+        platform::valid_record_file(file)
     }
 }
 
@@ -499,7 +502,11 @@ mod tests {
                 repo: "example/sample".into(),
                 signature: "none".into(),
                 sha256: "a".repeat(64),
-                file: "app.AppImage".into(),
+                file: if cfg!(windows) {
+                    "current/Sample.exe".into()
+                } else {
+                    "app.AppImage".into()
+                },
                 name: None,
                 replaces: None,
                 category: None,
