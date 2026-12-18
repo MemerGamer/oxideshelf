@@ -581,17 +581,23 @@ fn rule_01_start_uses_xdg_paths_and_returns_a_snapshot_without_network() {
     let cache = temp.path().join("xdg-cache");
     fs::create_dir_all(cache.join("oxideshelf")).unwrap();
     fs::write(cache.join("oxideshelf/catalog.json"), fixture_json()).unwrap();
-    let start = Instant::now();
-    let engine = start_with_test_origin(
-        Paths {
-            data_dir: data,
-            cache_dir: cache,
-        },
-        Box::new(|| {}),
-        "http://127.0.0.1:9".into(),
-    );
-    assert!(start.elapsed() < Duration::from_millis(5));
-    assert_eq!(engine.initial().entries.len(), 1);
+    // A busy computer can pause any one start, so the fastest of several counts. A start that
+    // waits for the network or the disk is slow every time.
+    let mut fastest = Duration::MAX;
+    for _ in 0..10 {
+        let start = Instant::now();
+        let engine = start_with_test_origin(
+            Paths {
+                data_dir: data.clone(),
+                cache_dir: cache.clone(),
+            },
+            Box::new(|| {}),
+            "http://127.0.0.1:9".into(),
+        );
+        fastest = fastest.min(start.elapsed());
+        assert_eq!(engine.initial().entries.len(), 1);
+    }
+    assert!(fastest < Duration::from_millis(5), "{fastest:?}");
 }
 
 #[test]

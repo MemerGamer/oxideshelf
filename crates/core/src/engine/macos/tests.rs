@@ -611,9 +611,17 @@ mod mac {
         assert!(out.status.success(), "no quarantine mark on {path:?}");
         String::from_utf8(out.stdout).unwrap().trim().to_owned()
     }
-    fn mounted_images() -> String {
+    /// Whether an image that the launcher opened in this test is still attached. It lies in the
+    /// data folder of the test and is mounted in its cache folder. Other images do not count: tests
+    /// run at the same time, and `hdiutil create` in [`make_dmg`] sometimes leaves its own attached.
+    fn still_attached(h: &Harness) -> bool {
         let out = Process::new("hdiutil").arg("info").output().unwrap();
-        String::from_utf8_lossy(&out.stdout).into_owned()
+        assert!(out.status.success(), "hdiutil info failed");
+        let info = String::from_utf8_lossy(&out.stdout);
+        let own = h._temp.path().file_name().unwrap().to_str().unwrap();
+        ["data", "cache"]
+            .iter()
+            .any(|folder| info.contains(&format!("{own}/{folder}/")))
     }
 
     #[test]
@@ -653,11 +661,7 @@ mod mac {
         assert_eq!(marker(&h), "v1");
         let app = bundles(&h).join(BUNDLE);
         assert!(quarantine::needs_check(&quarantine_of(&app)));
-        assert!(
-            !mounted_images().contains("sample-1.0.dmg"),
-            "still attached"
-        );
-        assert!(!mounted_images().contains("mnt-"), "still attached");
+        assert!(!still_attached(&h), "still attached");
         // The `Applications` link of the image is not copied.
         assert!(!bundles(&h).join("Applications").exists());
 
@@ -665,7 +669,7 @@ mod mac {
         publish(&h, "v2", "sample-2.0.dmg", &v2, None);
         run_install(&h, true).unwrap();
         assert_eq!(marker(&h), "v2");
-        assert!(!mounted_images().contains("mnt-"), "still attached");
+        assert!(!still_attached(&h), "still attached");
 
         remove(&h.shared, &AppId("sample".into())).unwrap();
         assert!(!app.exists());
@@ -686,7 +690,7 @@ mod mac {
         let error = run_install(&h, false).unwrap_err();
         assert!(error.contains("disk image"), "{error}");
         assert!(started.elapsed() < Duration::from_secs(60));
-        assert!(!mounted_images().contains("mnt-"));
+        assert!(!still_attached(&h));
         assert!(h.shared.store.read().unwrap().is_empty());
         assert_no_leftovers(&h);
         let leftovers = fs::read_dir(h.shared.cache_home.join(platform::DIR_NAME))
@@ -709,7 +713,7 @@ mod mac {
         publish(&h, "v2", "sample-2.0.dmg", b"broken", None);
         assert!(run_install(&h, true).is_err());
         assert_eq!(marker(&h), "v1");
-        assert!(!mounted_images().contains("mnt-"));
+        assert!(!still_attached(&h));
         assert_no_leftovers(&h);
     }
 
