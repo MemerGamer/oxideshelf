@@ -4,7 +4,6 @@ replaces = ["Snipping Tool"]
 category = "system"
 summary = "Lightweight screen snipping tool written in Rust for Windows, macOS, and Linux."
 repo = "anxuanng/oh-snap"
-homepage = "https://ohsnap.codepawl.com"
 license = "MIT"
 status = "early"
 status_reason = "The README states at v0.15.4 that the Linux and macOS versions are new and less tested than Windows."

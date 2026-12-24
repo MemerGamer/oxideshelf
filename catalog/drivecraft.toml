@@ -12,11 +12,11 @@ account = "required"
 caveats = [
   "Requires a cloud storage account and relies on rclone for synchronization.",
   "OneDrive Personal Vault does not sync, and file-manager status badges are not planned.",
-  "No release checksums or signatures are published with v0.25.0.",
 ]
 checked = 2026-12-17
 
 [verify]
+checksums = "SHA256SUMS.txt"
 signature = "none"
 signature_note = ""
 

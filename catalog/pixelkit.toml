@@ -9,7 +9,7 @@ status = "early"
 status_reason = "Pre-1.0 v0.5.0 implements PowerToys Color Picker and Screen Ruler workflows with portal-dependent Wayland behavior."
 account = "none"
 caveats = [
-  "Implements only Color Picker and Screen Ruler from PowerToys (plus magnifier and QR/barcode scanner).",
+  "Covers only a few PowerToys tools: color picker, screen ruler, and zoom and draw (plus a magnifier and a QR/barcode scanner).",
   "Wayland capture and global shortcuts depend on xdg-desktop-portal support.",
 ]
 checked = 2026-12-17
