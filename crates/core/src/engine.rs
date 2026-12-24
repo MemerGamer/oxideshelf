@@ -1,5 +1,5 @@
 use crate::{
-    catalog::{Catalog, CatalogApp, ReleaseAsset, MAX_CATALOG_BYTES},
+    catalog::{Catalog, CatalogApp, ReleaseAsset, MAX_CATALOG_BYTES, NEWER_FORMAT},
     network::{self, NetworkConfig},
     platform::{self, SystemLocations},
     store::{self, InstalledRecord, Store},
@@ -629,6 +629,13 @@ fn load_screenshots(shared: &Shared, app: AppId) {
     }
 }
 
+fn save_catalog(shared: &Shared, bytes: &[u8]) -> Result<(), String> {
+    let _lock = shared.store.acquire_lock_wait()?;
+    let cache_dir = shared.cache_home.join(platform::DIR_NAME);
+    store::ensure_dir(&cache_dir)?;
+    store::atomic_write(&cache_dir.join("catalog.json"), bytes, 0o600)
+}
+
 fn refresh(shared: &Shared) -> bool {
     let result = (|| {
         let bytes = {
@@ -637,12 +644,8 @@ fn refresh(shared: &Shared) -> bool {
             network::read_limited(response.response, MAX_CATALOG_BYTES as u64)?
         };
         let catalog = Catalog::parse(&bytes)?;
-        {
-            let _lock = shared.store.acquire_lock_wait()?;
-            let cache_dir = shared.cache_home.join(platform::DIR_NAME);
-            store::ensure_dir(&cache_dir)?;
-            store::atomic_write(&cache_dir.join("catalog.json"), &bytes, 0o600)?;
-        }
+        // The list is good even when it cannot be saved, for example on a full disk.
+        let _ = save_catalog(shared, &bytes);
         let mut found = BTreeMap::new();
         for app in &catalog.apps {
             if let Some(version) = platform::find_external(app, &shared.locations) {
@@ -676,6 +679,12 @@ fn refresh(shared: &Shared) -> bool {
         Ok(()) => {
             publish_catalog(shared);
             true
+        }
+        Err(error) if error == NEWER_FORMAT => {
+            // Not a network problem: the saved list stays, and the message says what to do.
+            publish_catalog(shared);
+            fail(shared, None, error);
+            false
         }
         Err(_) => {
             notify(shared, Event::Offline);
@@ -1293,6 +1302,14 @@ fn open(shared: &Shared, id: AppId) {
         }
         if let Some(record) = shared.store.read()?.get(&id.0).cloned() {
             let path = shared.store.checked_app_file(&id, &record.file)?;
+            if fs::symlink_metadata(&path).is_err() {
+                return Err(
+                    "The app's file is missing; remove the app and install it again".into(),
+                );
+            }
+            #[cfg(target_os = "linux")]
+            return platform::open_managed(&path, report_early_stop(shared, &id, &path));
+            #[cfg(not(target_os = "linux"))]
             return platform::open_managed(&path);
         }
         let catalog = shared
@@ -1320,6 +1337,25 @@ fn open(shared: &Shared, id: AppId) {
             }
         }
         Err(e) => fail(shared, Some(id), e),
+    }
+}
+
+/// The message for an app that ends with an error right after its start.
+#[cfg(target_os = "linux")]
+fn report_early_stop(shared: &Shared, id: &AppId, path: &Path) -> impl FnOnce() + Send + 'static {
+    let events = shared.events.clone();
+    let wake = shared.wake.clone();
+    let id = id.clone();
+    let message = format!(
+        "The app stopped right after it started; run {} in a terminal to see why",
+        path.display()
+    );
+    move || {
+        let _ = events.send(Event::Failed {
+            app: Some(id),
+            message: sentence(&message),
+        });
+        wake();
     }
 }
 

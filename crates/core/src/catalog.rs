@@ -7,6 +7,7 @@ use std::{
 };
 
 pub(crate) const MAX_CATALOG_BYTES: usize = 4 * 1024 * 1024;
+pub(crate) const NEWER_FORMAT: &str = "The catalog has a newer format than this version of Oxideshelf can read; get the new version from its release page";
 
 #[derive(Clone)]
 pub(crate) struct ReleaseAsset {
@@ -56,8 +57,10 @@ impl Catalog {
         }
         let root: Value =
             serde_json::from_slice(bytes).map_err(|_| "The catalog is not valid JSON")?;
-        if root.get("schema_version").and_then(Value::as_u64) != Some(1) {
-            return Err("The catalog uses an unsupported schema version".into());
+        match root.get("schema_version").and_then(Value::as_u64) {
+            Some(1) => {}
+            Some(version) if version > 1 => return Err(NEWER_FORMAT.into()),
+            _ => return Err("The catalog uses an unsupported schema version".into()),
         }
         let generated_at = root
             .get("generated_at")

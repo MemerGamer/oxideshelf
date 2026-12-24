@@ -1981,3 +1981,42 @@ fn notice_is_drawn_inside_the_window_from_480px_up() {
         );
     }
 }
+
+#[test]
+fn a_long_error_wraps_and_its_dismiss_button_stays_in_a_narrow_window() {
+    let ctx = egui::Context::default();
+    fonts::install_fonts(&ctx);
+    apply_theme(&ctx, ThemeMode::Light, true);
+    let icons = IconAtlas::default();
+    let mut model = AppModel::new(sample_snapshot(), Some(ThemeMode::Light));
+    model.global_error = Some(
+        "The catalog has a newer format than this version of Oxideshelf can read; get the new version from its release page.".into(),
+    );
+    let mut gallery = ScreenshotGallery::Idle;
+    let mut shapes = Vec::new();
+    for _ in 0..2 {
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(480.0, 700.0))),
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| {
+            draw_app(ui, &mut model, &icons, &mut gallery, ThemeMode::Light, None);
+        });
+        out.textures_delta.clear();
+        shapes = out.shapes;
+    }
+    let text_rect = |start: &str| {
+        shapes
+            .iter()
+            .find_map(|clipped| match &clipped.shape {
+                egui::Shape::Text(text) if text.galley.text().starts_with(start) => {
+                    Some(text.visual_bounding_rect())
+                }
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{start} is not drawn"))
+    };
+    let (message, dismiss) = (text_rect("The catalog has a newer"), text_rect("Dismiss"));
+    assert!(dismiss.right() <= 480.0, "{dismiss:?}");
+    assert!(message.right() <= dismiss.left(), "{message:?} {dismiss:?}");
+}

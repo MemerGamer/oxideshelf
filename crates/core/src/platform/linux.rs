@@ -132,12 +132,6 @@ pub(crate) fn write_desktop(
     if !id.is_valid() {
         return Err("The app id is invalid".into());
     }
-    let exec_path = executable
-        .to_str()
-        .ok_or("The app path cannot be written to a menu entry")?;
-    if exec_path.contains(['\n', '\r']) {
-        return Err("The app path contains a line break and cannot be added to the menu".into());
-    }
     let icon_value = if let Some(icon_path) = icon {
         if !icon_path.is_absolute() {
             return Err("The app icon path must be absolute".into());
@@ -164,9 +158,9 @@ pub(crate) fn write_desktop(
     let path = desktop_path(data_home, id);
     ensure_dir(path.parent().ok_or("The menu folder is invalid")?)?;
     let content = format!(
-        "[Desktop Entry]\nType=Application\nName={}\nExec=env APPIMAGELAUNCHER_DISABLE=1 {}\nIcon={}\nTerminal=false\nCategories=Utility;\n",
+        "[Desktop Entry]\nType=Application\nName={}\nExec={}\nIcon={}\nTerminal=false\nCategories=Utility;\n",
         escape_value(name),
-        escape_exec(exec_path),
+        menu_exec(executable, fuse_available())?,
         icon_value
     );
     atomic_write(&path, content.as_bytes(), 0o644)?;
@@ -203,6 +197,25 @@ fn escape_exec(path: &str) -> String {
     out
 }
 
+/// The `Exec` value of a menu entry. Without FUSE the AppImage unpacks itself at each start.
+pub(crate) fn menu_exec(executable: &Path, fuse_available: bool) -> Result<String, String> {
+    let path = executable
+        .to_str()
+        .ok_or("The app path cannot be written to a menu entry")?;
+    if path.contains(['\n', '\r']) {
+        return Err("The app path contains a line break and cannot be added to the menu".into());
+    }
+    let unpack = if fuse_available {
+        ""
+    } else {
+        "APPIMAGE_EXTRACT_AND_RUN=1 "
+    };
+    Ok(format!(
+        "env APPIMAGELAUNCHER_DISABLE=1 {unpack}{}",
+        escape_exec(path)
+    ))
+}
+
 pub(crate) fn remove_desktop(data_home: &Path, id: &AppId) -> Result<(), String> {
     let path = desktop_path(data_home, id);
     match fs::symlink_metadata(&path) {
@@ -215,7 +228,16 @@ pub(crate) fn remove_desktop(data_home: &Path, id: &AppId) -> Result<(), String>
     }
 }
 
-pub(crate) fn open_managed(path: &Path) -> Result<(), String> {
+/// An app that ends with an error in this time did not start. Unpacking a large AppImage takes
+/// some of it.
+const START_TIME: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// Starts the app. `stopped` is called when it ends with an error right after its start, for
+/// example because a system library is missing.
+pub(crate) fn open_managed(
+    path: &Path,
+    stopped: impl FnOnce() + Send + 'static,
+) -> Result<(), String> {
     let mut cmd = Command::new(path);
     clean_env(&mut cmd);
     // AppImageLauncher would offer to move the file out of the app's folder.
@@ -229,13 +251,19 @@ pub(crate) fn open_managed(path: &Path) -> Result<(), String> {
             Ok(())
         });
     }
-    let child = cmd
+    let started = std::time::Instant::now();
+    let mut child = cmd
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
         .map_err(|_| "The app could not be opened; check that it is executable")?;
-    reap(child);
+    std::thread::spawn(move || {
+        let ended = child.wait();
+        if ended.is_ok_and(|status| !status.success()) && started.elapsed() < START_TIME {
+            stopped();
+        }
+    });
     Ok(())
 }
 
@@ -388,7 +416,18 @@ fn fuse_available() -> bool {
     let Ok(path) = std::ffi::CString::new("/dev/fuse") else {
         return false;
     };
-    unsafe { libc::access(path.as_ptr(), libc::R_OK | libc::W_OK) == 0 }
+    let device = unsafe { libc::access(path.as_ptr(), libc::R_OK | libc::W_OK) == 0 };
+    device && has_fusermount(&env::var_os("PATH").unwrap_or_default())
+}
+/// An AppImage mounts itself with this program, which must be setuid root.
+pub(crate) fn has_fusermount(path: &std::ffi::OsStr) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    env::split_paths(path).any(|dir| {
+        ["fusermount3", "fusermount"].iter().any(|name| {
+            fs::metadata(dir.join(name))
+                .is_ok_and(|meta| meta.is_file() && meta.uid() == 0 && meta.mode() & 0o4000 != 0)
+        })
+    })
 }
 
 #[cfg(test)]

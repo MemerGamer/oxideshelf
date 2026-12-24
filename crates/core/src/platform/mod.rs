@@ -34,7 +34,8 @@ compile_error!("Oxideshelf supports Linux, macOS and Windows.");
 
 #[cfg(all(test, target_os = "linux"))]
 pub(crate) use linux::{
-    configure_appimage_env, desktop_path, external_desktop_path, remove_installed_file,
+    configure_appimage_env, desktop_path, external_desktop_path, has_fusermount, menu_exec,
+    remove_installed_file,
 };
 #[cfg(target_os = "linux")]
 pub(crate) use linux::{

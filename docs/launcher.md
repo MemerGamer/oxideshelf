@@ -153,7 +153,7 @@ On a Mac the launcher installs `.app` folders from `.dmg` and `.zip` release fil
 
 ### Rules that must hold
 
-1. The catalog comes from `https://memergamer.github.io/oxideshelf/catalog.json` only, at most 4 MB, with a supported `schema_version`, and every entry passes the same validation as in `crates/catalog`. A bad download never replaces a good cache.
+1. The catalog comes from `https://memergamer.github.io/oxideshelf/catalog.json` only, at most 4 MB, with a supported `schema_version`, and every entry passes the same validation as in `crates/catalog`. A bad download never replaces a good cache. A catalog in a newer format is named as such, not as a network problem. A catalog that cannot be saved is used until the launcher closes.
 2. A download address must be `https://github.com/<repo of that entry>/releases/download/...`. Redirects may only go to `github.com` or `*.githubusercontent.com`, over HTTPS.
 3. The SHA-256 in the catalog must match the file. Without a SHA-256 the app is not installed, and the window says why.
 4. The file goes to a temporary name in the same folder, is checked, made executable, and only then renamed into place. An interrupted install or update leaves the old version working.
@@ -161,7 +161,7 @@ On a Mac the launcher installs `.app` folders from `.dmg` and `.zip` release fil
 6. Names used in paths come from the validated `id` only. Text from the catalog that goes into a `.desktop` file is escaped. Nothing is passed through a shell.
 7. Removing deletes only files listed in `installed.json` under the launcher's own folder, plus its own menu entry. It keeps the app's documents and settings, and says so.
 8. An update that has a different signature type or repository than the installed version is not installed; the window explains it.
-9. Opening starts the app detached from the launcher, with a clean environment for AppImage variables. If FUSE is missing, use `APPIMAGE_EXTRACT_AND_RUN=1`.
+9. Opening starts the app detached from the launcher, with a clean environment for AppImage variables. If FUSE is missing (no access to `/dev/fuse`, or no setuid `fusermount`), use `APPIMAGE_EXTRACT_AND_RUN=1`, also in the menu entry. When the app ends with an error in the first ten seconds, the window says so and names the file to run in a terminal.
 10. Pictures come only from `https://memergamer.github.io/oxideshelf/media/`, must match the SHA-256 in the catalog, and are at most 64 KB (icon) or 1 MB (screenshot), and at most 2000 pixels on a side.
 11. Only one launcher changes files at a time (a lock file in the data folder).
 12. The launcher never replaces its own files and never runs a package manager. See "Its own updates".

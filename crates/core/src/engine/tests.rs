@@ -171,7 +171,7 @@ fn rule_01_catalog_schema_and_bad_refresh_do_not_replace_good_cache() {
     let (origin, server) = serve(http_response(
         "200 OK",
         "Content-Type: application/json\r\n",
-        br#"{"schema_version":88}"#,
+        br#"{"schema_version":1}"#,
     ));
     let h = harness(Some(origin));
     let cache = h.shared.cache_home.join("oxideshelf/catalog.json");
@@ -615,6 +615,113 @@ fn rule_09_open_uses_a_direct_program_and_cleans_appimage_environment() {
             .count(),
         1
     );
+}
+
+/// Installs a script as the sample app and opens it.
+fn open_script(h: &Harness, script: &str) -> PathBuf {
+    let (id, path) = seed_previous(h);
+    fs::write(&path, script).unwrap();
+    crate::store::set_mode(&path, 0o755).unwrap();
+    open(&h.shared, id);
+    path
+}
+fn failure_within(h: &Harness, wait: Duration) -> Option<String> {
+    let started = Instant::now();
+    while let Some(left) = wait.checked_sub(started.elapsed()) {
+        match h.events.recv_timeout(left) {
+            Ok(Event::Failed { message, .. }) => return Some(message),
+            Ok(_) => {}
+            Err(_) => break,
+        }
+    }
+    None
+}
+
+#[test]
+fn an_app_that_stops_with_an_error_right_after_it_started_is_reported() {
+    let h = harness(None);
+    let path = open_script(&h, "#!/bin/sh\nexit 127\n");
+    let message = failure_within(&h, Duration::from_secs(5)).expect("a message");
+    assert!(message.contains("stopped"), "{message}");
+    assert!(message.contains(path.to_str().unwrap()), "{message}");
+
+    // An app that hands over to a running copy of itself ends without an error.
+    let h = harness(None);
+    open_script(&h, "#!/bin/sh\nexit 0\n");
+    assert_eq!(failure_within(&h, Duration::from_millis(500)), None);
+}
+
+#[test]
+fn opening_an_app_whose_file_was_deleted_says_how_to_go_on() {
+    let h = harness(None);
+    let (id, path) = seed_previous(&h);
+    fs::remove_file(path).unwrap();
+    open(&h.shared, id);
+    let message = failure_within(&h, Duration::from_secs(2)).expect("a message");
+    assert!(message.contains("install it again"), "{message}");
+}
+
+#[test]
+fn a_menu_entry_unpacks_the_app_when_it_cannot_be_mounted() {
+    let temp = tempfile::tempdir().unwrap();
+    let empty = temp.path().join("bin");
+    fs::create_dir(&empty).unwrap();
+    assert!(!platform::has_fusermount(empty.as_os_str()));
+    // A copy that is not setuid root cannot mount for an ordinary account.
+    fs::write(empty.join("fusermount3"), b"#!/bin/sh\n").unwrap();
+    crate::store::set_mode(&empty.join("fusermount3"), 0o755).unwrap();
+    assert!(!platform::has_fusermount(empty.as_os_str()));
+
+    let program = Path::new("/apps/app.AppImage");
+    let without = platform::menu_exec(program, false).unwrap();
+    assert!(
+        without.contains(" APPIMAGE_EXTRACT_AND_RUN=1 "),
+        "{without}"
+    );
+    let with = platform::menu_exec(program, true).unwrap();
+    assert!(!with.contains("EXTRACT_AND_RUN"), "{with}");
+}
+
+#[test]
+fn a_catalog_in_a_newer_format_is_not_called_offline() {
+    let (origin, server) = serve(http_response(
+        "200 OK",
+        "Content-Type: application/json",
+        br#"{"schema_version":2,"generated_at":"2030-01-01T00:00:00Z","apps":[]}"#,
+    ));
+    let h = harness(Some(origin));
+    let cache = h.shared.cache_home.join("oxideshelf/catalog.json");
+    fs::create_dir_all(cache.parent().unwrap()).unwrap();
+    fs::write(&cache, b"the saved list").unwrap();
+    assert!(!refresh(&h.shared));
+    server.join().unwrap();
+    assert_eq!(fs::read(&cache).unwrap(), b"the saved list");
+    let events: Vec<_> = h.events.try_iter().collect();
+    assert!(
+        !events.iter().any(|e| matches!(e, Event::Offline)),
+        "{events:?}"
+    );
+    assert!(events
+        .iter()
+        .any(|e| matches!(e, Event::Failed { app: None, message } if message.contains("newer"))));
+}
+
+#[test]
+fn a_catalog_that_cannot_be_saved_is_still_shown() {
+    let (origin, server) = serve(http_response(
+        "200 OK",
+        "Content-Type: application/json",
+        &catalog_json_with_apps(
+            "2030-01-02T00:00:00Z",
+            vec![app_entry_json("fresh", "Fresh", b"x")],
+        ),
+    ));
+    let h = harness(Some(origin));
+    fs::remove_dir_all(&h.shared.cache_home).unwrap();
+    fs::write(&h.shared.cache_home, b"no folder").unwrap();
+    assert!(refresh(&h.shared));
+    server.join().unwrap();
+    assert_eq!(h.shared.catalog.lock().unwrap().apps[0].app.id, "fresh");
 }
 
 #[test]
