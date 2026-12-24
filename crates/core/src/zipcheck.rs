@@ -6,8 +6,8 @@
 //! the caller gives.
 //!
 //! What it refuses:
-//! - names that are absolute, contain `..`, an empty part, a backslash, a colon or a control
-//!   character, or that are too long or too deep;
+//! - names that are absolute, contain `..`, an empty part, a backslash (which is a separator when
+//!   the caller says so), a colon or a control character, or that are too long or too deep;
 //! - links that point outside the first folder of the archive, links at the top, and any entry
 //!   that would be written through a link;
 //! - files that are encrypted, split over several disks, use zip64 or a method other than
@@ -32,12 +32,16 @@ pub(crate) struct Limits {
     pub max_total: u64,
     /// The unpacked size of one entry.
     pub max_file: u64,
+    /// Take `\\` in a name for `/`, as Windows does. Some Windows tools write zip files with it.
+    /// The name is checked after that, so nothing else changes.
+    pub backslash_separates: bool,
 }
 /// Enough for the largest desktop app, far below what fills a disk.
 pub(crate) const LIMITS: Limits = Limits {
     max_entries: 30_000,
     max_total: 2 * 1024 * 1024 * 1024,
     max_file: 1024 * 1024 * 1024,
+    backslash_separates: false,
 };
 
 const MAX_DEPTH: usize = 64;
@@ -316,7 +320,12 @@ fn parse_directory(
         }
         let name = std::str::from_utf8(&raw_name)
             .map_err(|_| "The zip file has a name that is not valid text")?;
-        let path = split_name(name)?;
+        let name = if limits.backslash_separates {
+            name.replace('\\', "/")
+        } else {
+            name.to_owned()
+        };
+        let path = split_name(&name)?;
         // Unix hosts keep the file type and permissions in the upper half of the attributes.
         let mode = (host == 3).then_some(attributes >> 16);
         let type_bits = mode.map_or(0, |mode| mode & 0o170_000);

@@ -7,7 +7,7 @@ use super::{
     keep::LIST,
     names::{check_path, MARKER},
 };
-use crate::zipcheck::{Archive, Entry, Kind, LIMITS};
+use crate::zipcheck::{Archive, Entry, Kind, Limits, LIMITS};
 use std::{collections::HashMap, fs, path::Path};
 
 /// What an archive holds once it is checked.
@@ -99,7 +99,11 @@ pub(crate) fn unpack(
     dest: &Path,
     stop: &dyn Fn() -> bool,
 ) -> Result<Vec<String>, String> {
-    let archive = Archive::open(zip_path, LIMITS)?;
+    let limits = Limits {
+        backslash_separates: true,
+        ..LIMITS
+    };
+    let archive = Archive::open(zip_path, limits)?;
     let plan = plan(&archive)?;
     fs::create_dir(holder).map_err(|_| "Oxideshelf could not create a folder to unpack the app")?;
     let result = archive.extract(holder, None, stop).and_then(|()| {
@@ -219,6 +223,15 @@ mod tests {
         assert_eq!(files, ["Sample.exe", "res/a.txt"]);
         assert_eq!(fs::read(run.dest.join("res/a.txt")).unwrap(), b"x");
         assert!(!run.holder.exists());
+    }
+
+    #[test]
+    fn backslashes_from_a_windows_tool_are_folders() {
+        let run = run(&["Sample-1\\Sample.exe", "Sample-1\\res\\a.txt"]);
+        assert_eq!(run.result.unwrap(), ["Sample.exe", "res/a.txt"]);
+        assert_eq!(fs::read(run.dest.join("res/a.txt")).unwrap(), b"x");
+        refused(&["res\\a.txt", "res/a.txt"], "used twice");
+        refused(&["fine.txt", "res\\con.txt"], "reserved");
     }
 
     #[test]

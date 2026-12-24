@@ -8,8 +8,20 @@ use oxideshelf_catalog::{Arch, OtherArch, System};
 
 type Found<'a> = (OtherArch, &'a str, &'a ReleaseAsset);
 
-/// The Windows files of the app that run on this processor: the exact processor first, then
-/// the universal builds. A file whose name or address does not match the catalog is left out.
+/// How well a file fits this processor: 0 is made for it, 1 is made for every processor, and 2 is
+/// an x64 file on an ARM64 computer, which Windows 11 runs with its built-in emulation. `None`
+/// when it does not run.
+fn fit(arch: OtherArch, host_arch: Arch) -> Option<u8> {
+    match (arch, host_arch) {
+        (OtherArch::Aarch64, Arch::Aarch64) | (OtherArch::X86_64, Arch::X86_64) => Some(0),
+        (OtherArch::Universal, _) => Some(1),
+        (OtherArch::X86_64, Arch::Aarch64) => Some(2),
+        _ => None,
+    }
+}
+
+/// The Windows files of the app that run on this processor, the best fit first. A file whose name
+/// or address does not match the catalog is left out.
 fn matching(source: &CatalogApp, host_arch: Arch) -> Vec<Found<'_>> {
     let mut found: Vec<Found<'_>> = source
         .app
@@ -17,18 +29,14 @@ fn matching(source: &CatalogApp, host_arch: Arch) -> Vec<Found<'_>> {
         .iter()
         .zip(&source.other_assets)
         .filter(|(choice, _)| choice.system == System::Windows)
-        .filter(|(choice, _)| match choice.arch {
-            OtherArch::Universal => true,
-            OtherArch::Aarch64 => host_arch == Arch::Aarch64,
-            OtherArch::X86_64 => host_arch == Arch::X86_64,
-        })
+        .filter(|(choice, _)| fit(choice.arch, host_arch).is_some())
         .filter_map(|(choice, asset)| {
             let asset = asset.as_ref()?;
             validate_asset(source, Some(&choice.asset), asset).ok()?;
             Some((choice.arch, choice.asset.as_str(), asset))
         })
         .collect();
-    found.sort_by_key(|(arch, _, _)| matches!(arch, OtherArch::Universal));
+    found.sort_by_key(|(arch, _, _)| fit(*arch, host_arch));
     found
 }
 
@@ -204,8 +212,22 @@ mod tests {
             )],
             true,
         );
-        assert!(managed_name(&only_x64, Arch::Aarch64).is_none());
-        assert!(offer(&only_x64, Arch::Aarch64).is_none());
+        // Windows on ARM runs x64 programs, so this is better than no app.
+        assert_eq!(
+            managed_name(&only_x64, Arch::Aarch64).unwrap(),
+            "sample-1-x64.exe"
+        );
+        let only_arm = source(
+            &[(
+                "windows",
+                "aarch64",
+                r"^sample-[0-9]+-arm64\.exe$",
+                fact("sample-1-arm64.exe", 6, true),
+            )],
+            true,
+        );
+        assert!(managed_name(&only_arm, Arch::X86_64).is_none());
+        assert!(offer(&only_arm, Arch::X86_64).is_none());
         let universal = source(
             &[(
                 "windows",
