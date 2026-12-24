@@ -405,8 +405,8 @@ fn dispatch(
                 }
             }
             Ok(DispatchMessage::Command(Command::Open { app })) => {
-                if platform::BUNDLES {
-                    // Asking macOS about an app can take a moment.
+                if cfg!(any(windows, target_os = "macos")) {
+                    // The system checks a downloaded app first, which can take a moment.
                     let worker = shared.clone();
                     thread::spawn(move || open(&worker, app));
                 } else {
