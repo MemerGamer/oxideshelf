@@ -26,6 +26,12 @@ fn simple(text: &str) -> String {
         .collect()
 }
 
+/// A command-line twin of the app, like `sample-cli.exe` beside `sample.exe`.
+fn is_command_line(stem: &str) -> bool {
+    let stem = stem.to_ascii_lowercase();
+    stem.ends_with("-cli") || stem.ends_with("_cli")
+}
+
 /// The file name and the name without `.exe` of a path, when it is a program.
 fn program_names(file: &str) -> Option<(&str, &str)> {
     let leaf = file.rsplit('/').next()?;
@@ -36,8 +42,8 @@ fn program_names(file: &str) -> Option<(&str, &str)> {
 
 /// The program to start for an app: the `.exe` closest to the top of the unpacked folder.
 /// A helper (an uninstaller, an updater) is not taken. When several programs sit at the same
-/// level, the one named like the app wins. When none is, the choice fails, because a wrong guess
-/// would start the wrong program.
+/// level, the one named like the app wins, and then the only one that is not a `-cli` program.
+/// When neither tells, the choice fails, because a wrong guess would start the wrong program.
 ///
 /// `files` are the paths below the folder, written with `/`.
 pub(crate) fn choose(id: &str, name: &str, files: &[String]) -> Result<String, String> {
@@ -65,6 +71,14 @@ pub(crate) fn choose(id: &str, name: &str, files: &[String]) -> Result<String, S
         })
         .collect();
     if let [only] = named.as_slice() {
+        return Ok((*only).to_owned());
+    }
+    let windowed: Vec<&str> = programs
+        .iter()
+        .map(|(_, file)| *file)
+        .filter(|file| program_names(file).is_some_and(|(_, stem)| !is_command_line(stem)))
+        .collect();
+    if let [only] = windowed.as_slice() {
         return Ok((*only).to_owned());
     }
     let mut shown: Vec<&str> = programs.iter().map(|(_, file)| *file).collect();
@@ -123,6 +137,20 @@ mod tests {
             choose("rusty-teams", "Rusty Teams", &list).unwrap(),
             "Rusty_Teams.EXE"
         );
+    }
+
+    #[test]
+    fn a_command_line_twin_is_not_taken() {
+        let list = files(&["mailcraft-cli.exe", "mailcraft.exe"]);
+        assert_eq!(
+            choose("ucslabs-mailcraft", "UCS Labs MailCraft", &list).unwrap(),
+            "mailcraft.exe"
+        );
+        // It is taken when there is nothing else.
+        let list = files(&["sample-cli.exe"]);
+        assert_eq!(choose("sample", "Sample", &list).unwrap(), "sample-cli.exe");
+        let list = files(&["a.exe", "b.exe", "c_cli.exe"]);
+        assert!(choose("sample", "Sample", &list).is_err());
     }
 
     #[test]
