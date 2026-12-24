@@ -684,11 +684,28 @@ fn rule_09_open_uses_a_direct_program_and_cleans_appimage_environment() {
     assert_eq!(envs[std::ffi::OsStr::new("APPIMAGE_EXTRACT_AND_RUN")], None);
 }
 
+/// Writes a program that a test starts. Another process does it: while this one has the file open
+/// for writing, a process that another test starts at that moment inherits it, and the system then
+/// refuses to start the program ("text file busy").
+fn write_program(path: &Path, content: &[u8]) {
+    let mut child = ProcessCommand::new("sh")
+        .args([
+            "-c",
+            r#"cat > "$1.new" && chmod 755 "$1.new" && mv "$1.new" "$1""#,
+            "sh",
+        ])
+        .arg(path)
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(content).unwrap();
+    assert!(child.wait().unwrap().success());
+}
+
 /// Installs a script as the sample app and opens it.
 fn open_script(h: &Harness, script: &str) -> PathBuf {
     let (id, path) = seed_previous(h);
-    fs::write(&path, script).unwrap();
-    crate::store::set_mode(&path, 0o755).unwrap();
+    write_program(&path, script.as_bytes());
     open(&h.shared, id);
     path
 }
@@ -780,8 +797,7 @@ fn without_fuse_every_start_uses_the_private_folder_of_the_app() {
     let folder = plain.with_file_name("it's  a $x`y` %f folder");
     fs::create_dir(&folder).unwrap();
     let path = folder.join("app.AppImage");
-    fs::write(&path, UNPACKS).unwrap();
-    crate::store::set_mode(&path, 0o755).unwrap();
+    write_program(&path, UNPACKS.as_bytes());
     let unpacked = folder.join("unpacked");
     let expected = format!("1 1 {}\n", unpacked.display());
     let seen = || {
@@ -850,7 +866,7 @@ fn unpacked_copies_are_cleared_when_the_app_does_not_run() {
     // temporary files. The copy keeps its name, because on some systems `sleep` is one program
     // with many commands and picks the command by its name.
     unpack();
-    fs::copy("/bin/sleep", copy.join("sleep")).unwrap();
+    write_program(&copy.join("sleep"), &fs::read("/bin/sleep").unwrap());
     let from_copy = ProcessCommand::new(copy.join("sleep"));
     let mut with_folder = ProcessCommand::new("sleep");
     with_folder.env("TMPDIR", &unpacked);
@@ -2215,10 +2231,10 @@ fn removed_from_catalog_app_stays_visible_opens_and_removes_and_old_records_load
     let store = Store::new(&data);
     let legacy_id = AppId("legacy-app".into());
     let app_dir = store.ensure_app_dir(&legacy_id).unwrap();
-    let script = b"#!/bin/sh\nexit 0\n";
+    let started = data.join("started");
+    let script = format!("#!/bin/sh\n: > '{}'\n", started.display());
     let app_path = app_dir.join("app.AppImage");
-    fs::write(&app_path, script).unwrap();
-    store::set_mode(&app_path, 0o755).unwrap();
+    write_program(&app_path, script.as_bytes());
     let digest = Sha256::digest(script)
         .iter()
         .map(|b| format!("{b:02x}"))
@@ -2282,6 +2298,13 @@ fn removed_from_catalog_app_stays_visible_opens_and_removes_and_old_records_load
             } if app.0 == "legacy-app"
         )
     }));
+
+    // Without its file, a program that has not started yet would end with an error.
+    let limit = Instant::now() + Duration::from_secs(10);
+    while !started.exists() {
+        assert!(Instant::now() < limit, "the app did not start");
+        thread::sleep(Duration::from_millis(5));
+    }
 
     // Remove works from the installed record alone.
     engine.send(Command::Remove {
