@@ -906,17 +906,24 @@ fn draw_banners(ui: &mut Ui, model: &mut AppModel, p: &ThemePalette, h_pad: i8) 
                     .show(ui, |ui| {
                         ui.set_min_width(ui.available_width());
                         ui.horizontal(|ui| {
-                            ui.label(
-                                RichText::new(err)
-                                    .font(FontId::new(TEXT_CAPTION, FontFamily::Proportional))
-                                    .color(p.danger_ink),
-                            );
+                            // The button comes first, so a long message wraps in the space
+                            // that is left.
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                 if small_text_button(ui, "Dismiss", p.danger_ink, p.surface_hover)
                                     .clicked()
                                 {
                                     model.global_error = None;
                                 }
+                                ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                                    ui.label(
+                                        RichText::new(err)
+                                            .font(FontId::new(
+                                                TEXT_CAPTION,
+                                                FontFamily::Proportional,
+                                            ))
+                                            .color(p.danger_ink),
+                                    );
+                                });
                             });
                         });
                     });

@@ -1,5 +1,5 @@
 use crate::{
-    catalog::{Catalog, CatalogApp, ReleaseAsset, MAX_CATALOG_BYTES},
+    catalog::{Catalog, CatalogApp, ReleaseAsset, MAX_CATALOG_BYTES, NEWER_FORMAT},
     network::{self, NetworkConfig},
     platform::{self, SystemLocations},
     store::{self, InstalledRecord, Store},
@@ -283,6 +283,8 @@ fn dispatch(
             *state = records;
         }
     }
+    #[cfg(target_os = "linux")]
+    tidy_apps(&shared);
     let found = shared
         .catalog
         .lock()
@@ -421,6 +423,34 @@ fn dispatch(
         }
     }
 }
+/// Clears what the apps left unpacked, and renews the menu entries that need it. An app that
+/// another launcher works on is left alone.
+#[cfg(target_os = "linux")]
+fn tidy_apps(shared: &Shared) {
+    let fuse = platform::fuse_available();
+    let folders = fs::read_dir(shared.store.apps_dir()).into_iter().flatten();
+    for folder in folders.flatten() {
+        let id = AppId(folder.file_name().to_string_lossy().into_owned());
+        if !id.is_valid() || !folder.file_type().is_ok_and(|kind| kind.is_dir()) {
+            continue;
+        }
+        let Ok(Some(_app_lock)) = shared.store.try_acquire_app_lock(&id) else {
+            continue;
+        };
+        let Ok(records) = shared.store.read() else {
+            return;
+        };
+        let installed = records.contains_key(&id.0);
+        platform::clear_unpacked(&folder.path(), !installed);
+        if installed {
+            let program = folder.path().join("app.AppImage");
+            platform::renew_menu_entry(&shared.data_home, &id, &program, fuse);
+        } else {
+            let _ = fs::remove_dir(folder.path());
+        }
+    }
+}
+
 fn action_id(command: &Command) -> Option<AppId> {
     match command {
         Command::Install { app } | Command::Update { app } => Some(app.clone()),
@@ -639,6 +669,13 @@ fn load_screenshots(shared: &Shared, app: AppId) {
     }
 }
 
+fn save_catalog(shared: &Shared, bytes: &[u8]) -> Result<(), String> {
+    let _lock = shared.store.acquire_lock_wait()?;
+    let cache_dir = shared.cache_home.join(platform::DIR_NAME);
+    store::ensure_dir(&cache_dir)?;
+    store::atomic_write(&cache_dir.join("catalog.json"), bytes, 0o600)
+}
+
 fn refresh(shared: &Shared) -> bool {
     let result = (|| {
         let bytes = {
@@ -647,12 +684,8 @@ fn refresh(shared: &Shared) -> bool {
             network::read_limited(response.response, MAX_CATALOG_BYTES as u64)?
         };
         let catalog = Catalog::parse(&bytes)?;
-        {
-            let _lock = shared.store.acquire_lock_wait()?;
-            let cache_dir = shared.cache_home.join(platform::DIR_NAME);
-            store::ensure_dir(&cache_dir)?;
-            store::atomic_write(&cache_dir.join("catalog.json"), &bytes, 0o600)?;
-        }
+        // The list is good even when it cannot be saved, for example on a full disk.
+        let _ = save_catalog(shared, &bytes);
         let mut found = BTreeMap::new();
         for app in &catalog.apps {
             if let Some(version) = platform::find_external(app, &shared.locations) {
@@ -687,6 +720,12 @@ fn refresh(shared: &Shared) -> bool {
         Ok(()) => {
             publish_catalog(shared);
             true
+        }
+        Err(error) if error == NEWER_FORMAT => {
+            // Not a network problem: the saved list stays, and the message says what to do.
+            publish_catalog(shared);
+            fail(shared, None, error);
+            false
         }
         Err(_) => {
             notify(shared, Event::Offline);
@@ -896,6 +935,8 @@ fn install(
     if has_previous {
         let _ = fs::remove_file(old_path);
     }
+    #[cfg(target_os = "linux")]
+    platform::clear_unpacked(&app_dir, false);
     if let Ok(mut records) = shared.records.lock() {
         *records = current;
     }
@@ -1369,6 +1410,8 @@ fn remove(shared: &Shared, id: AppId) {
             }
         }
         if folder_exists {
+            #[cfg(target_os = "linux")]
+            platform::clear_unpacked(&folder, true);
             let _ = fs::remove_dir(&folder);
         }
         if let Ok(mut state) = shared.records.lock() {
@@ -1390,12 +1433,27 @@ fn remove(shared: &Shared, id: AppId) {
 }
 
 fn open(shared: &Shared, id: AppId) {
+    // Ends when the window was told that the app is open. An error of the app comes after that.
+    #[cfg(target_os = "linux")]
+    let (_opened, wait) = mpsc::channel::<()>();
     let result = (|| {
         if !id.is_valid() {
             return Err("The app id is invalid; refresh the catalog and try again".to_owned());
         }
         if let Some(record) = shared.store.read()?.get(&id.0).cloned() {
             let path = shared.store.checked_app_file(&id, &record.file)?;
+            if fs::symlink_metadata(&path).is_err() {
+                return Err(
+                    "The app's file is missing; remove the app and install it again".into(),
+                );
+            }
+            #[cfg(target_os = "linux")]
+            {
+                let fuse = platform::fuse_available();
+                let stopped = report_early_stop(shared, &id, &path, fuse, wait);
+                return platform::open_managed(&path, fuse, stopped);
+            }
+            #[cfg(not(target_os = "linux"))]
             return platform::open_managed(&path);
         }
         let catalog = shared
@@ -1423,6 +1481,33 @@ fn open(shared: &Shared, id: AppId) {
             }
         }
         Err(e) => fail(shared, Some(id), e),
+    }
+}
+
+/// The message for an app that ends with an error right after its start.
+#[cfg(target_os = "linux")]
+fn report_early_stop(
+    shared: &Shared,
+    id: &AppId,
+    path: &Path,
+    fuse: bool,
+    opened: mpsc::Receiver<()>,
+) -> impl FnOnce() + Send + 'static {
+    let events = shared.events.clone();
+    let wake = shared.wake.clone();
+    let id = id.clone();
+    // The command is last, with no full stop, so that it can be copied as it is.
+    let message = format!(
+        "The app ended with an error right after its start. If you did not close it, run this in a terminal to see why: {}",
+        platform::terminal_command(path, fuse)
+    );
+    move || {
+        let _ = opened.recv();
+        let _ = events.send(Event::Failed {
+            app: Some(id),
+            message,
+        });
+        wake();
     }
 }
 

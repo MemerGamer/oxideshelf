@@ -171,7 +171,7 @@ fn rule_01_catalog_schema_and_bad_refresh_do_not_replace_good_cache() {
     let (origin, server) = serve(http_response(
         "200 OK",
         "Content-Type: application/json\r\n",
-        br#"{"schema_version":88}"#,
+        br#"{"schema_version":1}"#,
     ));
     let h = harness(Some(origin));
     let cache = h.shared.cache_home.join("oxideshelf/catalog.json");
@@ -588,25 +588,311 @@ fn rule_08_repository_or_signature_change_and_older_release_are_refused() {
 #[test]
 fn rule_09_open_uses_a_direct_program_and_cleans_appimage_environment() {
     let mut cmd = ProcessCommand::new("/tmp/fake app.AppImage");
-    platform::configure_appimage_env(&mut cmd, false);
+    platform::configure_appimage_env(&mut cmd);
     assert_eq!(cmd.get_program(), "/tmp/fake app.AppImage");
     assert!(cmd.get_args().next().is_none());
     let envs = cmd.get_envs().collect::<BTreeMap<_, _>>();
     assert_eq!(envs[std::ffi::OsStr::new("APPIMAGE")], None);
     assert_eq!(envs[std::ffi::OsStr::new("APPDIR")], None);
-    assert_eq!(
-        envs[std::ffi::OsStr::new("APPIMAGE_EXTRACT_AND_RUN")],
-        Some(std::ffi::OsStr::new("1"))
+    assert_eq!(envs[std::ffi::OsStr::new("APPIMAGE_EXTRACT_AND_RUN")], None);
+}
+
+/// Installs a script as the sample app and opens it.
+fn open_script(h: &Harness, script: &str) -> PathBuf {
+    let (id, path) = seed_previous(h);
+    fs::write(&path, script).unwrap();
+    crate::store::set_mode(&path, 0o755).unwrap();
+    open(&h.shared, id);
+    path
+}
+fn failure_within(h: &Harness, wait: Duration) -> Option<String> {
+    let started = Instant::now();
+    while let Some(left) = wait.checked_sub(started.elapsed()) {
+        match h.events.recv_timeout(left) {
+            Ok(Event::Failed { message, .. }) => return Some(message),
+            Ok(_) => {}
+            Err(_) => break,
+        }
+    }
+    None
+}
+
+#[test]
+fn an_app_that_stops_with_an_error_right_after_it_started_is_reported() {
+    let h = harness(None);
+    let path = open_script(&h, "#!/bin/sh\nexit 127\n");
+    let message = failure_within(&h, Duration::from_secs(5)).expect("a message");
+    assert!(message.contains("ended with an error"), "{message}");
+    assert!(
+        message.ends_with(&format!("'{}'", path.display())),
+        "{message}"
     );
-    let mut fuse_cmd = ProcessCommand::new("/tmp/fake.AppImage");
-    platform::configure_appimage_env(&mut fuse_cmd, true);
-    assert_eq!(
-        fuse_cmd
-            .get_envs()
-            .filter(|(key, _)| *key == "APPIMAGE_EXTRACT_AND_RUN")
-            .count(),
-        1
+
+    // An app that hands over to a running copy of itself ends without an error.
+    let h = harness(None);
+    open_script(&h, "#!/bin/sh\nexit 0\n");
+    assert_eq!(failure_within(&h, Duration::from_millis(500)), None);
+
+    // Somebody ended the app: directly, or through a script that passes it on.
+    for script in ["#!/bin/sh\nkill -TERM $$\n", "#!/bin/sh\nexit 143\n"] {
+        let h = harness(None);
+        open_script(&h, script);
+        assert_eq!(failure_within(&h, Duration::from_millis(500)), None);
+    }
+}
+
+#[test]
+fn the_message_of_an_app_that_stopped_comes_after_the_state() {
+    let h = harness(None);
+    // The window clears the message on a state. Holding this lock delays the state.
+    let (locked, wait) = mpsc::channel();
+    thread::scope(|scope| {
+        let shared = &h.shared;
+        scope.spawn(move || {
+            let _busy = shared.busy.lock().unwrap();
+            locked.send(()).unwrap();
+            thread::sleep(Duration::from_millis(300));
+        });
+        wait.recv().unwrap();
+        open_script(&h, "#!/bin/sh\nexit 127\n");
+    });
+    thread::sleep(Duration::from_millis(300));
+    let events: Vec<_> = h.events.try_iter().collect();
+    assert!(matches!(events[0], Event::State { .. }), "{events:?}");
+    assert!(matches!(events[1], Event::Failed { .. }), "{events:?}");
+}
+
+#[test]
+fn opening_an_app_whose_file_was_deleted_says_how_to_go_on() {
+    let h = harness(None);
+    let (id, path) = seed_previous(&h);
+    fs::remove_file(path).unwrap();
+    open(&h.shared, id);
+    let message = failure_within(&h, Duration::from_secs(2)).expect("a message");
+    assert!(message.contains("install it again"), "{message}");
+
+    // The same when the whole folder is gone.
+    fs::remove_dir_all(h.shared.store.apps_dir()).unwrap();
+    open(&h.shared, AppId("sample".into()));
+    let message = failure_within(&h, Duration::from_secs(2)).expect("a message");
+    assert!(message.contains("install it again"), "{message}");
+}
+
+/// A program that writes down its `TMPDIR` and unpacks something there, as an AppImage does.
+const UNPACKS: &str = r#"#!/bin/sh
+mkdir -p "$TMPDIR/appimage_extracted_1"
+echo "$APPIMAGE_EXTRACT_AND_RUN $APPIMAGELAUNCHER_DISABLE $TMPDIR" > "$0.env"
+"#;
+
+#[test]
+fn without_fuse_every_start_uses_the_private_folder_of_the_app() {
+    use std::os::unix::fs::PermissionsExt;
+    let h = harness(None);
+    let (_, plain) = seed_previous(&h);
+    // Quotes, spaces and signs that a shell or a menu entry could read in their own way.
+    let folder = plain.with_file_name("it's  a $x`y` %f folder");
+    fs::create_dir(&folder).unwrap();
+    let path = folder.join("app.AppImage");
+    fs::write(&path, UNPACKS).unwrap();
+    crate::store::set_mode(&path, 0o755).unwrap();
+    let unpacked = folder.join("unpacked");
+    let expected = format!("1 1 {}\n", unpacked.display());
+    let seen = || {
+        let file = folder.join("app.AppImage.env");
+        let started = Instant::now();
+        while fs::read_to_string(&file).unwrap_or_default().is_empty() {
+            assert!(started.elapsed() < Duration::from_secs(5), "no start");
+            thread::sleep(Duration::from_millis(5));
+        }
+        let text = fs::read_to_string(&file).unwrap();
+        fs::remove_file(file).unwrap();
+        text
+    };
+
+    platform::open_managed(&path, false, || {}).unwrap();
+    assert_eq!(seen(), expected);
+    let mode = fs::metadata(&unpacked).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o700);
+
+    let command = platform::terminal_command(&path, false);
+    assert!(ProcessCommand::new("sh")
+        .args(["-c", &command])
+        .status()
+        .unwrap()
+        .success());
+    assert_eq!(seen(), expected);
+
+    // Nothing is started when the folder is not the launcher's own.
+    fs::remove_dir_all(&unpacked).unwrap();
+    let elsewhere = h.shared.data_home.join("elsewhere");
+    fs::create_dir(&elsewhere).unwrap();
+    symlink(&elsewhere, &unpacked).unwrap();
+    assert!(platform::open_managed(&path, false, || {}).is_err());
+    assert!(platform::prepare_unpacked_dir(&path).is_err());
+    assert!(!folder.join("app.AppImage.env").exists());
+}
+
+#[test]
+fn unpacked_copies_are_cleared_when_the_app_does_not_run() {
+    let h = harness(None);
+    let (id, path) = seed_previous(&h);
+    let folder = path.parent().unwrap();
+    let unpacked = folder.join("unpacked");
+    let copy = unpacked.join("appimage_extracted_1");
+    let unpack = || {
+        fs::create_dir_all(&copy).unwrap();
+        fs::write(unpacked.join("draft.txt"), b"draft").unwrap();
+    };
+    unpack();
+    tidy_apps(&h.shared);
+    assert!(!copy.exists());
+    assert!(unpacked.join("draft.txt").exists());
+
+    // A file that nobody changed for a long time goes too.
+    let long_ago = std::time::SystemTime::now() - Duration::from_secs(11 * 24 * 60 * 60);
+    File::options()
+        .write(true)
+        .open(unpacked.join("draft.txt"))
+        .unwrap()
+        .set_modified(long_ago)
+        .unwrap();
+    tidy_apps(&h.shared);
+    assert!(!unpacked.exists());
+
+    // The app runs: a program from its unpacked copy, or one that only has the folder for its
+    // temporary files. The copy keeps its name, because on some systems `sleep` is one program
+    // with many commands and picks the command by its name.
+    unpack();
+    fs::copy("/bin/sleep", copy.join("sleep")).unwrap();
+    let from_copy = ProcessCommand::new(copy.join("sleep"));
+    let mut with_folder = ProcessCommand::new("sleep");
+    with_folder.env("TMPDIR", &unpacked);
+    for mut command in [from_copy, with_folder] {
+        let mut app = command.arg("30").spawn().unwrap();
+        tidy_apps(&h.shared);
+        let kept = copy.exists();
+        assert!(app.try_wait().unwrap().is_none(), "{command:?} ended");
+        app.kill().unwrap();
+        app.wait().unwrap();
+        assert!(kept, "{command:?}");
+    }
+    let mut app = ProcessCommand::new(copy.join("sleep"))
+        .arg("30")
+        .spawn()
+        .unwrap();
+    remove(&h.shared, id);
+    let kept = copy.exists();
+    assert!(app.try_wait().unwrap().is_none(), "the app ended");
+    app.kill().unwrap();
+    app.wait().unwrap();
+    assert!(kept);
+    tidy_apps(&h.shared);
+    assert!(!folder.exists());
+
+    let (id, _) = seed_previous(&h);
+    unpack();
+    remove(&h.shared, id);
+    assert!(!folder.exists());
+}
+
+#[test]
+fn a_menu_entry_of_an_earlier_version_is_renewed_and_a_changed_one_stays() {
+    let h = harness(None);
+    let (id, path) = seed_previous(&h);
+    let entry = platform::desktop_path(&h.shared.data_home, &id);
+    fs::create_dir_all(entry.parent().unwrap()).unwrap();
+    let text = |exec: &str| {
+        format!("[Desktop Entry]\nName=My name\nExec={exec}\nIcon=mine\nTerminal=false\n")
+    };
+    let released = format!("env APPIMAGELAUNCHER_DISABLE=1 \"{}\"", path.display());
+    let unpacking = format!(
+        "env APPIMAGELAUNCHER_DISABLE=1 APPIMAGE_EXTRACT_AND_RUN=1 \"{}\"",
+        path.display()
     );
+    let current = |fuse| platform::menu_exec(&path, fuse).unwrap();
+    for old in [&released, &unpacking, &current(false), &current(true)] {
+        for fuse in [false, true] {
+            fs::write(&entry, text(old)).unwrap();
+            platform::renew_menu_entry(&h.shared.data_home, &id, &path, fuse);
+            assert_eq!(fs::read_to_string(&entry).unwrap(), text(&current(fuse)));
+        }
+    }
+    for own in [
+        format!("{released} --verbose"),
+        format!("env FOO=1 \"{}\"", path.display()),
+        "other".to_owned(),
+    ] {
+        fs::write(&entry, text(&own)).unwrap();
+        platform::renew_menu_entry(&h.shared.data_home, &id, &path, false);
+        assert_eq!(fs::read_to_string(&entry).unwrap(), text(&own));
+    }
+    // An entry that the person deleted does not come back.
+    fs::remove_file(&entry).unwrap();
+    tidy_apps(&h.shared);
+    assert!(!entry.exists());
+}
+
+#[test]
+fn a_menu_entry_unpacks_the_app_when_it_cannot_be_mounted() {
+    let temp = tempfile::tempdir().unwrap();
+    let empty = temp.path().join("bin");
+    fs::create_dir(&empty).unwrap();
+    assert!(!platform::has_fusermount(empty.as_os_str()));
+    // A copy that is not setuid root cannot mount for an ordinary account.
+    fs::write(empty.join("fusermount3"), b"#!/bin/sh\n").unwrap();
+    crate::store::set_mode(&empty.join("fusermount3"), 0o755).unwrap();
+    assert!(!platform::has_fusermount(empty.as_os_str()));
+
+    let program = Path::new("/apps/app.AppImage");
+    let without = platform::menu_exec(program, false).unwrap();
+    assert!(
+        without.contains(" APPIMAGE_EXTRACT_AND_RUN=1 \"TMPDIR=/apps/unpacked\" "),
+        "{without}"
+    );
+    let with = platform::menu_exec(program, true).unwrap();
+    assert!(!with.contains("EXTRACT_AND_RUN"), "{with}");
+}
+
+#[test]
+fn a_catalog_in_a_newer_format_is_not_called_offline() {
+    let (origin, server) = serve(http_response(
+        "200 OK",
+        "Content-Type: application/json",
+        br#"{"schema_version":2,"generated_at":"2030-01-01T00:00:00Z","apps":[]}"#,
+    ));
+    let h = harness(Some(origin));
+    let cache = h.shared.cache_home.join("oxideshelf/catalog.json");
+    fs::create_dir_all(cache.parent().unwrap()).unwrap();
+    fs::write(&cache, b"the saved list").unwrap();
+    assert!(!refresh(&h.shared));
+    server.join().unwrap();
+    assert_eq!(fs::read(&cache).unwrap(), b"the saved list");
+    let events: Vec<_> = h.events.try_iter().collect();
+    assert!(
+        !events.iter().any(|e| matches!(e, Event::Offline)),
+        "{events:?}"
+    );
+    assert!(events
+        .iter()
+        .any(|e| matches!(e, Event::Failed { app: None, message } if message.contains("newer"))));
+}
+
+#[test]
+fn a_catalog_that_cannot_be_saved_is_still_shown() {
+    let (origin, server) = serve(http_response(
+        "200 OK",
+        "Content-Type: application/json",
+        &catalog_json_with_apps(
+            "2030-01-02T00:00:00Z",
+            vec![app_entry_json("fresh", "Fresh", b"x")],
+        ),
+    ));
+    let h = harness(Some(origin));
+    fs::remove_dir_all(&h.shared.cache_home).unwrap();
+    fs::write(&h.shared.cache_home, b"no folder").unwrap();
+    assert!(refresh(&h.shared));
+    server.join().unwrap();
+    assert_eq!(h.shared.catalog.lock().unwrap().apps[0].app.id, "fresh");
 }
 
 #[test]
