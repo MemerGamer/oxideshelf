@@ -1087,6 +1087,48 @@ fn a_startup_error_stays_visible_when_the_first_list_arrives() {
 }
 
 #[test]
+fn clicking_a_view_in_the_sidebar_changes_the_list() {
+    let ctx = egui::Context::default();
+    fonts::install_fonts(&ctx);
+    let icons = IconAtlas::default();
+    let mut gallery = ScreenshotGallery::Idle;
+    let mut model = AppModel::new(sample_snapshot(), Some(ThemeMode::Light));
+    let mut seen = std::collections::HashSet::new();
+    for y in (60..560).step_by(8) {
+        let pos = Pos2::new(60.0, y as f32);
+        let button = |pressed| Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        for events in [
+            vec![],
+            vec![Event::PointerMoved(pos)],
+            vec![button(true)],
+            vec![button(false)],
+        ] {
+            let input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(1040.0, 700.0))),
+                events,
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                draw_app(ui, &mut model, &icons, &mut gallery, ThemeMode::Light, None);
+            });
+            out.textures_delta.clear();
+        }
+        seen.insert(format!("{:?}", model.filter));
+        let shown = model.visible_entries.clone();
+        model.rebuild_rows();
+        assert_eq!(shown, model.visible_entries, "{:?}", model.filter);
+    }
+    for view in ["All", "Installed", "Updates"] {
+        assert!(seen.contains(view), "{view} was not clicked: {seen:?}");
+    }
+}
+
+#[test]
 fn clicking_a_card_button_installs_and_clicking_the_card_opens_details() {
     let ctx = egui::Context::default();
     fonts::install_fonts(&ctx);
