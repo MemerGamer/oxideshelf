@@ -23,6 +23,10 @@ egui_system_font_provider = "0.38"
 oxideshelf-catalog = { path = "../catalog" }
 oxideshelf-core = { path = "../core" }
 png = { version = "0.18", default-features = false }
+# Not used in the code. The launcher has no logger, so nobody can read the log messages of the other
+# crates. These features leave them out of the release build, which makes the program smaller.
+log = { version = "0.4", features = ["release_max_level_off"] }
+tracing = { version = "0.1", default-features = false, features = ["release_max_level_off"] }
 
 [target.'cfg(windows)'.build-dependencies]
 embed-resource = "3"

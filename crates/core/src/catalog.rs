@@ -298,7 +298,7 @@ pub(crate) fn validate_asset(
     if !crate::network::release_url(&asset.url, &source.app.repo) {
         return Err("The release address does not match the catalog project; refresh the catalog and try again".into());
     }
-    let re = regex::Regex::new(pattern.ok_or("The catalog has no AppImage filename rule")?)
+    let re = regex_lite::Regex::new(pattern.ok_or("The catalog has no AppImage filename rule")?)
         .map_err(|_| "The catalog AppImage filename rule is invalid")?;
     if !re.is_match(&asset.name) || asset.name.contains(['/', '\\', '\n', '\r']) {
         return Err(

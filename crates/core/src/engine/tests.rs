@@ -379,7 +379,7 @@ fn catalog_skips_an_invalid_entry_and_keeps_valid_entries() {
 
 #[test]
 fn built_in_snapshot_bundles_every_published_icon_for_the_first_frame() {
-    let catalog = Catalog::parse(include_bytes!("../../assets/catalog.json")).unwrap();
+    let catalog = Catalog::parse(&built_in_catalog()).unwrap();
     let temp = tempfile::tempdir().unwrap();
     let icons = media::load_icons(temp.path(), &catalog);
     let expected = catalog.apps.iter().filter(|app| app.icon.is_some()).count();
@@ -399,10 +399,11 @@ fn built_in_snapshot_bundles_every_published_icon_for_the_first_frame() {
 fn the_built_in_catalog_offers_installs_on_every_system() {
     use crate::{catalog::offer_for_system, platform::windows_install, Offer};
     use oxideshelf_catalog::{Arch, System};
-    let bytes = include_bytes!("../../assets/catalog.json");
-    let raw: serde_json::Value = serde_json::from_slice(bytes).unwrap();
+    let bytes = built_in_catalog();
+    assert!(bytes == include_bytes!("../../assets/catalog.json"));
+    let raw: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
     let temp = tempfile::tempdir().unwrap();
-    let catalog = load_startup_catalog(&temp.path().join("catalog.json"), bytes);
+    let catalog = load_startup_catalog(&temp.path().join("catalog.json"), &bytes);
     // Every system shows all apps, with a version.
     assert_eq!(catalog.apps.len(), raw["apps"].as_array().unwrap().len());
     assert!(catalog.apps.iter().all(|app| app.version.is_some()));

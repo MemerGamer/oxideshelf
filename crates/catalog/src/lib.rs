@@ -312,7 +312,7 @@ pub fn validate(a: &App, filename: &str) -> Result<(), String> {
     }
     if a.release_tag
         .as_ref()
-        .is_some_and(|tag| !tag.starts_with('^') || regex::Regex::new(tag).is_err())
+        .is_some_and(|tag| !tag.starts_with('^') || regex_lite::Regex::new(tag).is_err())
     {
         return bad("release_tag regex must compile and start with ^");
     }
@@ -334,7 +334,7 @@ pub fn validate(a: &App, filename: &str) -> Result<(), String> {
                 if i.package.is_some()
                     || !pat.starts_with('^')
                     || !pat.ends_with('$')
-                    || regex::Regex::new(pat).is_err()
+                    || regex_lite::Regex::new(pat).is_err()
                 {
                     return bad(
                         "release asset regex must compile, be anchored, and exclude package",
@@ -358,7 +358,7 @@ pub fn validate(a: &App, filename: &str) -> Result<(), String> {
     for o in &a.other_systems {
         if !o.asset.starts_with('^')
             || !o.asset.ends_with('$')
-            || regex::Regex::new(&o.asset).is_err()
+            || regex_lite::Regex::new(&o.asset).is_err()
         {
             return bad("other_systems asset regex must compile and be anchored");
         }
