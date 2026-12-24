@@ -109,16 +109,19 @@ class Launcher:
         return json.loads(file.read_text(encoding="utf-8"))["apps"].get(app)
 
     def start(self, app):
-        """Opens the app, waits until its process is there, and stops it."""
+        """Opens the app and waits for its process. Returns whether it runs."""
+        folder = self.data / "apps"
         file = self.record(app)["file"]
-        approve(self.data / "apps" / app, self.data / "apps" / file)
+        approve(folder / app, folder / app / file if WINDOWS else folder / file)
         self.run("open", app)
-        until = time.monotonic() + 40
+        until = time.monotonic() + 30
         while not (alive := running(self.data)) and time.monotonic() < until:
             time.sleep(0.5)
+        # Some apps end at once when something is missing on the machine.
+        time.sleep(3)
+        alive = running(self.data)
         print(f"  running: {sorted(pathlib.PureWindowsPath(p).name for p in alive.values())}")
-        assert alive, "the app did not start"
-        stop(self.data)
+        return bool(alive)
 
     def files(self):
         """What is on disk, apart from the lock files."""
@@ -154,8 +157,21 @@ def shortcuts(root):
     return sorted(root.rglob("*.lnk"))
 
 
+def places(folder):
+    """`folder`, and where macOS runs the apps in it from: it runs a downloaded app from a
+    read-only mount with a random name."""
+    if WINDOWS:
+        return [str(folder).lower()]
+    mounts = subprocess.run(["mount"], capture_output=True, text=True).stdout.splitlines()
+    pairs = [line.rpartition(" (")[0].partition(" on ") for line in mounts if "nullfs" in line]
+    return [str(folder).lower()] + [
+        to.lower() for source, _, to in pairs if source.startswith(str(folder))
+    ]
+
+
 def running(folder):
     """The processes whose program is below `folder`: `{pid: program}`."""
+    where = places(folder)
     if WINDOWS:
         command = "Get-Process | Where-Object Path | ForEach-Object { \"$($_.Id) $($_.Path)\" }"
         out = subprocess.run(
@@ -166,7 +182,7 @@ def running(folder):
     found = {}
     for line in out.splitlines():
         pid, _, program = line.strip().partition(" ")
-        if str(folder).lower() in program.lower():
+        if any(place in program.lower() for place in where):
             found[int(pid)] = program.strip()
     return found
 
@@ -229,15 +245,25 @@ def check(engine, app_id):
         assert record["version"] == first["live"]["version"], record
         print(f"  installed {record['version']}: {record['file']}")
         assert WINDOWS == bool(shortcuts(root)), "wrong Start menu entries"
-        launcher.start(app_id)
+        runs = launcher.start(app_id)
 
         if old:
             launcher.catalog(new)
+            if runs:
+                said = launcher.run("update", app_id, fails=True)
+                assert "is open" in said, said
+                stop(launcher.data)
+            else:
+                print("  the old version of the app does not run here")
             launcher.run("update", app_id)
             record = launcher.record(app_id)
             assert record["version"] == new["live"]["version"], record
             print(f"  updated to {record['version']}: {record['file']}")
-            launcher.start(app_id)
+            runs = launcher.start(app_id)
+        assert runs, "the app did not start"
+        said = launcher.run("remove", app_id, fails=True)
+        assert "is open" in said, said
+        stop(launcher.data)
 
         neighbour = launcher.data / "apps" / "not-from-oxideshelf.txt"
         neighbour.write_text("keep me", encoding="utf-8")
