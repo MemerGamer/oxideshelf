@@ -9,7 +9,7 @@ status = "usable"
 status_reason = "Post-1.0 v1.0.2 releases ship tested Linux packages across X11, KDE Plasma, and GNOME without alpha warnings."
 account = "none"
 caveats = [
-  "Covers a subset of PowerToys modules (Color Picker, Text Extractor, Screen Ruler, Awake, FancyZones).",
+  "Covers a subset of PowerToys modules (Color Picker, Text Extractor, Screen Ruler, Awake, FancyZones, PowerRename, Image Resizer).",
 ]
 checked = 2026-12-17
 

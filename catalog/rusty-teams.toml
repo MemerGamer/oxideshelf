@@ -17,6 +17,7 @@ caveats = [
 checked = 2026-12-17
 
 [verify]
+checksums = "SHA256SUMS"
 signature = "other"
 signature_note = "Ed25519 .sig covers the standalone linux-amd64 binary against RELEASE_PUBLIC_KEY; release workflow also requests GitHub build provenance attestations."
 

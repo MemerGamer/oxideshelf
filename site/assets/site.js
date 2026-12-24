@@ -78,8 +78,8 @@ if (search && catButtons.length && catalog && flatResults && count && nothing) {
   }
 
   function filterCards(syncUrl = true) {
-    const term = search.value.trim().toLowerCase();
-    const filtering = Boolean(term || selectedCategory || selectedSystem || selectedPackage);
+    const terms = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const filtering = Boolean(terms.length || selectedCategory || selectedSystem || selectedPackage);
 
     if (syncUrl) {
       writeQueryParams();
@@ -102,7 +102,8 @@ if (search && catButtons.length && catalog && flatResults && count && nothing) {
     const matched = homes
       .filter(({ card, systems, packages }) => {
         const hay = (card.dataset.search || card.textContent || '').toLowerCase();
-        const matchesText = !term || hay.includes(term);
+        // Every word has to be there, in any order, as in the launcher.
+        const matchesText = terms.every(term => hay.includes(term));
         const matchesCat = !selectedCategory || card.dataset.category === selectedCategory;
         const matchesSys = !selectedSystem || systems.includes(selectedSystem);
         const matchesPkg = !selectedPackage || packages.includes(selectedPackage);
