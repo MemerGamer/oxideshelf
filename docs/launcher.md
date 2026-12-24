@@ -200,6 +200,7 @@ Unsigned test builds for Apple silicon (`aarch64-apple-darwin`), Intel Mac (`x86
 - These test builds are unsigned and not notarised.
 - On macOS, unzip the archive, open `Oxideshelf.app`, and when Gatekeeper blocks it, go to **System Settings → Privacy & Security → Open Anyway**.
 - On Windows, unzip the archive, run `oxideshelf.exe`, and in Microsoft Defender SmartScreen choose **More info → Run anyway**.
+- If the window cannot open on Windows, a message says why. The launcher needs OpenGL 2.0 or newer, which comes with the graphics driver.
 - On macOS they install, open, update and remove `.app` folders from `.dmg` and `.zip` files as described above. On Windows they install, open, update and remove portable apps (see "Windows"). This has been tested in CI only, not yet on a real Windows PC.
 
 ## Windows

@@ -45,6 +45,21 @@ pub struct LayoutReport {
     pub update_all_rect: Option<Rect>,
 }
 
+/// What the system does the first time a downloaded app is opened.
+const FIRST_OPEN_NOTE: Option<&str> = if cfg!(target_os = "macos") {
+    Some(
+        "macOS asks before it opens a downloaded app for the first time. It blocks an app that is \
+         not notarised by Apple; Oxideshelf then shows how to allow it.",
+    )
+} else if cfg!(windows) {
+    Some(
+        "Windows may show \"Windows protected your PC\" the first time, because many small projects \
+         do not sign their apps. If you trust the project, choose More info, then Run anyway.",
+    )
+} else {
+    None
+};
+
 pub fn active_theme(ctx: &egui::Context, model: &AppModel) -> ThemeMode {
     if let Some(mode) = model.theme_override {
         return mode;
@@ -2601,6 +2616,13 @@ fn draw_details(
                     .font(FontId::new(12.5, FontFamily::Proportional))
                     .color(p.ink),
             );
+            if let (Offer::Managed { .. }, Some(note)) = (&item.entry.offer, FIRST_OPEN_NOTE) {
+                ui.label(
+                    RichText::new(note)
+                        .font(FontId::new(12.5, FontFamily::Proportional))
+                        .color(p.ink),
+                );
+            }
             if let Some(cs) = &app.verify.checksums {
                 ui.label(
                     RichText::new(format!("Release checksums: {cs}"))
