@@ -16,10 +16,9 @@ const UNPACKING: &str = ".unpacking";
 const PREVIOUS: &str = ".previous";
 const REMOVING: &str = ".removing";
 const DOWNLOAD: &str = ".download.part";
-const RETRIES: u32 = 3;
+/// How often to try while another process holds a file, with a pause after each try.
+const TRIES: u32 = 12;
 const PAUSE: Duration = Duration::from_millis(150);
-/// How often to look at a file that another process holds, with a pause after each look.
-const LOOKS: u32 = 10;
 const MAX_PROBES: usize = 4000;
 
 /// The checked download that becomes the app.
@@ -89,7 +88,7 @@ fn rename_retry(host: &dyn Host, from: &Path, to: &Path) -> io::Result<()> {
     loop {
         match host.rename(from, to) {
             Ok(()) => return Ok(()),
-            Err(error) if is_in_use(&error) && attempt < RETRIES => {
+            Err(error) if is_in_use(&error) && attempt < TRIES => {
                 attempt += 1;
                 thread::sleep(PAUSE);
             }
@@ -101,11 +100,11 @@ fn rename_retry(host: &dyn Host, from: &Path, to: &Path) -> io::Result<()> {
 /// Whether a program of the app in `root` is running. An app that was just closed, or a virus
 /// scanner, can hold a file for a moment longer, so this looks again before it says yes.
 pub(crate) fn in_use(host: &dyn Host, root: &Path) -> bool {
-    for look in 1..=LOOKS {
+    for attempt in 1..=TRIES {
         if host.locked_file(root).is_none() {
             return false;
         }
-        if look < LOOKS {
+        if attempt < TRIES {
             thread::sleep(PAUSE);
         }
     }
