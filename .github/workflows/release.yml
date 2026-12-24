@@ -78,6 +78,11 @@ jobs:
           ldd target/release/oxideshelf
           python3 packaging/licenses.py THIRD-PARTY-LICENSES.txt
 
+      - name: Check size and start time
+        run: |
+          xvfb-run -a -s "-screen 0 1280x800x24" \
+            env -u WAYLAND_DISPLAY python3 .github/check_build.py target/release/oxideshelf
+
       - name: Package tarball
         run: |
           VERSION="${{ steps.version.outputs.version }}"
