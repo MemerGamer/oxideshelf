@@ -456,6 +456,32 @@ fn every_unpacked_file_carries_the_internet_mark_and_the_start_menu_points_to_th
 }
 
 #[test]
+fn a_renamed_app_keeps_one_start_menu_entry() {
+    let world = World::new();
+    let host = TestHost::default();
+    let install = |number: u32, name: &str| {
+        let shared = world.shared(&Release::exe(number, format!("MZ {number}").as_bytes()));
+        shared.catalog.lock().unwrap().apps[0].app.name = name.into();
+        install_with(
+            &host,
+            &shared,
+            &sample(),
+            &AtomicBool::new(false),
+            number > 1,
+            &network::download_agent(),
+        )
+        .unwrap();
+        host.menu().into_keys().collect::<Vec<_>>()
+    };
+    assert_eq!(install(1, "Sample Client"), ["Sample Client (sample).lnk"]);
+    assert_eq!(install(2, "SAMPLE client"), ["SAMPLE client (sample).lnk"]);
+    assert_eq!(install(3, "SAMPLE client?"), ["SAMPLE client (sample).lnk"]);
+    assert_eq!(install(4, "Sample"), ["Sample.lnk"]);
+    world.remove(&host).unwrap();
+    assert!(host.menu().is_empty());
+}
+
+#[test]
 fn a_single_exe_is_installed_under_the_id_and_removed() {
     let world = World::new();
     let host = TestHost::default();

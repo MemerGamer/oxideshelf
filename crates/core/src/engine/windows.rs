@@ -15,7 +15,8 @@ use crate::{
         self,
         windows_install::{
             begin_remove, discard_staged, in_use, in_use_message, managed_release, program_path,
-            save_removed, stage, swap_in, zone_identifier, Download, Host, PackageKind, CURRENT,
+            save_removed, shortcut_file_name, stage, swap_in, zone_identifier, Download, Host,
+            PackageKind, CURRENT,
         },
     },
     store::{self, InstalledRecord},
@@ -212,9 +213,14 @@ fn activate(
     if let Some(old_name) = old
         .as_ref()
         .and_then(|old| old.name.as_deref())
-        .filter(|old_name| old_name != name)
+        .filter(|old_name| {
+            let file = |name: &str| shortcut_file_name(name, &id.0).to_lowercase();
+            file(old_name) != file(name)
+        })
     {
-        // The catalog renamed the app: the entry of the old name is left over.
+        // The catalog renamed the app: the entry of the old name is left over. Two names can give
+        // the same file, for example when only upper and lower case differ. That one is the new
+        // entry and stays.
         let _ = host.remove_menu_entry(&id.0, old_name);
     }
     if let Ok(mut state) = shared.records.lock() {
