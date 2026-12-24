@@ -24,6 +24,11 @@
     <binary>oxideshelf</binary>
   </provides>
   <releases>
+    <release version="0.3.0" date="2026-12-24">
+      <description>
+        <p>The launcher says why an app did not open, keeps app files that are newer than the catalog, and finishes interrupted installs and updates. On a computer without FUSE, apps unpack into the launcher's own folder. If you share such a computer with other people, update to this version.</p>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-18">
       <description>
         <p>The launcher tells you when a new version of itself is out and how to get it.</p>
