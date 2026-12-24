@@ -1,12 +1,14 @@
 name: Real apps
 
 # Installs, starts, updates and removes a few small listed apps with the launcher's own code, in a
-# temporary folder.
+# temporary folder. The releases are not ours, and a broken one must not turn an ordinary pull
+# request red, so this runs on a schedule and by hand.
 on:
+  schedule:
+    - cron: '23 4 * * 1'
   workflow_dispatch:
   pull_request:
     paths:
-      - 'crates/core/**'
       - '.github/real_app.py'
       - '.github/workflows/real-apps.yml'
 
@@ -29,6 +31,8 @@ jobs:
           - {os: windows-11-arm, apps: oh-snap}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: stable

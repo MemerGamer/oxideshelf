@@ -30,14 +30,16 @@ import urllib.request
 WINDOWS = os.name == "nt"
 SYSTEM = "windows" if WINDOWS else "macos"
 FOLDER = "Oxideshelf" if WINDOWS else "oxideshelf"
+# For the GitHub API only. The variables of the CI job are not passed on to the apps.
+TOKEN = os.environ.pop("GITHUB_TOKEN", None)
+PRIVATE = ("GITHUB_", "ACTIONS_", "RUNNER_", "GH_")
 CATALOG = pathlib.Path(__file__).resolve().parent.parent / "catalog"
 
 
 def releases(repo):
     request = urllib.request.Request(f"https://api.github.com/repos/{repo}/releases?per_page=20")
-    token = os.environ.get("GITHUB_TOKEN")
-    if token:
-        request.add_header("Authorization", f"Bearer {token}")
+    if TOKEN:
+        request.add_header("Authorization", f"Bearer {TOKEN}")
     with urllib.request.urlopen(request, timeout=60) as answer:
         found = json.load(answer)
     return [r for r in found if not r["draft"] and not r["prerelease"]]
@@ -91,7 +93,8 @@ class Launcher:
         (self.cache / "catalog.json").write_text(json.dumps(value), encoding="utf-8")
 
     def run(self, action, app, fails=False):
-        env = dict(os.environ, TMPDIR=str(self.root), TMP=str(self.root), TEMP=str(self.root))
+        env = {k: v for k, v in os.environ.items() if not k.upper().startswith(PRIVATE)}
+        env.update(TMPDIR=str(self.root), TMP=str(self.root), TEMP=str(self.root))
         started = time.monotonic()
         done = subprocess.run(
             [self.engine, action, app], env=env, capture_output=True, text=True, timeout=900
