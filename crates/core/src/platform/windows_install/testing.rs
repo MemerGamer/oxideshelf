@@ -11,6 +11,8 @@ use std::{
 #[derive(Default)]
 struct State {
     probe_locked: bool,
+    /// The number of looks that still find a held file.
+    locked_looks: u32,
     refused: Vec<String>,
     fail_marks: bool,
     fail_menu: bool,
@@ -28,6 +30,9 @@ impl TestHost {
         self.state.lock().unwrap()
     }
     /// Pretend that a running program holds a file of every installed app.
+    pub(crate) fn unlock_after(&self, looks: u32) {
+        self.state().locked_looks = looks;
+    }
     pub(crate) fn set_probe_locked(&self, locked: bool) {
         self.state().probe_locked = locked;
     }
@@ -74,7 +79,10 @@ impl Host for TestHost {
         fs::rename(from, to)
     }
     fn locked_file(&self, root: &Path) -> Option<PathBuf> {
-        self.state().probe_locked.then(|| root.join("locked.exe"))
+        let mut state = self.state();
+        let held = state.probe_locked || state.locked_looks > 0;
+        state.locked_looks = state.locked_looks.saturating_sub(1);
+        held.then(|| root.join("locked.exe"))
     }
     fn write_menu_entry(&self, id: &str, name: &str, program: &Path) -> Result<(), String> {
         let mut state = self.state();
@@ -95,4 +103,13 @@ impl Host for TestHost {
         state.menu.remove(&shortcut_file_name(name, id));
         Ok(())
     }
+}
+
+/// A file name that the file system accepts and that is not valid text.
+#[cfg(any(target_os = "linux", windows))]
+pub(crate) fn bad_file_name() -> std::ffi::OsString {
+    #[cfg(windows)]
+    return std::os::windows::ffi::OsStringExt::from_wide(&[0x62, 0xD800, 0x64]);
+    #[cfg(not(windows))]
+    return std::os::unix::ffi::OsStringExt::from_vec(b"bad\xff".to_vec());
 }
