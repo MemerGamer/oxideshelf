@@ -1,0 +1,43 @@
+name: Real apps
+
+# Installs, starts, updates and removes a few small listed apps with the launcher's own code, in a
+# temporary folder.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'crates/core/**'
+      - '.github/real_app.py'
+      - '.github/workflows/real-apps.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  real-apps:
+    name: Real apps (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel, windows-latest, windows-11-arm]
+        include:
+          - {os: macos-latest, apps: oh-snap drivecraft}
+          - {os: macos-15-intel, apps: oh-snap}
+          - {os: windows-latest, apps: oh-snap rusty-teams}
+          - {os: windows-11-arm, apps: oh-snap}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+      - run: cargo build --locked -p oxideshelf-core --example engine
+      - name: Install, start, update and remove
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          ENGINE=target/debug/examples/engine
+          if [ -f "$ENGINE.exe" ]; then ENGINE="$ENGINE.exe"; fi
+          python .github/real_app.py "$ENGINE" ${{ matrix.apps }}
