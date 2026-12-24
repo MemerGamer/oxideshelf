@@ -5,6 +5,9 @@ on:
   pull_request:
     paths:
       - '.github/workflows/test-builds.yml'
+      - '.github/check_build.py'
+      - 'crates/app/**'
+      - 'Cargo.lock'
 
 permissions:
   contents: read
@@ -95,6 +98,11 @@ jobs:
           ' "${VERSION}" "$BUNDLE/Contents/Info.plist"
           plutil -lint "$BUNDLE/Contents/Info.plist"
 
+          # A seal without an identity. The build stays unsigned for Gatekeeper, but without the
+          # seal macOS calls a downloaded copy damaged and offers no way to open it.
+          codesign --force --sign - "$BUNDLE"
+          codesign --verify --deep --strict "$BUNDLE"
+
           ditto -c -k --keepParent "$BUNDLE" "dist/${ZIP_NAME}"
           (cd dist && shasum -a 256 "${ZIP_NAME}" > SHA256SUMS)
           ls -lh dist/
@@ -113,15 +121,8 @@ jobs:
           APP_BIN="verify/Oxideshelf.app/Contents/MacOS/oxideshelf"
           "$APP_BIN" --help
           "$APP_BIN" --version
-          python3 -c '
-          import subprocess, sys
-          res = subprocess.run([sys.argv[1], "--bench-startup"], timeout=30, capture_output=True, text=True)
-          print(res.stdout, end="")
-          if res.stderr:
-              print(res.stderr, end="", file=sys.stderr)
-          assert res.returncode == 0, f"--bench-startup failed with {res.returncode}"
-          assert "startup_ms=" in res.stdout, "missing startup_ms output"
-          ' "$APP_BIN"
+          codesign --verify --deep --strict verify/Oxideshelf.app
+          python3 .github/check_build.py "$APP_BIN"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -131,8 +132,16 @@ jobs:
           if-no-files-found: error
 
   windows:
-    name: Windows (x86_64-pc-windows-msvc)
-    runs-on: windows-latest
+    name: Windows (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-pc-windows-msvc
+            runner: windows-latest
+          - target: aarch64-pc-windows-msvc
+            runner: windows-11-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -150,20 +159,20 @@ jobs:
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: stable
-          targets: x86_64-pc-windows-msvc
+          targets: ${{ matrix.target }}
 
       - name: Build release binary
         shell: bash
         run: |
-          cargo build --locked --release -p oxideshelf --target x86_64-pc-windows-msvc
-          ls -lh target/x86_64-pc-windows-msvc/release/oxideshelf.exe
+          cargo build --locked --release -p oxideshelf --target "${{ matrix.target }}"
+          ls -lh "target/${{ matrix.target }}/release/oxideshelf.exe"
 
       - name: Verify Windows GUI subsystem
         shell: bash
         run: |
           python3 -c '
           import pathlib, struct
-          data = pathlib.Path("target/x86_64-pc-windows-msvc/release/oxideshelf.exe").read_bytes()
+          data = pathlib.Path("target/${{ matrix.target }}/release/oxideshelf.exe").read_bytes()
           pe_offset = struct.unpack_from("<I", data, 0x3C)[0]
           assert data[pe_offset:pe_offset + 4] == b"PE\x00\x00", "not a PE binary"
           opt_offset = pe_offset + 24
@@ -178,7 +187,7 @@ jobs:
         shell: bash
         run: |
           VERSION="${{ steps.version.outputs.version }}"
-          TARGET="x86_64-pc-windows-msvc"
+          TARGET="${{ matrix.target }}"
           ZIP_NAME="oxideshelf-${VERSION}-${TARGET}.zip"
           python3 packaging/licenses.py THIRD-PARTY-LICENSES.txt --target "$TARGET"
           rm -rf stage dist
@@ -203,7 +212,7 @@ jobs:
         shell: bash
         run: |
           VERSION="${{ steps.version.outputs.version }}"
-          TARGET="x86_64-pc-windows-msvc"
+          TARGET="${{ matrix.target }}"
           ZIP_NAME="oxideshelf-${VERSION}-${TARGET}.zip"
           rm -rf verify
           mkdir -p verify
@@ -219,20 +228,29 @@ jobs:
           assert "Oxideshelf" in help_out.stdout, "missing expected --help output"
           ver_out = subprocess.run([exe, "--version"], timeout=15, capture_output=True, text=True, check=True)
           print(ver_out.stdout, end="")
-          try:
-              bench = subprocess.run([exe, "--bench-startup"], timeout=30, capture_output=True, text=True)
-              print(f"bench_exit={bench.returncode}")
-              if bench.stdout:
-                  print(bench.stdout, end="")
-              if bench.stderr:
-                  print(bench.stderr, end="")
-          except subprocess.TimeoutExpired:
-              print("bench-startup timed out on Windows runner")
           ' "dist/${ZIP_NAME}"
+
+      # The runner has no graphics driver. Mesa draws in software; it is not part of the build.
+      - name: Get a software OpenGL
+        if: matrix.target == 'x86_64-pc-windows-msvc'
+        shell: bash
+        env:
+          MESA: 26.3.2
+          SHA256: c84f03ab5732298821e9d72c9d459f5301a1f1a98ce9a195f0e5fabfc8056d08
+        run: |
+          curl -sSfL -o mesa.7z "https://github.com/pal1000/mesa-dist-win/releases/download/${MESA}/mesa3d-${MESA}-release-msvc.7z"
+          echo "${SHA256}  mesa.7z" | sha256sum -c -
+          7z e -y -overify mesa.7z x64/opengl32.dll x64/libgallium_wgl.dll
+
+      - name: Check size and start time
+        shell: bash
+        env:
+          GALLIUM_DRIVER: llvmpipe
+        run: python .github/check_build.py verify/oxideshelf.exe ${{ matrix.target == 'aarch64-pc-windows-msvc' && '--no-start' || '' }}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: oxideshelf-${{ steps.version.outputs.version }}-x86_64-pc-windows-msvc
+          name: oxideshelf-${{ steps.version.outputs.version }}-${{ matrix.target }}
           path: dist/*
           retention-days: 14
           if-no-files-found: error

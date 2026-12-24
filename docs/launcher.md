@@ -195,9 +195,10 @@ The launcher tells the person when a newer Oxideshelf is out. It does nothing mo
 
 ## Test builds for macOS and Windows
 
-Unsigned test builds for Apple silicon (`aarch64-apple-darwin`), Intel Mac (`x86_64-apple-darwin`), and Windows (`x86_64-pc-windows-msvc`) are built by the **Test Builds** workflow in GitHub Actions. You can download them from the workflow run's artifacts while signed in to GitHub (kept for 14 days, with `SHA256SUMS`).
+Unsigned test builds for Apple silicon (`aarch64-apple-darwin`), Intel Mac (`x86_64-apple-darwin`), and Windows (`x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc`) are built by the **Test Builds** workflow in GitHub Actions. You can download them from the workflow run's artifacts while signed in to GitHub (kept for 14 days, with `SHA256SUMS`).
 
-- These test builds are unsigned and not notarised.
+- These test builds are unsigned and not notarised. The macOS app has a seal without an identity (an ad-hoc signature), because macOS calls an app without one damaged.
+- The workflow also runs when a pull request changes the app. It fails when the program is larger than the limit under "Budgets", or when it does not start in five seconds on the CI machine. The start is not measured on ARM64 Windows.
 - On macOS, unzip the archive, open `Oxideshelf.app`, and when Gatekeeper blocks it, go to **System Settings → Privacy & Security → Open Anyway**.
 - On Windows, unzip the archive, run `oxideshelf.exe`, and in Microsoft Defender SmartScreen choose **More info → Run anyway**.
 - If the window cannot open on Windows, a message says why. The launcher needs OpenGL 2.0 or newer, which comes with the graphics driver.
