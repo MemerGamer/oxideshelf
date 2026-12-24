@@ -162,8 +162,7 @@ pub(crate) fn write_desktop(
     let content = format!(
         "[Desktop Entry]\nType=Application\nName={}\nExec=env APPIMAGELAUNCHER_DISABLE=1 {}\nIcon={}\nTerminal=false\nCategories=Utility;\n",
         escape_value(name),
-        // Two rules apply to `Exec`: its own quoting, and then the one of every value.
-        escape_value(&escape_exec(exec_path)),
+        escape_exec(exec_path),
         icon_value
     );
     atomic_write(&path, content.as_bytes(), 0o644)?;
@@ -195,6 +194,7 @@ fn escape_value(value: &str) -> String {
     }
     out
 }
+/// Two rules apply to `Exec`: its own quoting, and then the one of every value.
 fn escape_exec(path: &str) -> String {
     let mut out = String::from("\"");
     for c in path.chars() {
@@ -208,7 +208,7 @@ fn escape_exec(path: &str) -> String {
         }
     }
     out.push('"');
-    out
+    escape_value(&out)
 }
 
 pub(crate) fn remove_desktop(data_home: &Path, id: &AppId) -> Result<(), String> {
