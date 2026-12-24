@@ -75,9 +75,9 @@ pub(crate) fn apps_dir(paths: &Paths) -> PathBuf {
 
 /// The processor of this computer, for the choice of a release file.
 pub(crate) fn host_arch() -> oxideshelf_catalog::Arch {
-    #[cfg(target_os = "windows")]
+    #[cfg(not(target_os = "linux"))]
     {
-        if let Some(arch) = windows::host_arch() {
+        if let Some(arch) = system::host_arch() {
             return arch;
         }
     }

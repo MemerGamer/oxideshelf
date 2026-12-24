@@ -676,6 +676,45 @@ mod mac {
         assert_no_leftovers(&h);
     }
 
+    /// Not a test: the next one starts it as a program inside the app.
+    #[test]
+    #[ignore]
+    fn waits_like_an_open_app() {
+        thread::sleep(Duration::from_secs(60));
+    }
+
+    #[test]
+    fn an_open_app_is_neither_updated_nor_removed() {
+        let h = harness();
+        publish(&h, "v1", "sample-1.0.zip", &app_zip("v1"), None);
+        run_install(&h, false).unwrap();
+        let program = bundles(&h).join(BUNDLE).join("Contents/MacOS/open");
+        fs::copy(std::env::current_exe().unwrap(), &program).unwrap();
+        let name = std::any::type_name_of_val(&waits_like_an_open_app);
+        let mut open = Process::new(&program)
+            .args(["--ignored", "--exact", name.split_once("::").unwrap().1])
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let id = AppId("sample".into());
+        publish(&h, "v2", "sample-2.0.zip", &app_zip("v2"), None);
+        let update = run_install(&h, true).unwrap_err();
+        let removal = remove(&h.shared, &id).unwrap_err();
+        let still_open = open.try_wait().unwrap().is_none();
+        open.kill().unwrap();
+        open.wait().unwrap();
+        assert!(still_open, "the program ended too early");
+        assert!(update.contains("Quit it"), "{update}");
+        assert!(removal.contains("nothing was removed"), "{removal}");
+        assert_eq!(marker(&h), "v1");
+        assert_no_leftovers(&h);
+
+        run_install(&h, true).unwrap();
+        assert_eq!(marker(&h), "v2");
+        remove(&h.shared, &id).unwrap();
+        assert!(!bundles(&h).join(BUNDLE).exists());
+    }
+
     #[test]
     fn a_disk_image_that_cannot_be_opened_fails_at_once_and_leaves_nothing_mounted() {
         let h = harness();
