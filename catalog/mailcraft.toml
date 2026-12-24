@@ -78,12 +78,12 @@ asset = '^mailcraft-[0-9.]+-macos-universal\.dmg$'
 [[other_systems]]
 system = "windows"
 arch = "x86_64"
-asset = '^mailcraft-[0-9.]+-windows-x64\.msi$'
+asset = '^mailcraft-[0-9.]+-windows-x64-portable\.zip$'
 
 [[other_systems]]
 system = "windows"
 arch = "aarch64"
-asset = '^mailcraft-[0-9.]+-windows-arm64\.msi$'
+asset = '^mailcraft-[0-9.]+-windows-arm64-portable\.zip$'
 
 [media]
 commit = "1283a75927b62cad98a3ccdc39b03ed8271251cf"

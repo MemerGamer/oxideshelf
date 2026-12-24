@@ -96,12 +96,12 @@ asset = '^gridcraft-[0-9.]+-macos-universal\.dmg$'
 [[other_systems]]
 system = "windows"
 arch = "x86_64"
-asset = '^gridcraft-[0-9.]+-windows-x64\.msi$'
+asset = '^gridcraft-[0-9.]+-windows-x64-portable\.zip$'
 
 [[other_systems]]
 system = "windows"
 arch = "aarch64"
-asset = '^gridcraft-[0-9.]+-windows-arm64\.msi$'
+asset = '^gridcraft-[0-9.]+-windows-arm64-portable\.zip$'
 
 [media]
 commit = "d7a994a35de978f65b665c9e8f7a1f7e03bbe370"
