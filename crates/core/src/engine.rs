@@ -513,7 +513,7 @@ fn download_size(shared: &Shared, app: &AppId) -> u64 {
             }
             if platform::BUNDLES {
                 let (_, asset, _) =
-                    crate::catalog::find_bundle_asset(source, crate::catalog::native_arch())?;
+                    crate::catalog::find_bundle_asset(source, platform::host_arch())?;
                 return Some(asset.size);
             }
             let (index, _) =
