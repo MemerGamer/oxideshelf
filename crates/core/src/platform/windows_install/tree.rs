@@ -18,6 +18,8 @@ const REMOVING: &str = ".removing";
 const DOWNLOAD: &str = ".download.part";
 const RETRIES: u32 = 3;
 const PAUSE: Duration = Duration::from_millis(150);
+/// How often to look at a file that another process holds, with a pause after each look.
+const LOOKS: u32 = 10;
 const MAX_PROBES: usize = 4000;
 
 /// The checked download that becomes the app.
@@ -94,6 +96,20 @@ fn rename_retry(host: &dyn Host, from: &Path, to: &Path) -> io::Result<()> {
             Err(error) => return Err(error),
         }
     }
+}
+
+/// Whether a program of the app in `root` is running. An app that was just closed, or a virus
+/// scanner, can hold a file for a moment longer, so this looks again before it says yes.
+pub(crate) fn in_use(host: &dyn Host, root: &Path) -> bool {
+    for look in 1..=LOOKS {
+        if host.locked_file(root).is_none() {
+            return false;
+        }
+        if look < LOOKS {
+            thread::sleep(PAUSE);
+        }
+    }
+    true
 }
 
 pub(super) fn is_program_file(path: &Path) -> bool {
@@ -280,7 +296,7 @@ fn swap_inner(app_dir: &Path, host: &dyn Host, name: &str) -> Result<Swapped, St
         if marker_of(&current).is_none() {
             return Err("The app folder was not made by Oxideshelf, or it was changed, so the new version was not put in place".into());
         }
-        if host.locked_file(&current).is_some() {
+        if in_use(host, &current) {
             return Err(in_use_message(
                 name,
                 "the current version is unchanged and still works.",
@@ -373,7 +389,7 @@ pub(crate) fn begin_remove(app_dir: &Path, host: &dyn Host, name: &str) -> Resul
                 .into(),
         );
     }
-    if host.locked_file(&current).is_some() {
+    if in_use(host, &current) {
         return Err(in_use_message(name, "nothing was removed."));
     }
     // An install brings these files back into `current`, so this is an old copy of them.
@@ -775,6 +791,19 @@ mod tests {
         let error = begin_remove(app, &host, "Sample").unwrap_err();
         assert!(error.contains("nothing was removed"), "{error}");
         assert_eq!(names(app), ["current"]);
+    }
+
+    #[test]
+    fn a_program_that_was_just_closed_does_not_stop_a_removal() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path();
+        let host = TestHost::default();
+        install(app, &host, &[("Sample.exe", b"v1")], OLD)
+            .unwrap()
+            .commit();
+        host.unlock_after(2);
+        begin_remove(app, &host, "Sample").unwrap().finish();
+        assert!(names(app).is_empty());
     }
 
     #[test]
