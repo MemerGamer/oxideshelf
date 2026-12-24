@@ -200,6 +200,7 @@ impl Catalog {
                     .clone()
                     .unwrap_or_else(|| "Installed app that is no longer in the catalog.".into()),
                 repo: record.repo.clone(),
+                release_tag: None,
                 homepage: record.homepage.clone(),
                 license: record.license.clone().unwrap_or_default(),
                 status: oxideshelf_catalog::Status::Usable,
@@ -557,7 +558,10 @@ fn parse_app(row: &Value) -> Result<CatalogApp, String> {
             continue;
         }
         let mut choice = choice.clone();
-        keep_only(&mut choice, &["kind", "arch", "asset", "package"]);
+        keep_only(
+            &mut choice,
+            &["kind", "arch", "asset", "package", "installed_as"],
+        );
         let mut fact = fact.clone();
         clean_release_fact(&mut fact);
         kept_choices.push(choice);
@@ -742,7 +746,10 @@ fn clean_catalog(catalog: &mut Value) {
     }
     if let Some(installs) = catalog.get_mut("install").and_then(Value::as_array_mut) {
         for install in installs {
-            keep_only(install, &["kind", "arch", "asset", "package"]);
+            keep_only(
+                install,
+                &["kind", "arch", "asset", "package", "installed_as"],
+            );
         }
     }
     if let Some(systems) = catalog

@@ -2,7 +2,7 @@ use super::spawn_detached;
 #[cfg(test)]
 use crate::store::Store;
 use crate::{catalog::CatalogApp, store::atomic_write, AppId, Paths};
-use oxideshelf_catalog::Category;
+use oxideshelf_catalog::{Category, PackageList};
 use std::{
     env, fs,
     path::{Path, PathBuf},
@@ -52,6 +52,7 @@ fn url_command(url: &str) -> Command {
 pub(crate) struct SystemLocations {
     pub data_home: PathBuf,
     pub pacman_db: PathBuf,
+    pub dpkg_info: PathBuf,
     pub system_applications: PathBuf,
     pub flatpak_roots: Vec<PathBuf>,
 }
@@ -60,6 +61,7 @@ impl SystemLocations {
         Self {
             data_home: data_home.to_owned(),
             pacman_db: PathBuf::from(super::PACMAN_DB),
+            dpkg_info: PathBuf::from("/var/lib/dpkg/info"),
             system_applications: PathBuf::from("/usr/share/applications"),
             flatpak_roots: vec![data_home.join("flatpak"), PathBuf::from("/var/lib/flatpak")],
         }
@@ -91,40 +93,54 @@ fn find_pacman_package(pacman_db: &Path, package: &str) -> Option<(PathBuf, Stri
     None
 }
 
+/// The files of an installed package, as dpkg lists them.
+fn dpkg_files(dpkg_info: &Path, package: &str) -> Option<String> {
+    ["", ":amd64", ":arm64"].iter().find_map(|arch| {
+        read_file_list(&dpkg_info.join(format!("{package}{arch}.list"))).filter(|text| {
+            // A package that was removed keeps a list of its settings in `/etc`.
+            text.lines()
+                .any(|line| line.starts_with("/usr/") || line.starts_with("/opt/"))
+        })
+    })
+}
+
+fn read_file_list(path: &Path) -> Option<String> {
+    let meta = fs::symlink_metadata(path).ok()?;
+    if !meta.file_type().is_file() || meta.len() > 4 * 1024 * 1024 {
+        return None;
+    }
+    fs::read_to_string(path).ok()
+}
+
+/// The version of an app that another program installed, when it is known. Only files are read.
 pub(crate) fn find_external(
     app: &CatalogApp,
     locations: &SystemLocations,
 ) -> Option<Option<String>> {
-    for choice in &app.app.install {
-        match choice.kind {
-            oxideshelf_catalog::InstallKind::Aur => {
-                let Some(package) = choice.package.as_deref() else {
-                    continue;
-                };
-                if let Some((_, version)) = find_pacman_package(&locations.pacman_db, package) {
+    let packages = app.app.install.iter().filter_map(|i| i.installed_package());
+    for (list, name) in packages {
+        match list {
+            PackageList::Pacman => {
+                if let Some((_, version)) = find_pacman_package(&locations.pacman_db, name) {
                     return Some(Some(version));
                 }
             }
-            oxideshelf_catalog::InstallKind::Flathub => {
-                let Some(id) = choice.package.as_deref() else {
-                    continue;
-                };
-                for root in flatpak_roots(locations) {
-                    if root.join("app").join(id).join("current/active").exists()
-                        || root.join("app").join(id).join("current/metadata").exists()
-                    {
+            PackageList::Flatpak => {
+                for root in &locations.flatpak_roots {
+                    let current = root.join("app").join(name).join("current");
+                    if current.join("active").exists() || current.join("metadata").exists() {
                         return Some(None);
                     }
                 }
             }
-            _ => {}
+            PackageList::Dpkg => {
+                if dpkg_files(&locations.dpkg_info, name).is_some() {
+                    return Some(None);
+                }
+            }
         }
     }
     None
-}
-
-fn flatpak_roots(loc: &SystemLocations) -> Vec<PathBuf> {
-    loc.flatpak_roots.clone()
 }
 
 pub(crate) fn desktop_path(data_home: &Path, id: &AppId) -> PathBuf {
@@ -319,37 +335,30 @@ pub(crate) fn external_desktop_path(
     app: &CatalogApp,
     locations: &SystemLocations,
 ) -> Option<PathBuf> {
-    for choice in &app.app.install {
-        let candidate = match choice.kind {
-            oxideshelf_catalog::InstallKind::Flathub => {
-                let id = choice.package.as_deref().unwrap_or_default();
+    let packages = app.app.install.iter().filter_map(|i| i.installed_package());
+    for (list, name) in packages {
+        let candidate = match list {
+            PackageList::Flatpak => locations
+                .flatpak_roots
+                .iter()
+                .map(|root| root.join(format!("exports/share/applications/{name}.desktop")))
+                .find(|path| path.is_file()),
+            PackageList::Pacman => pacman_desktop_path(locations, name).or_else(|| {
                 [
                     locations
                         .data_home
-                        .join(format!("flatpak/exports/share/applications/{id}.desktop")),
-                    PathBuf::from(format!(
-                        "/var/lib/flatpak/exports/share/applications/{id}.desktop"
-                    )),
+                        .join(format!("applications/{name}.desktop")),
+                    locations
+                        .system_applications
+                        .join(format!("{name}.desktop")),
                 ]
                 .into_iter()
                 .find(|path| path.is_file())
-            }
-            oxideshelf_catalog::InstallKind::Aur => {
-                let package = choice.package.as_deref().unwrap_or_default();
-                pacman_desktop_path(locations, package).or_else(|| {
-                    [
-                        locations
-                            .data_home
-                            .join(format!("applications/{package}.desktop")),
-                        locations
-                            .system_applications
-                            .join(format!("{package}.desktop")),
-                    ]
-                    .into_iter()
-                    .find(|path| path.is_file())
-                })
-            }
-            _ => None,
+            }),
+            PackageList::Dpkg => dpkg_files(&locations.dpkg_info, name).and_then(|text| {
+                let files = text.lines().filter_map(|line| line.strip_prefix('/'));
+                packaged_menu_entry(locations, files)
+            }),
         };
         if candidate.is_some() {
             return candidate;
@@ -360,46 +369,29 @@ pub(crate) fn external_desktop_path(
 
 fn pacman_desktop_path(locations: &SystemLocations, package: &str) -> Option<PathBuf> {
     let (pkg_dir, _) = find_pacman_package(&locations.pacman_db, package)?;
-    let files_path = pkg_dir.join("files");
-    let meta = fs::symlink_metadata(&files_path).ok()?;
-    if !meta.file_type().is_file() || meta.len() > 4 * 1024 * 1024 {
-        return None;
-    }
-    let text = fs::read_to_string(&files_path).ok()?;
-    let mut in_files = false;
-    let mut candidates = Vec::new();
-    for line in text.lines() {
-        let trimmed = line.trim();
-        if trimmed == "%FILES%" {
-            in_files = true;
-            continue;
-        }
-        if trimmed.starts_with('%') && trimmed.ends_with('%') {
-            if in_files {
-                break;
-            }
-            continue;
-        }
-        if !in_files {
-            continue;
-        }
-        let Some(filename) = trimmed.strip_prefix("usr/share/applications/") else {
-            continue;
-        };
-        if filename.is_empty()
-            || filename == ".desktop"
-            || !filename.ends_with(".desktop")
-            || filename.contains(['/', '\\'])
-            || filename == "."
-            || filename == ".."
-        {
-            continue;
-        }
-        let path = locations.system_applications.join(filename);
-        if path.is_file() {
-            candidates.push(path);
-        }
-    }
+    let text = read_file_list(&pkg_dir.join("files"))?;
+    let files = text
+        .lines()
+        .map(str::trim)
+        .skip_while(|line| *line != "%FILES%")
+        .skip(1)
+        .take_while(|line| !(line.starts_with('%') && line.ends_with('%')));
+    packaged_menu_entry(locations, files)
+}
+
+/// The menu entry in the file list of a package. The paths start without `/`.
+fn packaged_menu_entry<'a>(
+    locations: &SystemLocations,
+    files: impl Iterator<Item = &'a str>,
+) -> Option<PathBuf> {
+    let mut candidates: Vec<_> = files
+        .filter_map(|file| file.strip_prefix("usr/share/applications/"))
+        .filter(|name| {
+            name.ends_with(".desktop") && *name != ".desktop" && !name.contains(['/', '\\'])
+        })
+        .map(|name| locations.system_applications.join(name))
+        .filter(|path| path.is_file())
+        .collect();
     candidates.sort();
     candidates
         .iter()

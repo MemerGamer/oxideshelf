@@ -1,6 +1,11 @@
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
-use std::{collections::HashSet, fs, path::Path, str::FromStr};
+use std::{
+    collections::{HashMap, HashSet},
+    fs,
+    path::Path,
+    str::FromStr,
+};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -11,6 +16,9 @@ pub struct App {
     pub category: Category,
     pub summary: String,
     pub repo: String,
+    /// Only for a repository that releases several products: the tags of this app's releases.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub release_tag: Option<String>,
     pub homepage: Option<String>,
     pub license: String,
     pub status: Status,
@@ -193,6 +201,31 @@ pub struct Install {
     pub arch: Arch,
     pub asset: Option<String>,
     pub package: Option<String>,
+    /// The name that a package file has after it was installed: the package name, or the id of a
+    /// Flatpak. Not `package`, because launchers up to 0.3.0 refuse that next to `asset`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub installed_as: Option<String>,
+}
+impl Install {
+    /// Where the system lists this app after somebody installed it, and its name there.
+    /// Nothing for an AppImage or a tarball. RPM has no lists that can be read as plain files.
+    pub fn installed_package(&self) -> Option<(PackageList, &str)> {
+        let (list, name) = match self.kind {
+            InstallKind::Aur => (PackageList::Pacman, &self.package),
+            InstallKind::ArchPackage => (PackageList::Pacman, &self.installed_as),
+            InstallKind::Flathub => (PackageList::Flatpak, &self.package),
+            InstallKind::FlatpakBundle => (PackageList::Flatpak, &self.installed_as),
+            InstallKind::Deb => (PackageList::Dpkg, &self.installed_as),
+            InstallKind::Appimage | InstallKind::Rpm | InstallKind::Tarball => return None,
+        };
+        name.as_deref().map(|name| (list, name))
+    }
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PackageList {
+    Dpkg,
+    Flatpak,
+    Pacman,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -277,6 +310,12 @@ pub fn validate(a: &App, filename: &str) -> Result<(), String> {
     {
         return bad("homepage must use https");
     }
+    if a.release_tag
+        .as_ref()
+        .is_some_and(|tag| !tag.starts_with('^') || regex::Regex::new(tag).is_err())
+    {
+        return bad("release_tag regex must compile and start with ^");
+    }
     if a.status_reason.trim().is_empty() {
         return bad("status_reason must explain the status");
     }
@@ -301,6 +340,17 @@ pub fn validate(a: &App, filename: &str) -> Result<(), String> {
                         "release asset regex must compile, be anchored, and exclude package",
                     );
                 }
+            }
+        }
+        if let Some(name) = &i.installed_as {
+            if !matches!(
+                i.kind,
+                InstallKind::Deb | InstallKind::ArchPackage | InstallKind::FlatpakBundle
+            ) {
+                return bad("installed_as is only for deb, arch-package and flatpak-bundle");
+            }
+            if !valid_package_name(name) {
+                return bad("installed_as must be a package name or a Flatpak id");
             }
         }
     }
@@ -363,6 +413,13 @@ pub fn validate(a: &App, filename: &str) -> Result<(), String> {
     }
     Ok(())
 }
+/// The launcher looks for a file or folder with this name.
+fn valid_package_name(name: &str) -> bool {
+    name.starts_with(|c: char| c.is_ascii_alphanumeric())
+        && name
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"._+-".contains(&c))
+}
 pub const MAX_GIF_FRAME: u32 = 2000;
 fn is_gif(path: &str) -> bool {
     Path::new(path)
@@ -401,5 +458,22 @@ pub fn read_dir(dir: &Path) -> Result<Vec<App>, String> {
         }
     }
     v.sort_by_key(|a| a.name.to_lowercase());
+    one_app_per_package(&v)?;
     Ok(v)
+}
+/// Two apps with the same package name can not be told apart on a computer that has one of them.
+pub fn one_app_per_package(apps: &[App]) -> Result<(), String> {
+    let mut owners = HashMap::new();
+    for app in apps {
+        for package in app.install.iter().filter_map(Install::installed_package) {
+            let owner = *owners.entry(package).or_insert(&app.id);
+            if owner != &app.id {
+                return Err(format!(
+                    "{}: the package {} has the same name as the one of {owner}; leave installed_as out of both",
+                    app.id, package.1
+                ));
+            }
+        }
+    }
+    Ok(())
 }

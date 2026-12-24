@@ -86,6 +86,8 @@ pub struct Screenshot {
 pub struct Snapshot {
     pub entries: Vec<Entry>,
     pub generated_at: String,
+    /// The newest release of Oxideshelf, when the catalog names it.
+    pub launcher: Option<LauncherRelease>,
 }
 
 pub struct Entry {
@@ -118,7 +120,7 @@ pub struct ManualChoice {
 
 pub enum AppState {
     NotInstalled,
-    /// `found`: installed another way (a system package or Flatpak). The launcher can open it, but does not change it.
+    /// `found`: installed another way (a DEB, Arch or AUR package or a Flatpak). The launcher can open it, but does not change it.
     Installed { version: Option<String>, found: bool },
     UpdateAvailable { installed: String, available: String },
     Downloading { done: u64, total: u64 },
@@ -130,6 +132,8 @@ pub enum AppState {
 ## Installing
 
 Version 1 manages **AppImage** files for the person's own account. It never asks for root. Apps without an AppImage get a manual choice: the name of the AUR package, the Flatpak command or the release page. Arch packages and the AUR are only shown on a computer with pacman.
+
+On Linux the launcher also finds apps that somebody installed another way. It only reads files: the lists of dpkg, the database of pacman and the folders of Flatpak. It looks for the package name or Flatpak id in the catalog. It does not find RPM packages, because their database is not made of plain files. It does not find tarballs or AppImages that somebody downloaded. An app without a package name in the catalog is not found either. The two MailCraft apps both name their DEB package `mailcraft`, so neither is found from a DEB file.
 
 - App files: `$XDG_DATA_HOME/oxideshelf/apps/<id>/`, with the record of what was installed in `installed.json` beside them.
 - Menu entries: `$XDG_DATA_HOME/applications/oxideshelf-<id>.desktop`, written by the launcher. When the catalog has a checked 96x96 icon for the app, it is saved in the app's folder and used as the menu icon; otherwise the launcher's own icon is used. The launcher does not unpack or run an app to get its icon. The category of the app in the catalog decides its group in the system menu.

@@ -31,6 +31,7 @@ fn sample_app(
         category,
         summary: summary.into(),
         repo: format!("example/{id}"),
+        release_tag: None,
         homepage: Some(format!("https://example.org/{id}")),
         license: "MIT".into(),
         status,
@@ -49,36 +50,42 @@ fn sample_app(
                 arch: Arch::X86_64,
                 asset: Some(format!("^{id}-[0-9.]+\\.AppImage$")),
                 package: None,
+                installed_as: None,
             },
             Install {
                 kind: InstallKind::FlatpakBundle,
                 arch: Arch::X86_64,
                 asset: Some(format!("^{id}-[0-9.]+\\.flatpak$")),
                 package: None,
+                installed_as: None,
             },
             Install {
                 kind: InstallKind::Aur,
                 arch: Arch::Any,
                 asset: None,
                 package: Some(format!("{id}-bin")),
+                installed_as: None,
             },
             Install {
                 kind: InstallKind::Deb,
                 arch: Arch::Aarch64,
                 asset: Some(format!("^{id}-[0-9.]+\\.deb$")),
                 package: None,
+                installed_as: None,
             },
             Install {
                 kind: InstallKind::Rpm,
                 arch: Arch::X86_64,
                 asset: Some(format!("^{id}-[0-9.]+\\.rpm$")),
                 package: None,
+                installed_as: None,
             },
             Install {
                 kind: InstallKind::Tarball,
                 arch: Arch::X86_64,
                 asset: Some(format!("^{id}-[0-9.]+\\.tar\\.gz$")),
                 package: None,
+                installed_as: None,
             },
         ],
         other_systems: vec![
@@ -208,7 +215,7 @@ fn sample_snapshot() -> Snapshot {
                 offer: Offer::Manual {
                     choices: vec![ManualChoice {
                         label: "AUR".into(),
-                        command: Some("yay -S mailcraft-bin".into()),
+                        command: Some("mailcraft-bin".into()),
                         url: "https://aur.archlinux.org/packages/mailcraft-bin".into(),
                     }],
                 },
@@ -346,7 +353,7 @@ fn primary_button_matches_every_app_state() {
     let manual = || Offer::Manual {
         choices: vec![ManualChoice {
             label: "AUR".into(),
-            command: Some("yay -S demo".into()),
+            command: Some("demo".into()),
             url: "https://example.org".into(),
         }],
     };
@@ -848,36 +855,42 @@ fn works_on_orders_linux_formats_and_other_systems() {
             arch: Arch::X86_64,
             asset: Some("^wordcraft\\.tar\\.gz$".into()),
             package: None,
+            installed_as: None,
         },
         Install {
             kind: InstallKind::Rpm,
             arch: Arch::Aarch64,
             asset: Some("^wordcraft\\.rpm$".into()),
             package: None,
+            installed_as: None,
         },
         Install {
             kind: InstallKind::Deb,
             arch: Arch::X86_64,
             asset: Some("^wordcraft\\.deb$".into()),
             package: None,
+            installed_as: None,
         },
         Install {
             kind: InstallKind::Aur,
             arch: Arch::Any,
             asset: None,
             package: Some("wordcraft-bin".into()),
+            installed_as: None,
         },
         Install {
             kind: InstallKind::Flathub,
             arch: Arch::Any,
             asset: None,
             package: Some("org.example.WordCraft".into()),
+            installed_as: None,
         },
         Install {
             kind: InstallKind::Appimage,
             arch: Arch::X86_64,
             asset: Some("^wordcraft\\.AppImage$".into()),
             package: None,
+            installed_as: None,
         },
     ];
     app.other_systems = vec![

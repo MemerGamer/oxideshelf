@@ -1,6 +1,6 @@
 pkgbase = oxideshelf-bin
 	pkgdesc = Desktop launcher for Oxideshelf, a curated catalog of Rust alternatives to Microsoft apps on Linux
-	pkgver = 0.1.0
+	pkgver = 0.3.0
 	pkgrel = 1
 	url = https://github.com/MemerGamer/oxideshelf
 	arch = x86_64
@@ -22,7 +22,7 @@ pkgbase = oxideshelf-bin
 	conflicts = oxideshelf
 	options = !strip
 	options = !debug
-	source = https://github.com/MemerGamer/oxideshelf/releases/download/v0.1.0/oxideshelf-0.1.0-x86_64.tar.gz
-	sha256sums = d493ec0ed451b74f69c4ccfdee00eb0e7eb62d23825686d0ffaf283c35de3322
+	source = https://github.com/MemerGamer/oxideshelf/releases/download/v0.3.0/oxideshelf-0.3.0-x86_64.tar.gz
+	sha256sums = 0dba2c27fbcc49b5e1f7ab3e06499d4aeb440f9c91366d17d5cf0617bc50cb27
 
 pkgname = oxideshelf-bin

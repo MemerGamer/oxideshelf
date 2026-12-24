@@ -20,6 +20,7 @@
 | `catalog.category` | string enum | `office`, `mail`, `notes`, `chat`, `files`, `remote`, `gaming`, `system`, or `dev`. |
 | `catalog.summary` | string | Short plain-language summary. |
 | `catalog.repo` | string | GitHub `owner/name`. |
+| `catalog.release_tag` | string, optional | Regular expression, anchored at its start, for the release tags of this app in a repository that releases several products. Left out for most apps. |
 | `catalog.homepage` | string or null | HTTPS project homepage, if supplied. |
 | `catalog.license` | string | SPDX licence expression. |
 | `catalog.status` | string enum | `usable`, `early`, or `experimental`. |
@@ -35,12 +36,13 @@
 | `install.arch` | string enum | `x86_64`, `aarch64`, or `any`. |
 | `install.asset` | string or null | Anchored regular expression matching a release asset; absent for repository package choices. |
 | `install.package` | string or null | AUR package name or Flathub app ID; absent for release assets. |
+| `install.installed_as` | string, optional | For `deb`, `arch-package` and `flatpak-bundle`: the package name or Flatpak ID that the app has once it is installed. Left out when it is not known, or when two apps have the same one. |
 | `catalog.other_systems` | array of objects | Optional macOS and Windows download entries in catalog order (empty when absent). |
 | `other_systems.system` | string enum | `macos` or `windows`. |
 | `other_systems.arch` | string enum | `universal`, `aarch64`, or `x86_64`. |
 | `other_systems.asset` | string | Anchored regular expression matching a release asset. |
 | `live.stars` | integer or null | Current GitHub star count. |
-| `live.version` | string or null | Latest stable GitHub release tag. |
+| `live.version` | string or null | Tag of the latest stable GitHub release; with `catalog.release_tag`, of the latest one with such a tag. |
 | `live.released` | string or null | RFC 3339 release timestamp. |
 | `live.last_commit` | string or null | RFC 3339 timestamp of the latest commit. |
 | `live.installs` | array | Live facts aligned by index with `catalog.install`. Missing or unavailable facts are `null`. |

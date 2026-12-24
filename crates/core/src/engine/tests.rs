@@ -47,6 +47,7 @@ fn harness(origin: Option<String>) -> Harness {
         locations: SystemLocations {
             data_home,
             pacman_db: temp.path().join("pacman"),
+            dpkg_info: temp.path().join("dpkg/info"),
             system_applications: temp.path().join("usr/share/applications"),
             flatpak_roots: vec![temp.path().join("flatpak")],
         },
@@ -1066,6 +1067,7 @@ fn package_folders_mark_an_external_install_without_touching_it() {
     let locations = SystemLocations {
         data_home: temp.path().join("data"),
         pacman_db: db,
+        dpkg_info: temp.path().join("dpkg/info"),
         system_applications: temp.path().join("usr/share/applications"),
         flatpak_roots: vec![],
     };
@@ -1089,6 +1091,7 @@ fn package_folders_mark_an_external_install_without_touching_it() {
     let locations = SystemLocations {
         data_home: data_home.clone(),
         pacman_db: temp.path().join("empty-db"),
+        dpkg_info: temp.path().join("dpkg/info"),
         system_applications: temp.path().join("usr/share/applications"),
         flatpak_roots: vec![flatpak_root],
     };
@@ -1904,6 +1907,7 @@ fn pacman_external_matching_compares_exact_package_name() {
     let locations = SystemLocations {
         data_home: temp.path().join("data"),
         pacman_db: db.clone(),
+        dpkg_info: temp.path().join("dpkg/info"),
         system_applications: temp.path().join("usr/share/applications"),
         flatpak_roots: vec![],
     };
@@ -1968,6 +1972,7 @@ fn aur_open_reads_desktop_file_from_pacman_files_list() {
     let locations = SystemLocations {
         data_home: temp.path().join("data"),
         pacman_db: db,
+        dpkg_info: temp.path().join("dpkg/info"),
         system_applications: sys_apps,
         flatpak_roots: vec![],
     };
@@ -3111,4 +3116,107 @@ fn removing_an_app_deletes_its_files_even_when_the_record_was_deleted() {
         !events.iter().any(|e| matches!(e, Event::Failed { .. })),
         "{events:?}"
     );
+}
+
+/// The sample app with one install choice, as the catalog on the web names it.
+fn app_listed_as(choice: serde_json::Value) -> CatalogApp {
+    let mut value: serde_json::Value = serde_json::from_slice(&fixture_json()).unwrap();
+    value["apps"][0]["catalog"]["install"] = serde_json::json!([choice]);
+    value["apps"][0]["live"]["installs"] = serde_json::json!([null]);
+    Catalog::parse(&serde_json::to_vec(&value).unwrap())
+        .unwrap()
+        .apps
+        .remove(0)
+}
+
+#[test]
+fn an_app_from_a_deb_file_is_found_and_opened() {
+    let h = harness(None);
+    let locations = &h.shared.locations;
+    let app = app_listed_as(serde_json::json!(
+        {"kind": "deb", "arch": "x86_64", "asset": "^sample\\.deb$", "package": null, "installed_as": "sample-desktop"}
+    ));
+    assert_eq!(platform::find_external(&app, locations), None);
+
+    fs::create_dir_all(&locations.dpkg_info).unwrap();
+    let menu = locations
+        .system_applications
+        .join("org.example.Sample.desktop");
+    fs::create_dir_all(menu.parent().unwrap()).unwrap();
+    fs::write(&menu, "[Desktop Entry]\nName=Sample\n").unwrap();
+    let list =
+        "/.\n/usr\n/usr/bin\n/usr/bin/sample\n/usr/share/applications/org.example.Sample.desktop\n";
+    let other = locations.dpkg_info.join("sample-desktop-data.list");
+    fs::write(other, list).unwrap();
+    assert_eq!(platform::find_external(&app, locations), None);
+
+    // dpkg adds the architecture to the name of some packages.
+    for name in ["sample-desktop.list", "sample-desktop:amd64.list"] {
+        let path = locations.dpkg_info.join(name);
+        fs::write(&path, list).unwrap();
+        assert_eq!(platform::find_external(&app, locations), Some(None));
+        assert_eq!(
+            platform::external_desktop_path(&app, locations),
+            Some(menu.clone())
+        );
+        // Removed, but its settings are still there.
+        fs::write(&path, "/.\n/etc\n/etc/sample.conf\n").unwrap();
+        assert_eq!(platform::find_external(&app, locations), None);
+        fs::remove_file(path).unwrap();
+    }
+}
+
+#[test]
+fn an_app_from_an_arch_package_file_is_found() {
+    let h = harness(None);
+    let app = app_listed_as(serde_json::json!(
+        {"kind": "arch-package", "arch": "x86_64", "asset": "^sample\\.pkg\\.tar\\.zst$", "package": null, "installed_as": "org.example.sample"}
+    ));
+    assert_eq!(platform::find_external(&app, &h.shared.locations), None);
+    let db = &h.shared.locations.pacman_db;
+    fs::create_dir_all(db.join("org.example.sample-1.2-1")).unwrap();
+    assert_eq!(
+        platform::find_external(&app, &h.shared.locations),
+        Some(Some("1.2-1".into()))
+    );
+}
+
+#[test]
+fn an_app_from_a_flatpak_file_is_found_and_opened() {
+    let h = harness(None);
+    let app = app_listed_as(serde_json::json!(
+        {"kind": "flatpak-bundle", "arch": "x86_64", "asset": "^sample\\.flatpak$", "package": null, "installed_as": "org.example.Sample"}
+    ));
+    assert_eq!(platform::find_external(&app, &h.shared.locations), None);
+    let root = &h.shared.locations.flatpak_roots[0];
+    fs::create_dir_all(root.join("app/org.example.Sample/current/active")).unwrap();
+    let menu = root.join("exports/share/applications/org.example.Sample.desktop");
+    fs::create_dir_all(menu.parent().unwrap()).unwrap();
+    fs::write(&menu, "[Desktop Entry]\nName=Sample\n").unwrap();
+    assert_eq!(
+        platform::find_external(&app, &h.shared.locations),
+        Some(None)
+    );
+    assert_eq!(
+        platform::external_desktop_path(&app, &h.shared.locations),
+        Some(menu)
+    );
+}
+
+#[test]
+fn the_launcher_names_itself_without_an_old_version() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let origin = format!("http://{}/", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut request = [0; 2048];
+        let n = stream.read(&mut request).unwrap();
+        stream
+            .write_all(&http_response("200 OK", "Content-Type: text/plain", b""))
+            .unwrap();
+        String::from_utf8_lossy(&request[..n]).to_lowercase()
+    });
+    let _ = network::agent().get(&origin).call();
+    let request = server.join().unwrap();
+    assert!(request.contains("user-agent: oxideshelf\r\n"), "{request}");
 }

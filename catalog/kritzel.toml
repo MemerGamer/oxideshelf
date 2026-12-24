@@ -27,6 +27,7 @@ asset = '^Kritzel-x86_64\.AppImage$'
 kind = "flatpak-bundle"
 arch = "x86_64"
 asset = '^Kritzel-x86_64\.flatpak$'
+installed_as = "io.github.DukeDuneMessiah.Kritzel"
 
 [[install]]
 kind = "tarball"

@@ -66,7 +66,7 @@ A small desktop app for Linux (x86_64). Search by the Microsoft app you know, th
 | ![The launcher in the light theme](docs/images/launcher-details.png) | ![The launcher in the dark theme](docs/images/launcher-dark.png) |
 
 - **No root password.** Apps are installed as AppImages in your home folder.
-- **Checked downloads.** A file is installed only if its SHA-256 matches the one GitHub publishes for it.
+- **Checked downloads.** A file is installed only if its SHA-256 matches the one published with the release.
 - **Honest status.** Known limitations are shown for each app before you install it.
 - **Works offline.** The catalog is built in and refreshed when there is a connection.
 

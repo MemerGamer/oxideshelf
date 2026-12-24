@@ -1,6 +1,6 @@
 use oxideshelf_catalog::{
-    parse, validate, Account, Arch, Category, Install, InstallKind, Media, MediaScreenshot,
-    OtherArch, OtherSystem, Signature, Status, System,
+    one_app_per_package, parse, validate, Account, Arch, Category, Install, InstallKind, Media,
+    MediaScreenshot, OtherArch, OtherSystem, Signature, Status, System,
 };
 use std::path::Path;
 fn sample() -> oxideshelf_catalog::App {
@@ -58,6 +58,7 @@ fn each_validation_has_good_and_bad_case() {
         arch: Arch::Any,
         asset: Some("^x$".into()),
         package: Some("pkg".into()),
+        installed_as: None,
     };
     assert!(validate(&b, "sample").is_err());
     let mut b = a.clone();
@@ -276,5 +277,60 @@ fn validates_optional_other_systems_table() {
         let raw = format!("{base}{bad_toml}");
         std::fs::write(&p, raw).unwrap();
         assert!(parse(&p).is_err(), "accepted {bad_toml}");
+    }
+}
+
+#[test]
+fn installed_as_is_a_plain_name_and_only_for_package_files() {
+    let with = |kind, name: &str| {
+        let mut a = sample();
+        a.install[0].kind = kind;
+        a.install[0].installed_as = Some(name.into());
+        validate(&a, "sample")
+    };
+    for kind in [
+        InstallKind::Deb,
+        InstallKind::ArchPackage,
+        InstallKind::FlatpakBundle,
+    ] {
+        assert_eq!(with(kind, "org.example.Sample-app"), Ok(()));
+        for bad in ["", "../sample", ".sample", "a/b", "a b", "a:amd64"] {
+            assert!(with(kind, bad).is_err(), "{bad}");
+        }
+    }
+    for kind in [
+        InstallKind::Appimage,
+        InstallKind::Rpm,
+        InstallKind::Tarball,
+    ] {
+        assert!(with(kind, "sample").is_err());
+    }
+}
+#[test]
+fn two_apps_can_not_have_the_same_installed_package() {
+    let app = |id: &str, kind, name: &str| {
+        let mut a = sample();
+        a.id = id.into();
+        a.install[0].kind = kind;
+        a.install[0].installed_as = Some(name.into());
+        a.install.push(a.install[0].clone());
+        a
+    };
+    let one = app("one", InstallKind::Deb, "sample");
+    assert_eq!(one_app_per_package(std::slice::from_ref(&one)), Ok(()));
+    let other_list = app("two", InstallKind::ArchPackage, "sample");
+    assert_eq!(one_app_per_package(&[one.clone(), other_list]), Ok(()));
+    let same = app("two", InstallKind::Deb, "sample");
+    let error = one_app_per_package(&[one, same]).unwrap_err();
+    assert!(error.contains("one") && error.contains("two"), "{error}");
+}
+#[test]
+fn release_tag_is_an_anchored_pattern() {
+    let mut a = sample();
+    a.release_tag = Some("^native-v".into());
+    assert_eq!(validate(&a, "sample"), Ok(()));
+    for bad in ["native-v", "^(native"] {
+        a.release_tag = Some(bad.into());
+        assert!(validate(&a, "sample").is_err(), "{bad}");
     }
 }

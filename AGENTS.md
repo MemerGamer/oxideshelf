@@ -26,6 +26,7 @@ replaces = ["Microsoft Word"]      # one or more Microsoft products
 category = "office"                # office | mail | notes | chat | files | remote | gaming | system | dev
 summary = "One plain sentence, under 120 characters."
 repo = "owner/name"                # on GitHub
+# release_tag = '^app-v'           # only when the repository releases several products: the tags of this app
 homepage = "https://example.org"   # optional
 license = "MIT OR Apache-2.0"      # SPDX expression, from the licence files
 status = "usable"                  # usable | early | experimental
@@ -44,12 +45,18 @@ kind = "appimage"                  # appimage | flatpak-bundle | deb | rpm | arc
 arch = "x86_64"                    # x86_64 | aarch64 | any
 asset = '^example-[0-9.]+-linux-x86_64\.AppImage$'  # regex for exactly one file in the latest stable release
 # package = "example-bin"          # instead of asset, for aur and flathub
+# installed_as = "example"         # for deb, arch-package and flatpak-bundle: the package name or Flatpak id in the file
 
 [[other_systems]]                  # optional, one per system and arch
 system = "windows"                 # macos | windows
 arch = "x86_64"                    # universal | aarch64 | x86_64
 asset = '^example-[0-9.]+-windows-x64-portable\.zip$'
 ```
+
+- Read `installed_as` from the package file itself, never from its file name: `Package:` in the `control` file of a `.deb`, `pkgname` in `.PKGINFO` of an Arch package, the app id of a Flatpak. The launcher uses it to find an app that somebody installed from that file.
+- Two apps may not have the same package name. `check` refuses that; leave `installed_as` out of both.
+- Do not add it next to `rpm` or `tarball`. The launcher cannot look those up.
+- Launchers that are already installed read the same catalog, and refuse a whole entry when a field that they know has a new meaning. Give a new thing a new field. CI reads every change with launcher 0.3.0.
 
 For Windows, list the portable `.zip` or single `.exe` when the project has one: the launcher installs only those. For macOS, list the `.dmg` or `.zip` with the app, not a `.tar.gz` or the command-line tool.
 

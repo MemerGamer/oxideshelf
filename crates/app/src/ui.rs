@@ -1951,8 +1951,12 @@ fn draw_empty_state(ui: &mut Ui, model: &mut AppModel, p: &ThemePalette) {
             match model.filter {
                 FilterKind::Installed => (
                     "No installed apps yet".to_owned(),
-                    "Apps installed through Oxideshelf or found on this computer appear here."
-                        .to_owned(),
+                    if cfg!(target_os = "linux") {
+                        "Apps installed through Oxideshelf appear here, and most apps installed as a DEB, Arch, AUR or Flatpak package."
+                    } else {
+                        "Apps installed through Oxideshelf appear here."
+                    }
+                    .to_owned(),
                     true,
                 ),
                 FilterKind::Updates => (
@@ -2422,7 +2426,7 @@ fn draw_details(
                     detail_section_heading(ui, "How to install", p);
                     ui.label(
                         RichText::new(if cfg!(target_os = "linux") {
-                            "No managed AppImage is available for this app. Use one of the options below."
+                            "No managed AppImage is available for this app. Use one of the options below. Oxideshelf does not find apps installed from an RPM package or a tarball."
                         } else {
                             "The launcher cannot install this app on this system. Use one of the options below."
                         })

@@ -23,11 +23,13 @@ signature_note = ""
 kind = "flatpak-bundle"
 arch = "x86_64"
 asset = '^OneNoteViewer-[0-9.]+-linux-x86_64\.flatpak$'
+installed_as = "io.github.emsi.OneNoteViewer"
 
 [[install]]
 kind = "flatpak-bundle"
 arch = "aarch64"
 asset = '^OneNoteViewer-[0-9.]+-linux-aarch64\.flatpak$'
+installed_as = "io.github.emsi.OneNoteViewer"
 
 [[install]]
 kind = "appimage"

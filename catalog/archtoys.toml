@@ -27,6 +27,7 @@ asset = '^Archtoys-[0-9.]+-x86_64\.AppImage$'
 kind = "deb"
 arch = "x86_64"
 asset = '^archtoys_[0-9.]+_amd64\.deb$'
+installed_as = "archtoys"
 
 [[install]]
 kind = "rpm"

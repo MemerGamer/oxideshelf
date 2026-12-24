@@ -32,21 +32,25 @@ asset = '^gridcraft-[0-9.]+-linux-aarch64\.AppImage$'
 kind = "flatpak-bundle"
 arch = "x86_64"
 asset = '^gridcraft-[0-9.]+-linux-x86_64\.flatpak$'
+installed_as = "ai.storyteller.gridcraft"
 
 [[install]]
 kind = "flatpak-bundle"
 arch = "aarch64"
 asset = '^gridcraft-[0-9.]+-linux-aarch64\.flatpak$'
+installed_as = "ai.storyteller.gridcraft"
 
 [[install]]
 kind = "deb"
 arch = "x86_64"
 asset = '^gridcraft-[0-9.]+-linux-x86_64\.deb$'
+installed_as = "gridcraft"
 
 [[install]]
 kind = "deb"
 arch = "aarch64"
 asset = '^gridcraft-[0-9.]+-linux-aarch64\.deb$'
+installed_as = "gridcraft"
 
 [[install]]
 kind = "rpm"
@@ -62,11 +66,13 @@ asset = '^gridcraft-[0-9.]+-linux-aarch64\.rpm$'
 kind = "arch-package"
 arch = "x86_64"
 asset = '^gridcraft-[0-9.]+-linux-x86_64\.pkg\.tar\.zst$'
+installed_as = "ai.storyteller.gridcraft"
 
 [[install]]
 kind = "arch-package"
 arch = "aarch64"
 asset = '^gridcraft-[0-9.]+-linux-aarch64\.pkg\.tar\.zst$'
+installed_as = "ai.storyteller.gridcraft"
 
 [[install]]
 kind = "tarball"

@@ -32,11 +32,13 @@ asset = '^tarahi-[0-9.]+-linux-aarch64\.AppImage$'
 kind = "deb"
 arch = "x86_64"
 asset = '^tarahi-[0-9.]+-linux-x86_64\.deb$'
+installed_as = "tarahi"
 
 [[install]]
 kind = "deb"
 arch = "aarch64"
 asset = '^tarahi-[0-9.]+-linux-aarch64\.deb$'
+installed_as = "tarahi"
 
 [[install]]
 kind = "rpm"
@@ -52,11 +54,13 @@ asset = '^tarahi-[0-9.]+-linux-aarch64\.rpm$'
 kind = "arch-package"
 arch = "x86_64"
 asset = '^tarahi-[0-9.]+-linux-x86_64\.pkg\.tar\.zst$'
+installed_as = "tarahi"
 
 [[install]]
 kind = "arch-package"
 arch = "aarch64"
 asset = '^tarahi-[0-9.]+-linux-aarch64\.pkg\.tar\.zst$'
+installed_as = "tarahi"
 
 [[install]]
 kind = "tarball"

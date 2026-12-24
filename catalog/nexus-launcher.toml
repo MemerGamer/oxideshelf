@@ -4,6 +4,7 @@ replaces = ["Xbox", "Microsoft Store"]
 category = "gaming"
 summary = "Rust and Slint launcher for downloading and running supported Microsoft Store PC games on Linux."
 repo = "domsvoboda/nexus-launcher"
+release_tag = '^native-v'
 license = "MIT"
 status = "early"
 status_reason = "SECURITY.md describes Nexus Launcher as an early compatibility project at v0.6.2 with title-dependent game support."

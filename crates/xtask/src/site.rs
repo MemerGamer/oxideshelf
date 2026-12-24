@@ -192,7 +192,8 @@ fn install_row(a: &App, f: &AppFacts, n: usize, i: &Install) -> String {
                     "https://aur.archlinux.org/packages/{}",
                     urlencoding::encode(pkg)
                 ),
-                format!("yay -S {pkg}"),
+                // Only the name: there are many AUR helpers, and pacman itself has none.
+                pkg.to_owned(),
             ),
             InstallKind::Flathub => (
                 format!("https://flathub.org/apps/{}", urlencoding::encode(pkg)),
@@ -1144,7 +1145,8 @@ mod tests {
         assert!(html.contains("href=\"#install\""));
         assert!(html.contains("<h2>Good to know</h2>"));
         assert!(html.contains("Other ways to install"));
-        assert!(html.contains("yay -S wordcraft-bin"));
+        assert!(html.contains("<code class=\"cmd\">wordcraft-bin</code>"));
+        assert!(!html.contains("yay"));
         assert!(html.contains("<dt>Owner</dt><dd>storytold</dd>"));
     }
 
@@ -1364,6 +1366,26 @@ mod tests {
         );
         assert!(live_other[1].is_null());
         assert!(live_other[2].is_null());
+    }
+
+    /// Launchers up to 0.3.0 read the same file. They drop fields that they do not know, but refuse
+    /// a whole app when a field that they know has a value that they do not allow.
+    #[test]
+    fn the_export_stays_readable_for_launcher_0_3_0() {
+        let apps = read_dir(Path::new("../../catalog")).unwrap();
+        let export = build_catalog_export(&apps, &LiveFacts::default(), &MediaManifest::default());
+        assert_eq!(export["schema_version"], 1);
+        let mut named = 0;
+        for row in export["apps"].as_array().unwrap() {
+            for choice in row["catalog"]["install"].as_array().unwrap() {
+                let kind = choice["kind"].as_str().unwrap();
+                let from_repository = matches!(kind, "aur" | "flathub");
+                assert_eq!(choice["package"].is_string(), from_repository, "{choice}");
+                assert_eq!(choice["asset"].is_string(), !from_repository, "{choice}");
+                named += usize::from(choice["installed_as"].is_string());
+            }
+        }
+        assert!(named > 0);
     }
 
     #[test]

@@ -34,11 +34,13 @@ asset = '^mailcraft-[0-9.]+-linux-aarch64\.AppImage$'
 kind = "flatpak-bundle"
 arch = "x86_64"
 asset = '^mailcraft-[0-9.]+-linux-x86_64\.flatpak$'
+installed_as = "io.github.billsecond.mailcraft"
 
 [[install]]
 kind = "flatpak-bundle"
 arch = "aarch64"
 asset = '^mailcraft-[0-9.]+-linux-aarch64\.flatpak$'
+installed_as = "io.github.billsecond.mailcraft"
 
 [[install]]
 kind = "deb"
