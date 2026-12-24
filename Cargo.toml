@@ -21,7 +21,7 @@ panic = "abort"
 strip = "symbols"
 
 [profile.release.package.oxideshelf]
-opt-level = 3
+opt-level = "s"
 strip = "symbols"
 
 [profile.release.package.egui]
