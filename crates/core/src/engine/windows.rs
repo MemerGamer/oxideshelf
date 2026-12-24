@@ -14,8 +14,8 @@ use crate::{
     platform::{
         self,
         windows_install::{
-            begin_remove, discard_staged, in_use_message, managed_release, program_path, stage,
-            swap_in, zone_identifier, Download, Host, PackageKind, CURRENT,
+            begin_remove, discard_staged, in_use, in_use_message, managed_release, program_path,
+            stage, swap_in, zone_identifier, Download, Host, PackageKind, CURRENT,
         },
     },
     store::{self, InstalledRecord},
@@ -79,7 +79,7 @@ pub(super) fn install_with(
         .ok_or("The catalog has no release tag; refresh the catalog and try again")?;
     let app_dir = shared.store.ensure_app_dir(id)?;
     // A running program stops the swap at the end. Say so before the download, not after it.
-    if host.locked_file(&app_dir.join(CURRENT)).is_some() {
+    if in_use(host, &app_dir.join(CURRENT)) {
         return Err(in_use_message(&name, UNCHANGED));
     }
     let temp_path = app_dir.join(".download.part");
