@@ -102,7 +102,15 @@ Download `SHA256SUMS` from the same release into the same folder, then run:
 sha256sum -c --ignore-missing SHA256SUMS
 ```
 
-If FUSE is not installed, start the AppImage with `--appimage-extract-and-run`.
+If FUSE is not installed, the AppImage has to unpack itself at each start. Give it a folder that only you can open:
+
+```sh
+mkdir -p ~/.cache/oxideshelf-run
+chmod 700 ~/.cache/oxideshelf-run
+TMPDIR=~/.cache/oxideshelf-run ./oxideshelf-*-x86_64.AppImage --appimage-extract-and-run
+```
+
+Without `TMPDIR`, it unpacks into the temporary folder that all accounts on the computer share.
 
 </details>
 
