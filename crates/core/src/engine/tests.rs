@@ -767,19 +767,30 @@ fn unpacked_copies_are_cleared_when_the_app_does_not_run() {
     tidy_apps(&h.shared);
     assert!(!unpacked.exists());
 
-    // The app runs from its unpacked copy.
+    // The app runs: a program from its unpacked copy, or one that only has the folder for its
+    // temporary files.
     unpack();
     fs::copy("/bin/sleep", copy.join("AppRun")).unwrap();
+    let from_copy = ProcessCommand::new(copy.join("AppRun"));
+    let mut with_folder = ProcessCommand::new("sleep");
+    with_folder.env("TMPDIR", &unpacked);
+    for mut command in [from_copy, with_folder] {
+        let mut app = command.arg("30").spawn().unwrap();
+        tidy_apps(&h.shared);
+        let kept = copy.exists();
+        app.kill().unwrap();
+        app.wait().unwrap();
+        assert!(kept, "{command:?}");
+    }
     let mut app = ProcessCommand::new(copy.join("AppRun"))
         .arg("30")
         .spawn()
         .unwrap();
-    tidy_apps(&h.shared);
-    assert!(copy.exists());
-    remove(&h.shared, id.clone());
-    assert!(copy.exists());
+    remove(&h.shared, id);
+    let kept = copy.exists();
     app.kill().unwrap();
     app.wait().unwrap();
+    assert!(kept);
     tidy_apps(&h.shared);
     assert!(!folder.exists());
 

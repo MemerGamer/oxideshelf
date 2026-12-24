@@ -7,7 +7,9 @@ use crate::{
     AppId,
 };
 use std::{
+    ffi::OsStr,
     fs,
+    os::unix::ffi::OsStrExt,
     path::{Path, PathBuf},
     process::Command,
     time::{Duration, SystemTime},
@@ -133,16 +135,26 @@ fn changed_after(path: &Path, limit: SystemTime) -> bool {
             })
 }
 
-/// Whether a program from the app's folder runs. The AppImage waits for the app that it unpacked,
-/// so this also finds an app that is only a script.
+/// Whether something runs from the app's folder, or uses the folder of the unpacked copy as its
+/// `TMPDIR`. Everything that such an app starts has that, also when AppImageLauncher started the
+/// file or the app is only a script.
 fn is_running(app_dir: &Path) -> bool {
     let (Ok(app_dir), Ok(processes)) = (fs::canonicalize(app_dir), fs::read_dir("/proc")) else {
         return true;
     };
-    processes
-        .flatten()
-        .filter_map(|process| fs::read_link(process.path().join("exe")).ok())
-        .any(|program| program.starts_with(&app_dir))
+    let unpacked = app_dir.join(UNPACKED);
+    processes.flatten().any(|process| {
+        let process = process.path();
+        fs::read_link(process.join("exe")).is_ok_and(|program| program.starts_with(&app_dir))
+            || fs::read(process.join("environ")).is_ok_and(|variables| {
+                variables
+                    .split(|byte| *byte == 0)
+                    .filter_map(|variable| variable.strip_prefix(b"TMPDIR="))
+                    .any(|dir| {
+                        fs::canonicalize(OsStr::from_bytes(dir)).is_ok_and(|dir| dir == unpacked)
+                    })
+            })
+    })
 }
 
 /// Writes the start command of a menu entry again when an earlier version of the launcher made it
