@@ -24,6 +24,19 @@
     <binary>oxideshelf</binary>
   </provides>
   <releases>
+    <release version="0.3.1" date="2026-12-24">
+      <description>
+        <p>This version corrects problems of 0.3.0:</p>
+        <ul>
+          <li>All apps, Installed and Updates in the sidebar change the list when you click them.</li>
+          <li>The launcher finds most listed apps that you installed from a DEB, Arch or Flatpak file, and opens them.</li>
+          <li>An update keeps what you changed in the menu entry of an app. New entries are in the fitting group of the system menu.</li>
+          <li>The app list stays when the clock of the computer is behind.</li>
+          <li>The first error after a canceled download is shown, and so is a failure to open an app from a system package.</li>
+          <li>Downloads do not hold up the app list, the icons and the screenshots.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.3.0" date="2026-12-24">
       <description>
         <p>The launcher says why an app did not open, keeps app files that are newer than the catalog, and finishes interrupted installs and updates. On a computer without FUSE, apps unpack into the launcher's own folder. If you share such a computer with other people, update to this version.</p>
