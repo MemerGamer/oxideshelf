@@ -468,8 +468,18 @@ fn set_busy(shared: &Shared, app: &AppId, state: AppState) {
     }
 }
 
+/// Reads the record again. Another launcher can have changed it.
+fn reload_records(shared: &Shared) {
+    if let Ok(records) = shared.store.read() {
+        if let Ok(mut state) = shared.records.lock() {
+            *state = records;
+        }
+    }
+}
+
 /// Ends a file operation and shows the state from the records and the catalog.
 fn clear_busy(shared: &Shared, app: &AppId) {
+    reload_records(shared);
     let state = resting_state(shared, app);
     if let Ok(mut busy) = shared.busy.lock() {
         busy.remove(&app.0);
@@ -660,6 +670,7 @@ fn refresh(shared: &Shared) -> bool {
             .lock()
             .map_err(|_| "The catalog is unavailable")?
             .clone();
+        reload_records(shared);
         let records = shared
             .records
             .lock()
@@ -747,6 +758,15 @@ fn install(
     let app_dir = shared.store.ensure_app_dir(id)?;
     let final_path = app_dir.join("app.AppImage");
     let temp_path = app_dir.join(".download.part");
+    let own_release = check_own_file(shared, id, &source, &asset)?;
+    if updating {
+        set_busy(shared, id, AppState::Checking);
+        if let Some(sha256) = own_release {
+            return record_own_update(shared, id, &source, sha256);
+        }
+        let total = asset.size;
+        set_busy(shared, id, AppState::Downloading { done: 0, total });
+    }
     let expected = download_verified(shared, id, agent, &source, &asset, &temp_path, cancel)?;
     let _temp_cleanup = TempCleanup(temp_path.clone());
     if cancel.load(Ordering::Acquire) {
@@ -777,6 +797,8 @@ fn install(
     let _global_lock = shared.store.acquire_lock_wait()?;
     let mut current = shared.store.read()?;
     check_install_state(&current, id, &source, updating)?;
+    // The app can have replaced its file during the download.
+    check_own_file(shared, id, &source, &asset)?;
     let before_commit = current.clone();
     let old_path = app_dir.join(".previous.part");
     if match fs::symlink_metadata(&old_path) {
@@ -819,30 +841,22 @@ fn install(
             return Err("Oxideshelf could not inspect the installed app path".into());
         }
     };
-    let rollback = |record_old: &BTreeMap<String, InstalledRecord>| {
+    // The app's own file changes last, so an error before that leaves it as it was.
+    let undo = || {
         if has_previous {
-            let _ = fs::rename(&old_path, &final_path);
+            let _ = fs::remove_file(&old_path);
         } else {
-            let _ = fs::remove_file(&final_path);
+            let _ = platform::remove_desktop(&shared.data_home, id);
         }
         if let Some(prev_icon) = &old_icon {
             let _ = store::atomic_write(&icon_path, prev_icon, 0o644);
         } else {
             let _ = fs::remove_file(&icon_path);
         }
-        let _ = fs::remove_file(&temp_path);
-        let _ = shared.store.write(record_old);
     };
-    if fs::rename(&temp_path, &final_path).is_err() {
-        if has_previous {
-            let _ = fs::remove_file(&old_path);
-        }
-        let _ = fs::remove_file(&temp_path);
-        return Err("Oxideshelf could not activate the downloaded app; the previous version is still available".into());
-    }
     let desktop_icon = if let Some(bytes) = &app_icon_bytes {
         if let Err(error) = store::atomic_write(&icon_path, bytes, 0o644) {
-            rollback(&before_commit);
+            undo();
             return Err(error);
         }
         Some(icon_path.as_path())
@@ -857,13 +871,24 @@ fn install(
         desktop_icon,
     );
     if let Err(error) = menu_result {
-        rollback(&before_commit);
+        undo();
         return Err(error);
     }
+    // The record comes before the file. After an interruption the next start sees from it that
+    // only the rename is missing, and no file is ever in place without a record.
     current.insert(id.0.clone(), record.clone());
     if let Err(error) = shared.store.write(&current) {
-        rollback(&before_commit);
+        undo();
         return Err(error);
+    }
+    if fs::rename(&temp_path, &final_path).is_err() {
+        if shared.store.write(&before_commit).is_err() {
+            // The record names the new release, so its file stays for the next start.
+            std::mem::forget(_temp_cleanup);
+            return Err("Oxideshelf could not activate the downloaded app; start Oxideshelf again to finish".into());
+        }
+        undo();
+        return Err("Oxideshelf could not activate the downloaded app; the previous version is still available".into());
     }
     if app_icon_bytes.is_none() && old_icon.is_some() {
         let _ = fs::remove_file(&icon_path);
@@ -874,6 +899,77 @@ fn install(
     if let Ok(mut records) = shared.records.lock() {
         *records = current;
     }
+    Ok(record)
+}
+
+/// Many apps update their own AppImage. The record then names an older version than the file, and
+/// an update from the catalog could put an older release over a newer one. That is an error here.
+/// `Some` holds the SHA-256 of a changed file that already is the release in the catalog.
+fn check_own_file(
+    shared: &Shared,
+    id: &AppId,
+    source: &CatalogApp,
+    asset: &ReleaseAsset,
+) -> Result<Option<String>, String> {
+    let records = shared.store.read()?;
+    let record = records.get(&id.0);
+    let file = record.map_or("app.AppImage", |record| &record.file);
+    let path = shared.store.checked_app_file(id, file)?;
+    let Some(sha256) = store::file_hash(&path)? else {
+        return Ok(None);
+    };
+    if record.is_some_and(|record| record.sha256 == sha256) {
+        return Ok(None);
+    }
+    if asset.sha256.as_deref() == Some(sha256.as_str()) {
+        return Ok(Some(sha256));
+    }
+    // A date before 2000 comes from a tool that writes no real date, and says nothing.
+    const YEAR_2000: i64 = 946_684_800;
+    let changed = fs::metadata(&path)
+        .and_then(|meta| meta.modified())
+        .ok()
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|time| time.as_secs() as i64)
+        .filter(|time| *time >= YEAR_2000);
+    let released = source
+        .released
+        .as_deref()
+        .and_then(|date| chrono::DateTime::parse_from_rfc3339(date).ok())
+        .map(|date| date.timestamp());
+    if released.zip(changed).is_some_and(|(new, old)| new > old) {
+        return Ok(None);
+    }
+    if record.is_none() {
+        return Err(format!(
+            "There is a file of this app that Oxideshelf has no record of, and it can be newer than the catalog release; move or delete {}, then install the app again",
+            path.display()
+        ));
+    }
+    Err("The app's file was changed after Oxideshelf installed it, probably by the app's own update, and can be newer than the catalog release; keep using it, or remove the app and install it again".into())
+}
+
+/// Records that the app updated itself to the release of the catalog. Nothing is downloaded.
+fn record_own_update(
+    shared: &Shared,
+    id: &AppId,
+    source: &CatalogApp,
+    sha256: String,
+) -> Result<InstalledRecord, String> {
+    let _global_lock = shared.store.acquire_lock_wait()?;
+    let mut current = shared.store.read()?;
+    check_install_state(&current, id, source, true)?;
+    let record = current
+        .get_mut(&id.0)
+        .ok_or("This app is not managed by Oxideshelf; install it before updating")?;
+    record.version = source
+        .version
+        .clone()
+        .ok_or("The catalog has no release tag; refresh the catalog and try again")?;
+    record.released = source.released.clone();
+    record.sha256 = sha256;
+    let record = record.clone();
+    shared.store.write(&current)?;
     Ok(record)
 }
 
@@ -1172,7 +1268,14 @@ fn remove(shared: &Shared, id: AppId) {
         let _app_lock = shared.store.acquire_app_lock(&id)?;
         let _lock = shared.store.acquire_lock_wait()?;
         let mut records = shared.store.read()?;
-        let Some(record) = records.get(&id.0).cloned() else {
+        // When the record is gone, another launcher removed the app or somebody deleted
+        // `installed.json`. This launcher still knows what it showed, and removes what is left.
+        let shown = shared
+            .records
+            .lock()
+            .ok()
+            .and_then(|shown| shown.get(&id.0).cloned());
+        let Some(record) = records.get(&id.0).cloned().or(shown) else {
             return Err("This app is not managed by Oxideshelf; remove it with the package manager that installed it".to_owned());
         };
         let folder = shared.store.app_dir(&id)?;

@@ -134,6 +134,11 @@ Version 1 manages **AppImage** files for the person's own account. It never asks
 - App files: `$XDG_DATA_HOME/oxideshelf/apps/<id>/`, with the record of what was installed in `installed.json` beside them.
 - Menu entries: `$XDG_DATA_HOME/applications/oxideshelf-<id>.desktop`, written by the launcher. When the catalog has a checked 96x96 icon for the app, it is saved in the app's folder and used as the menu icon; otherwise the launcher's own icon is used. The launcher does not unpack or run an app to get its icon.
 - Cache: `$XDG_CACHE_HOME/oxideshelf/`.
+- Linked folders: the menu and icon folders may be links, because they belong to the person. The launcher's own folders may not.
+- An app can update its own AppImage. Before an update, the launcher compares the file with the record. When the file already is the catalog release, only the record changes. When the file was changed after the catalog release came out, it can be newer, so it stays and the window says so. When the release is newer than the file, the update goes on.
+- The record is written just before the new file goes into place. After an interrupted install or update, the next start finishes it when the download was already checked and recorded; otherwise the version before it stays. An interrupted removal is undone, with its menu entry. A file that is in place is never replaced by one that was set aside, because the app can have updated itself in the meantime.
+- A file of an app without a record is not replaced when it can be newer than the catalog release; the window names the file.
+- With two launchers open, each reads the record again after a file operation and after a refresh.
 
 ### Installing on macOS
 
@@ -156,7 +161,7 @@ On a Mac the launcher installs `.app` folders from `.dmg` and `.zip` release fil
 1. The catalog comes from `https://memergamer.github.io/oxideshelf/catalog.json` only, at most 4 MB, with a supported `schema_version`, and every entry passes the same validation as in `crates/catalog`. A bad download never replaces a good cache.
 2. A download address must be `https://github.com/<repo of that entry>/releases/download/...`. Redirects may only go to `github.com` or `*.githubusercontent.com`, over HTTPS.
 3. The SHA-256 in the catalog must match the file. Without a SHA-256 the app is not installed, and the window says why.
-4. The file goes to a temporary name in the same folder, is checked, made executable, and only then renamed into place. An interrupted install or update leaves the old version working.
+4. The file goes to a temporary name in the same folder, is checked, made executable, and only then renamed into place. An interrupted update leaves a working version, the old or the new one.
 5. The size limit of a download is the size in the catalog.
 6. Names used in paths come from the validated `id` only. Text from the catalog that goes into a `.desktop` file is escaped. Nothing is passed through a shell.
 7. Removing deletes only files listed in `installed.json` under the launcher's own folder, plus its own menu entry. It keeps the app's documents and settings, and says so.
