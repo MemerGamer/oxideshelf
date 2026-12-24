@@ -43,7 +43,9 @@ pub(crate) use offer::offer;
 pub(crate) use open::open_program;
 #[cfg(windows)]
 pub(crate) use tree::recover;
-pub(crate) use tree::{begin_remove, discard_staged, in_use, stage, swap_in, Download};
+pub(crate) use tree::{
+    begin_remove, discard_staged, in_use, save_removed, stage, swap_in, Download,
+};
 
 /// The folder of the installed version, below the app folder.
 pub(crate) const CURRENT: &str = "current";

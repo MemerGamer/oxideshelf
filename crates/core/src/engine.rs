@@ -405,8 +405,8 @@ fn dispatch(
                 }
             }
             Ok(DispatchMessage::Command(Command::Open { app })) => {
-                if platform::BUNDLES {
-                    // Asking macOS about an app can take a moment.
+                if cfg!(any(windows, target_os = "macos")) {
+                    // The system checks a downloaded app first, which can take a moment.
                     let worker = shared.clone();
                     thread::spawn(move || open(&worker, app));
                 } else {
@@ -1276,7 +1276,13 @@ fn remove(shared: &Shared, id: AppId) {
     clear_busy(shared, &id);
     match result {
         Ok(()) => publish_catalog(shared),
-        Err(error) => fail(shared, Some(id), error),
+        Err(error) => {
+            if cfg!(windows) {
+                // The app can be gone although some of its files could not be saved.
+                publish_catalog(shared);
+            }
+            fail(shared, Some(id), error);
+        }
     }
 }
 

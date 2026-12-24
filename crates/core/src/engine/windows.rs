@@ -15,7 +15,7 @@ use crate::{
         self,
         windows_install::{
             begin_remove, discard_staged, in_use, in_use_message, managed_release, program_path,
-            stage, swap_in, zone_identifier, Download, Host, PackageKind, CURRENT,
+            save_removed, stage, swap_in, zone_identifier, Download, Host, PackageKind, CURRENT,
         },
     },
     store::{self, InstalledRecord},
@@ -82,6 +82,8 @@ pub(super) fn install_with(
     if in_use(host, &app_dir.join(CURRENT)) {
         return Err(in_use_message(&name, UNCHANGED));
     }
+    // The same for files of an earlier removal that could not be saved.
+    save_removed(&app_dir)?;
     let temp_path = app_dir.join(".download.part");
     let sha256 = download_verified(shared, id, agent, &source, &asset, &temp_path, cancel)?;
     let _temp_cleanup = TempCleanup(temp_path.clone());
@@ -253,12 +255,12 @@ pub(super) fn remove_with(host: &dyn Host, shared: &Shared, id: &AppId) -> Resul
         let _ = host.write_menu_entry(&id.0, &name, &program_path(&app_dir, &record.file));
         return Err(error);
     }
-    removal.finish();
+    let finished = removal.finish();
     // Only an empty folder goes; anything else in it is not ours.
     let _ = fs::remove_file(app_dir.join("icon.png"));
     let _ = fs::remove_dir(&app_dir);
     if let Ok(mut state) = shared.records.lock() {
         *state = records;
     }
-    Ok(())
+    finished.map_err(|error| format!("{name} was removed, but not its files. {error}"))
 }

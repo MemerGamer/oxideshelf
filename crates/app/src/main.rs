@@ -11,6 +11,7 @@ mod model;
 mod self_update;
 mod theme;
 mod ui;
+mod window;
 
 use crate::{
     engine::{AppEngine, AppId, Command, Paths},
@@ -116,7 +117,7 @@ fn parse_args() -> Result<CliOptions, String> {
 }
 
 fn print_help() {
-    println!("Oxideshelf — desktop launcher for Rust alternatives to Microsoft apps on Linux");
+    println!("Oxideshelf — desktop launcher for Rust alternatives to Microsoft apps");
     println!();
     println!("Usage: oxideshelf [OPTIONS]");
     println!();
@@ -132,43 +133,6 @@ fn print_help() {
     println!("  --search <text>         Pre-fill the search box on launch");
     println!("  -V, --version           Print version");
     println!("  -h, --help              Print this help");
-}
-
-struct WindowGeometry {
-    pos: Option<[f32; 2]>,
-    size: [f32; 2],
-}
-
-fn load_window_geometry(path: &std::path::Path) -> Option<WindowGeometry> {
-    let text = std::fs::read_to_string(path).ok()?;
-    let nums: Vec<f32> = text
-        .split_whitespace()
-        .filter_map(|s| s.parse::<f32>().ok())
-        .collect();
-    if nums.len() == 4 && nums[2] >= 480.0 && nums[3] >= 420.0 {
-        Some(WindowGeometry {
-            pos: Some([nums[0], nums[1]]),
-            size: [nums[2], nums[3]],
-        })
-    } else if nums.len() == 2 && nums[0] >= 480.0 && nums[1] >= 420.0 {
-        Some(WindowGeometry {
-            pos: None,
-            size: [nums[0], nums[1]],
-        })
-    } else {
-        None
-    }
-}
-
-fn save_window_geometry(path: &std::path::Path, geom: &WindowGeometry) {
-    if let Some(parent) = path.parent() {
-        let _ = std::fs::create_dir_all(parent);
-    }
-    let content = match geom.pos {
-        Some([x, y]) => format!("{x:.0} {y:.0} {:.0} {:.0}\n", geom.size[0], geom.size[1]),
-        None => format!("{:.0} {:.0}\n", geom.size[0], geom.size[1]),
-    };
-    let _ = std::fs::write(path, content);
 }
 
 const MAX_THEME_FILE_BYTES: u64 = 64;
@@ -259,7 +223,9 @@ struct OxideshelfApp {
     window_shown: bool,
     log_wakeups: bool,
     geometry_path: Option<PathBuf>,
-    last_geometry: Option<WindowGeometry>,
+    last_geometry: Option<window::Geometry>,
+    /// The window was maximized when it was closed the last time.
+    start_maximized: bool,
     theme_path: Option<PathBuf>,
 }
 
@@ -345,6 +311,7 @@ impl OxideshelfApp {
             log_wakeups,
             geometry_path,
             last_geometry: None,
+            start_maximized: false,
             theme_path,
         };
         app.flush_commands();
@@ -472,21 +439,20 @@ impl eframe::App for OxideshelfApp {
         self.painted_frames = self.painted_frames.saturating_add(1);
 
         if self.geometry_path.is_some() {
-            let (inner, outer) = ctx.input(|i| (i.viewport().inner_rect, i.viewport().outer_rect));
-            if let Some(ir) = inner {
-                let sz = ir.size();
-                if sz.x >= 480.0 && sz.y >= 420.0 {
-                    let pos = outer.map(|o| [o.min.x, o.min.y]);
-                    self.last_geometry = Some(WindowGeometry {
-                        pos,
-                        size: [sz.x, sz.y],
-                    });
-                }
-            }
+            self.last_geometry = ctx.input(|i| {
+                window::observe(
+                    i.viewport(),
+                    self.last_geometry,
+                    cfg!(not(target_os = "linux")),
+                )
+            });
         }
 
         if !self.window_shown {
             self.window_shown = true;
+            if self.start_maximized {
+                ctx.send_viewport_cmd(ViewportCommand::Maximized(true));
+            }
             ctx.send_viewport_cmd(ViewportCommand::Visible(true));
         }
 
@@ -506,7 +472,7 @@ impl eframe::App for OxideshelfApp {
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         if let (Some(path), Some(geom)) = (&self.geometry_path, &self.last_geometry) {
-            save_window_geometry(path, geom);
+            window::save(path, geom);
         }
         if self.log_wakeups {
             eprintln!("painted_frames={}", self.painted_frames);
@@ -566,20 +532,20 @@ fn main() {
         theme_path.as_deref().and_then(load_theme_preference)
     };
 
+    let geometry = geometry_path.as_deref().and_then(window::load);
+
     let mut viewport = ViewportBuilder::default()
         .with_title("Oxideshelf")
         .with_app_id("io.github.memergamer.oxideshelf")
         .with_inner_size([opts.width, opts.height])
-        .with_min_inner_size([480.0, 420.0])
+        .with_min_inner_size(window::MIN_SIZE)
         .with_icon(icon::window_icon())
         .with_visible(false);
 
-    if let Some(ref gpath) = geometry_path {
-        if let Some(saved) = load_window_geometry(gpath) {
-            viewport = viewport.with_inner_size(saved.size);
-            if let Some(pos) = saved.pos {
-                viewport = viewport.with_position(pos);
-            }
+    if let Some(saved) = geometry {
+        viewport = viewport.with_inner_size(saved.size);
+        if let Some(pos) = saved.pos {
+            viewport = viewport.with_position(pos);
         }
     }
 
@@ -590,11 +556,15 @@ fn main() {
         ..Default::default()
     };
 
+    let measuring = opts.bench_startup;
     if let Err(err) = eframe::run_native(
         "Oxideshelf",
         native_options,
         Box::new(move |cc| {
-            Ok(Box::new(OxideshelfApp::new(
+            if geometry.is_some_and(|saved| saved.pos.is_some()) {
+                window::bring_back(cc);
+            }
+            let mut app = OxideshelfApp::new(
                 cc,
                 &opts,
                 started_at,
@@ -602,10 +572,15 @@ fn main() {
                 geometry_path,
                 theme_path,
                 saved_theme,
-            )))
+            );
+            app.start_maximized = geometry.is_some_and(|saved| saved.maximized);
+            Ok(Box::new(app))
         }),
     ) {
         eprintln!("oxideshelf: failed to start window: {err}");
+        if !measuring {
+            window::show_failure(&err.to_string());
+        }
         process::exit(1);
     }
 }
