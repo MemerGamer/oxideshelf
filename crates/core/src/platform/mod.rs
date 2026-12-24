@@ -35,7 +35,7 @@ compile_error!("Oxideshelf supports Linux, macOS and Windows.");
 #[cfg(target_os = "linux")]
 pub(crate) use linux::{
     clear_unpacked, find_external, fuse_available, open_external, open_managed, remove_desktop,
-    renew_menu_entry, terminal_command, write_desktop, SystemLocations,
+    renew_menu_entry, terminal_command, update_menu_entry, write_desktop, SystemLocations,
 };
 #[cfg(all(test, target_os = "linux"))]
 pub(crate) use linux::{
@@ -46,7 +46,7 @@ pub(crate) use linux::{
 pub(crate) use macos::open_managed;
 #[cfg(not(target_os = "linux"))]
 pub(crate) use unmanaged::{
-    find_external, open_external, remove_desktop, write_desktop, SystemLocations,
+    find_external, open_external, remove_desktop, update_menu_entry, write_desktop, SystemLocations,
 };
 #[cfg(target_os = "windows")]
 pub(crate) use windows::{open_managed, windows_host};
@@ -58,6 +58,13 @@ pub(crate) const SYSTEM: Option<oxideshelf_catalog::System> = system::SYSTEM;
 pub(crate) const BUNDLES: bool = cfg!(target_os = "macos");
 /// The name of the launcher's folder below the data and cache folders.
 pub(crate) const DIR_NAME: &str = system::DIR_NAME;
+
+/// The list of installed packages of pacman, on Arch Linux and the systems made from it.
+const PACMAN_DB: &str = "/var/lib/pacman/local";
+/// Whether this computer can use a package from Arch Linux or the AUR.
+pub(crate) fn has_pacman() -> bool {
+    cfg!(target_os = "linux") && Path::new(PACMAN_DB).is_dir()
+}
 
 /// The base folders of this system, or of the current person's account.
 pub(crate) fn default_paths() -> Paths {
@@ -259,9 +266,20 @@ mod unmanaged {
         _data_home: &Path,
         _id: &crate::AppId,
         _name: &str,
+        _category: Option<oxideshelf_catalog::Category>,
         _executable: &Path,
         _icon: Option<&Path>,
     ) -> Result<PathBuf, String> {
+        Err(NOT_YET.into())
+    }
+    pub(crate) fn update_menu_entry(
+        _data_home: &Path,
+        _id: &crate::AppId,
+        _old_name: &str,
+        _app: &oxideshelf_catalog::App,
+        _program: &Path,
+        _icon: Option<&Path>,
+    ) -> Result<(), String> {
         Err(NOT_YET.into())
     }
     pub(crate) fn remove_desktop(_data_home: &Path, _id: &crate::AppId) -> Result<(), String> {

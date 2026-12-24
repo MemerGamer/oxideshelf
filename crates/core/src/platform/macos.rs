@@ -63,7 +63,7 @@ pub(crate) fn open_managed(path: &Path) -> Result<(), String> {
 }
 
 pub(crate) fn open_url(url: &str) -> Result<(), String> {
-    super::spawn_detached(Command::new("open").arg(url))
+    super::spawn_detached(Command::new("/usr/bin/open").arg(url))
         .map_err(|_| "The project link could not be opened; open it in your browser".into())
 }
 

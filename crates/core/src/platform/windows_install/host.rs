@@ -106,7 +106,7 @@ mod tests {
         let program = dir.path().join("apps/sample/current/Sample.exe");
         host.write_menu_entry("sample", "Sample Client", &program)
             .unwrap();
-        let entry = menu.join("Sample Client.lnk");
+        let entry = menu.join("Sample Client (sample).lnk");
         let first = fs::read(&entry).unwrap();
         assert_eq!(&first[..4], &[0x4C, 0, 0, 0]);
         let other = dir.path().join("apps/sample/current/bin/Sample.exe");

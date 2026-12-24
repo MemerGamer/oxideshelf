@@ -1,5 +1,5 @@
 use crate::{
-    catalog::{Catalog, CatalogApp, ReleaseAsset, MAX_CATALOG_BYTES, NEWER_FORMAT},
+    catalog::{Catalog, CatalogApp, ReleaseAsset, MAX_CATALOG_BYTES, NEWER_FORMAT, UNREADABLE},
     network::{self, NetworkConfig},
     platform::{self, SystemLocations},
     store::{self, InstalledRecord, Store},
@@ -65,7 +65,10 @@ struct Shared {
     found: Mutex<BTreeMap<String, Option<String>>>,
     /// States of running or queued file operations. They win over the catalog state.
     busy: Mutex<BTreeMap<String, AppState>>,
+    /// Downloads of apps.
     transfers: TransferGate,
+    /// The catalog, icons and screenshots. They do not wait for the downloads.
+    requests: TransferGate,
     warming_icons: AtomicBool,
     warm_icons_again: AtomicBool,
     events: mpsc::Sender<Event>,
@@ -158,6 +161,7 @@ fn start_with_network(
         found: Mutex::new(BTreeMap::new()),
         busy: Mutex::new(BTreeMap::new()),
         transfers: TransferGate::new(),
+        requests: TransferGate::new(),
         warming_icons: AtomicBool::new(false),
         warm_icons_again: AtomicBool::new(false),
         events,
@@ -407,13 +411,10 @@ fn dispatch(
                 }
             }
             Ok(DispatchMessage::Command(Command::Open { app })) => {
-                if cfg!(any(windows, target_os = "macos")) {
-                    // The system checks a downloaded app first, which can take a moment.
-                    let worker = shared.clone();
-                    thread::spawn(move || open(&worker, app));
-                } else {
-                    open(&shared, app)
-                }
+                // The system checks a downloaded app first, or starts one from a package. Both
+                // can take a moment.
+                let worker = shared.clone();
+                thread::spawn(move || open(&worker, app));
             }
             Ok(DispatchMessage::Command(Command::OpenUrl { url })) => open_url(&shared, &url),
             Ok(DispatchMessage::Command(Command::LoadScreenshots { app })) => {
@@ -608,7 +609,7 @@ fn warm_icons(shared: &Shared) {
             continue;
         }
         let id = AppId(app.app.id.clone());
-        let result = shared.transfers.acquire(None).and_then(|_permit| {
+        let result = shared.requests.acquire(None).and_then(|_permit| {
             crate::media::fetch_icon(
                 &shared.agent,
                 &shared.network,
@@ -643,7 +644,7 @@ fn load_screenshots(shared: &Shared, app: AppId) {
             return;
         }
     };
-    let result = shared.transfers.acquire(None).map(|_permit| {
+    let result = shared.requests.acquire(None).map(|_permit| {
         crate::media::screenshots(
             &shared.agent,
             &shared.network,
@@ -676,16 +677,41 @@ fn save_catalog(shared: &Shared, bytes: &[u8]) -> Result<(), String> {
     store::atomic_write(&cache_dir.join("catalog.json"), bytes, 0o600)
 }
 
+/// Whether `catalog` was made before `current`. The site can serve an old copy for a while.
+fn is_older(catalog: &Catalog, current: &Catalog) -> bool {
+    let made = |catalog: &Catalog| chrono::DateTime::parse_from_rfc3339(&catalog.generated_at).ok();
+    made(catalog)
+        .zip(made(current))
+        .is_some_and(|(new, old)| new < old)
+}
+
 fn refresh(shared: &Shared) -> bool {
+    let fetched = shared.requests.acquire(None).and_then(|_permit| {
+        let response = network::fetch_catalog(&shared.agent, &shared.network)?;
+        network::read_limited(response.response, MAX_CATALOG_BYTES as u64)
+    });
+    let bytes = match fetched {
+        Ok(bytes) => bytes,
+        Err(error) if error != network::TOO_LARGE => {
+            notify(shared, Event::Offline);
+            return false;
+        }
+        // Too large for a catalog, so it is refused below like any other file that is not one.
+        Err(_) => Vec::new(),
+    };
     let result = (|| {
-        let bytes = {
-            let _permit = shared.transfers.acquire(None)?;
-            let response = network::fetch_catalog(&shared.agent, &shared.network)?;
-            network::read_limited(response.response, MAX_CATALOG_BYTES as u64)?
-        };
-        let catalog = Catalog::parse(&bytes)?;
-        // The list is good even when it cannot be saved, for example on a full disk.
-        let _ = save_catalog(shared, &bytes);
+        let mut catalog = Catalog::parse(&bytes)?;
+        let current = shared
+            .catalog
+            .lock()
+            .map_err(|_| "The catalog is unavailable")?
+            .clone();
+        if is_older(&catalog, &current) {
+            catalog = current;
+        } else {
+            // The list is good even when it cannot be saved, for example on a full disk.
+            let _ = save_catalog(shared, &bytes);
+        }
         let mut found = BTreeMap::new();
         for app in &catalog.apps {
             if let Some(version) = platform::find_external(app, &shared.locations) {
@@ -721,14 +747,15 @@ fn refresh(shared: &Shared) -> bool {
             publish_catalog(shared);
             true
         }
-        Err(error) if error == NEWER_FORMAT => {
+        Err(error) => {
             // Not a network problem: the saved list stays, and the message says what to do.
             publish_catalog(shared);
-            fail(shared, None, error);
-            false
-        }
-        Err(_) => {
-            notify(shared, Event::Offline);
+            let message = if error == NEWER_FORMAT {
+                error
+            } else {
+                UNREADABLE.into()
+            };
+            fail(shared, None, message);
             false
         }
     }
@@ -902,13 +929,25 @@ fn install(
     } else {
         None
     };
-    let menu_result = platform::write_desktop(
-        &shared.data_home,
-        id,
-        &source.app.name,
-        &final_path,
-        desktop_icon,
-    );
+    let menu_result = match before_commit.get(&id.0) {
+        Some(old) => platform::update_menu_entry(
+            &shared.data_home,
+            id,
+            old.name.as_deref().unwrap_or(&id.0),
+            &source.app,
+            &final_path,
+            desktop_icon,
+        ),
+        None => platform::write_desktop(
+            &shared.data_home,
+            id,
+            &source.app.name,
+            Some(source.app.category),
+            &final_path,
+            desktop_icon,
+        )
+        .map(|_| ()),
+    };
     if let Err(error) = menu_result {
         undo();
         return Err(error);
@@ -1026,6 +1065,13 @@ fn download_verified(
     cancel: &AtomicBool,
 ) -> Result<String, String> {
     let _permit = shared.transfers.acquire(Some(cancel))?;
+    // Before the download, which can be large and would be useless without it.
+    let expected = match &asset.sha256 {
+        Some(value) => value.clone(),
+        None => checksum_sha256(shared, agent, asset)?.ok_or(
+            "The project publishes no SHA-256 for this file that Oxideshelf can read, so the app was not installed; use the release page",
+        )?,
+    };
     let mut temp = OpenOptions::new().write(true).create_new(true).open(temp_path).map_err(|_| "Oxideshelf could not create a temporary download file; close another launcher and try again")?;
     let _temp_cleanup = TempCleanup(temp_path.to_owned());
     store::set_mode(temp_path, 0o600)?;
@@ -1046,12 +1092,6 @@ fn download_verified(
         let _ = fs::remove_file(temp_path);
         return Err(message);
     }
-    let expected = asset.sha256.as_deref().map(str::to_owned);
-    let expected = match expected {
-        Some(value) => value,
-        None => checksum_sha256(shared, &network::agent(), source, asset)?
-            .ok_or("The catalog has no SHA-256 for this file; ask the project to publish one")?,
-    };
     if !digest_matches(&digest, &expected) {
         let _ = fs::remove_file(temp_path);
         return Err("The downloaded file did not match the published SHA-256; refresh the catalog and try again".into());
@@ -1251,7 +1291,6 @@ fn download_to_file(
 fn checksum_sha256(
     shared: &Shared,
     agent: &ureq::Agent,
-    source: &CatalogApp,
     asset: &ReleaseAsset,
 ) -> Result<Option<String>, String> {
     let (Some(url), Some(algorithm)) = (
@@ -1266,16 +1305,20 @@ fn checksum_sha256(
     let response = network::fetch(agent, url, &shared.network)?;
     let bytes = network::read_limited(response.response, 256 * 1024)?;
     let text = std::str::from_utf8(&bytes).map_err(|_| "The checksum file is not valid text")?;
-    for line in text.lines() {
-        let mut parts = line.split_whitespace();
-        let hash = parts.next().unwrap_or("");
-        let name = parts.next().unwrap_or("").trim_start_matches('*');
-        if name == asset.name && valid_digest(hash) {
-            return Ok(Some(hash.to_owned()));
-        }
+    Ok(find_checksum(text, &asset.name))
+}
+/// The SHA-256 of the file `name` in a checksum file. The name can have a path in front, and a
+/// file with nothing but one SHA-256 belongs to the release file that it is named after.
+fn find_checksum(text: &str, name: &str) -> Option<String> {
+    if valid_digest(text.trim()) {
+        return Some(text.trim().to_owned());
     }
-    let _ = source;
-    Ok(None)
+    text.lines().find_map(|line| {
+        let (hash, path) = line.trim().split_once(char::is_whitespace)?;
+        let path = path.trim_start().trim_start_matches('*');
+        let file = path.rsplit(['/', '\\']).next();
+        (file == Some(name) && valid_digest(hash)).then(|| hash.to_owned())
+    })
 }
 fn valid_digest(s: &str) -> bool {
     s.len() == 64
@@ -1398,7 +1441,14 @@ fn remove(shared: &Shared, id: AppId) {
                 })
                 .unwrap_or_else(|| id.0.clone());
             let desktop_icon = has_icon_file.then_some(icon_path.as_deref()).flatten();
-            let _ = platform::write_desktop(&shared.data_home, &id, &name, &file, desktop_icon);
+            let _ = platform::write_desktop(
+                &shared.data_home,
+                &id,
+                &name,
+                record.category,
+                &file,
+                desktop_icon,
+            );
             return Err(error);
         }
         if staged_file {
@@ -1456,17 +1506,17 @@ fn open(shared: &Shared, id: AppId) {
             #[cfg(not(target_os = "linux"))]
             return platform::open_managed(&path);
         }
-        let catalog = shared
+        let source = shared
             .catalog
             .lock()
-            .map_err(|_| "The catalog is unavailable")?;
-        let source = catalog
+            .map_err(|_| "The catalog is unavailable")?
             .apps
             .iter()
             .find(|app| app.app.id == id.0)
+            .cloned()
             .ok_or("The app is not in the catalog; refresh the catalog and try again")?;
-        if platform::find_external(source, &shared.locations).is_some() {
-            platform::open_external(source, &shared.locations)
+        if platform::find_external(&source, &shared.locations).is_some() {
+            platform::open_external(&source, &shared.locations)
         } else {
             Err("This app is not installed; install it before opening it".into())
         }

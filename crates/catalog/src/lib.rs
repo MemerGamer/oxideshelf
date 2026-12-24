@@ -233,6 +233,11 @@ pub fn parse(path: &Path) -> Result<App, String> {
             .and_then(|s| s.to_str())
             .unwrap_or_default(),
     )?;
+    // A rule for contributors only. The launcher uses `validate` with the clock of the person's
+    // computer, and a clock that is behind must not empty the list.
+    if a.checked > chrono::Utc::now().date_naive() {
+        return Err(format!("{}: checked date is in the future", a.id));
+    }
     Ok(a)
 }
 pub fn validate(a: &App, filename: &str) -> Result<(), String> {
@@ -271,9 +276,6 @@ pub fn validate(a: &App, filename: &str) -> Result<(), String> {
         .is_some_and(|s| !s.starts_with("https://"))
     {
         return bad("homepage must use https");
-    }
-    if a.checked > chrono::Utc::now().date_naive() {
-        return bad("checked date is in the future");
     }
     if a.status_reason.trim().is_empty() {
         return bad("status_reason must explain the status");

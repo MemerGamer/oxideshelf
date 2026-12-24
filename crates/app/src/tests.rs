@@ -1013,6 +1013,44 @@ fn canceled_download_shows_no_error_and_failed_action_persists() {
 }
 
 #[test]
+fn an_error_after_a_canceled_download_is_shown_the_first_time() {
+    use crate::engine::Event;
+    // A download that waited in the queue ends without a message, and one that was just finished
+    // ends as installed.
+    for ended in [
+        AppState::NotInstalled,
+        AppState::Installed {
+            version: None,
+            found: false,
+        },
+    ] {
+        let mut model = AppModel::new(sample_snapshot(), Some(ThemeMode::Light));
+        let app = AppId("docwrite".into());
+        let state = |state| Event::State {
+            app: app.clone(),
+            state,
+        };
+        model.apply_events(vec![state(AppState::Downloading { done: 0, total: 9 })]);
+        let idx = model
+            .entries
+            .iter()
+            .position(|e| e.entry.app.id == "docwrite")
+            .expect("docwrite index");
+        model.trigger_primary_action(idx);
+        model.apply_events(vec![state(ended)]);
+        model.trigger_open(app.clone());
+        model.apply_events(vec![Event::Failed {
+            app: Some(app.clone()),
+            message: "The app's file is missing.".into(),
+        }]);
+        assert_eq!(
+            model.app_errors.get(&app).map(String::as_str),
+            Some("The app's file is missing.")
+        );
+    }
+}
+
+#[test]
 fn offline_banner_persists_across_local_catalog_snapshots_until_refresh_succeeds() {
     let snap = sample_snapshot();
     let mut model = AppModel::new(snap.clone(), Some(ThemeMode::Light));

@@ -210,6 +210,7 @@ impl World {
             found: Mutex::new(BTreeMap::new()),
             busy: Mutex::new(BTreeMap::new()),
             transfers: super::super::TransferGate::new(),
+            requests: super::super::TransferGate::new(),
             warming_icons: AtomicBool::new(false),
             warm_icons_again: AtomicBool::new(false),
             events,
@@ -449,7 +450,7 @@ fn every_unpacked_file_carries_the_internet_mark_and_the_start_menu_points_to_th
     assert_eq!(marked, ["bin/Sample.exe", "readme.txt"]);
     let menu = host.menu();
     assert_eq!(menu.len(), 1);
-    let (id, program) = &menu[&format!("{NAME}.lnk")];
+    let (id, program) = &menu[&format!("{NAME} (sample).lnk")];
     assert_eq!(id, "sample");
     assert_eq!(program, &app.join("current").join("bin").join("Sample.exe"));
 }
@@ -711,7 +712,7 @@ mod real {
             assert!(mark.contains(&v1.url()), "{mark}");
         }
         // The shortcut is read back with the tool of Windows that opens shortcuts.
-        let shortcut = world.data.join("menu").join("Sample Client.lnk");
+        let shortcut = world.data.join("menu").join("Sample Client (sample).lnk");
         assert!(shortcut.is_file());
         let output = Process::new("powershell.exe")
             .args([

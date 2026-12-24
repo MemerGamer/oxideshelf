@@ -152,6 +152,19 @@ pub(super) fn install(
             )?
         }
     };
+    // A release that changes only the case of the name keeps the installed one. Most Macs see no
+    // difference between the two, so the new app could not be put next to the old one.
+    let name = match &old {
+        Some(old) if old.file != name && old.file.to_lowercase() == name.to_lowercase() => {
+            fs::rename(
+                stage.part("new").join(&name),
+                stage.part("new").join(&old.file),
+            )
+            .map_err(|_| "Oxideshelf could not give the new app the name of the installed one")?;
+            old.file.clone()
+        }
+        _ => name,
+    };
     // The download is not needed any more; give its space back before the copy is checked.
     let _ = fs::remove_file(&download);
     let staged = stage.part("new").join(&name);
@@ -274,6 +287,15 @@ fn commit(
     let target = bundles.join(&name);
     let old_name = current_old.as_ref().map(|old| old.file.clone());
     if anything_exists(&target)? && old_name.as_deref() != Some(name.as_str()) {
+        let other = current.iter().find(|(other, record)| {
+            **other != id.0 && record.file.to_lowercase() == name.to_lowercase()
+        });
+        if let Some((other, record)) = other {
+            let other = record.name.as_deref().unwrap_or(other);
+            return Err(format!(
+                "{other} is installed and is also named {name}; remove {other} first, then install this app"
+            ));
+        }
         return Err(format!(
             "Something named {name} is already in the apps folder and was not installed by Oxideshelf; move it away and try again"
         ));

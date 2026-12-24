@@ -332,7 +332,14 @@ impl Store {
         let icon = program.with_file_name("icon.png");
         let icon = regular_file(&icon).unwrap_or(false).then_some(icon);
         let name = record.name.as_deref().unwrap_or(&id.0);
-        let _ = platform::write_desktop(data_home, id, name, program, icon.as_deref());
+        let _ = platform::write_desktop(
+            data_home,
+            id,
+            name,
+            record.category,
+            program,
+            icon.as_deref(),
+        );
     }
     pub fn ensure_app_dir(&self, id: &AppId) -> Result<PathBuf, String> {
         ensure_dir(&self.apps_dir())?;
