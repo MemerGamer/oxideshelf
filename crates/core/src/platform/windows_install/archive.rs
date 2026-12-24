@@ -3,7 +3,10 @@
 //! only Windows needs: reserved device names, names that end with a dot or a space, names that
 //! differ only in case, and no links at all. All of it is checked before the first file is
 //! written.
-use super::names::{check_path, MARKER};
+use super::{
+    keep::LIST,
+    names::{check_path, MARKER},
+};
 use crate::zipcheck::{Archive, Entry, Kind, LIMITS};
 use std::{collections::HashMap, fs, path::Path};
 
@@ -57,7 +60,10 @@ fn plan(archive: &Archive) -> Result<Plan, String> {
             continue;
         }
         check_path(path).map_err(|problem| not_safe(problem.reason()))?;
-        if path[0].eq_ignore_ascii_case(MARKER) {
+        if [MARKER, LIST]
+            .iter()
+            .any(|own| path[0].eq_ignore_ascii_case(own))
+        {
             return Err(not_safe("it is a name that the launcher keeps for itself"));
         }
         for end in 1..=path.len() {

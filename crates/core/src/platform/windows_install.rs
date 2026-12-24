@@ -12,6 +12,7 @@
 //! | `.new/` | A new version while it is unpacked and checked. |
 //! | `.previous/` | The old version for the moment of an update. |
 //! | `.removing/` | The version for the moment of a removal. |
+//! | `kept/` | After a removal: the files that the app made in its folder (see `keep`). |
 //! | `.download.part` | The download while it is checked. |
 use std::{
     fs, io,
@@ -22,6 +23,7 @@ mod archive;
 #[cfg(windows)]
 mod com_link;
 mod host;
+mod keep;
 mod names;
 mod offer;
 #[cfg(windows)]
@@ -45,6 +47,8 @@ pub(crate) use tree::{begin_remove, discard_staged, stage, swap_in, Download};
 
 /// The folder of the installed version, below the app folder.
 pub(crate) const CURRENT: &str = "current";
+/// The files that a removed app made in its folder, below the app folder.
+pub(crate) const KEPT: &str = "kept";
 
 /// What the install needs from the system. Windows implements it for real; tests use a fake.
 pub(crate) trait Host {
