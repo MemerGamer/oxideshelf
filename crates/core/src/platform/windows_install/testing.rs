@@ -104,3 +104,12 @@ impl Host for TestHost {
         Ok(())
     }
 }
+
+/// A file name that the file system accepts and that is not valid text.
+#[cfg(any(target_os = "linux", windows))]
+pub(crate) fn bad_file_name() -> std::ffi::OsString {
+    #[cfg(windows)]
+    return std::os::windows::ffi::OsStringExt::from_wide(&[0x62, 0xD800, 0x64]);
+    #[cfg(not(windows))]
+    return std::os::unix::ffi::OsStringExt::from_vec(b"bad\xff".to_vec());
+}
