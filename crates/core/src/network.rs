@@ -52,7 +52,7 @@ fn build_agent(total_timeout: Option<Duration>) -> ureq::Agent {
                 .unversioned_rustls_crypto_provider(ring_provider())
                 .build(),
         )
-        .user_agent("Oxideshelf/0.1")
+        .user_agent("Oxideshelf")
         .build()
         .into()
 }

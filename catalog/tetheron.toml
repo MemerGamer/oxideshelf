@@ -28,6 +28,7 @@ asset = '^Tetheron-[0-9.]+-x86_64\.AppImage$'
 kind = "deb"
 arch = "x86_64"
 asset = '^tether_[0-9.]+-1_amd64\.deb$'
+installed_as = "tether"
 
 [[install]]
 kind = "tarball"

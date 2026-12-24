@@ -39,6 +39,11 @@ jobs:
       - run: cargo run -p xtask -- check
       - run: cargo run -p xtask -- site
         if: always()
+      # Installed launchers read the same catalog. The oldest one that must still accept every entry.
+      - name: Read the new catalog with launcher 0.3.0
+        run: bash .github/old_launcher.sh v0.3.0
+      - name: Compare PKGBUILD and .SRCINFO
+        run: bash .github/check_srcinfo.sh packaging/aur
       - run: cargo run -p xtask -- site
         if: always()
         env:

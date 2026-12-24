@@ -23,6 +23,7 @@ signature_note = ""
 kind = "deb"
 arch = "x86_64"
 asset = '^pixelkit_[0-9.]+-1_amd64\.deb$'
+installed_as = "pixelkit"
 
 [[install]]
 kind = "rpm"

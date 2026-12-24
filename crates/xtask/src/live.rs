@@ -150,6 +150,27 @@ pub fn match_assets<'a>(
     }
 }
 
+/// The newest stable release with a tag of this app, in a repository that has several products.
+fn newest_release(releases: &serde_json::Value, tag: &str) -> Result<serde_json::Value, String> {
+    let tag = regex::Regex::new(tag).map_err(|e| e.to_string())?;
+    let stable = |release: &&serde_json::Value| {
+        release["draft"] == false
+            && release["prerelease"] == false
+            && release["tag_name"]
+                .as_str()
+                .is_some_and(|t| tag.is_match(t))
+    };
+    releases
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(stable)
+        // All times are in the same format and in UTC.
+        .max_by_key(|release| release["published_at"].as_str())
+        .cloned()
+        .ok_or_else(|| format!("no stable release has a tag that matches {tag}"))
+}
+
 /// The repository of Oxideshelf itself.
 const LAUNCHER_REPO: &str = "MemerGamer/oxideshelf";
 
@@ -332,7 +353,11 @@ fn check(a: &App, token: Option<&str>) -> AppFacts {
             f.problems.push(format!("Picture commit: {e}"));
         }
     }
-    let rel = json(&format!("{base}/releases/latest"), token);
+    let rel = match &a.release_tag {
+        None => json(&format!("{base}/releases/latest"), token),
+        Some(tag) => json(&format!("{base}/releases?per_page=100"), token)
+            .and_then(|releases| newest_release(&releases, tag)),
+    };
     let mut assets = vec![];
     match rel {
         Ok(v) => {
@@ -472,6 +497,24 @@ mod tests {
             "pkg-1.AppImage"
         );
         assert!(match_assets(&a, "^pkg-[0-9]+\\.AppImage$").is_err());
+    }
+    #[test]
+    fn a_release_of_another_product_in_the_repository_is_not_the_newest() {
+        let release = |tag: &str, day: u32, prerelease: bool| {
+            json!({"tag_name": tag, "draft": false, "prerelease": prerelease,
+                "published_at": format!("2026-12-{day:02}T00:00:00Z")})
+        };
+        let all = json!([
+            release("backend-v0.9.0", 20, false),
+            release("native-v0.7.0-rc1", 19, true),
+            release("native-v0.6.3", 10, false),
+            release("native-v0.6.4", 12, false),
+            release("runtime-native-v1", 21, false),
+        ]);
+        let newest = newest_release(&all, "^native-v").unwrap();
+        assert_eq!(newest["tag_name"], "native-v0.6.4");
+        assert!(newest_release(&all, "^launcher-v").is_err());
+        assert!(newest_release(&json!({}), "^native-v").is_err());
     }
     #[test]
     fn picture_commit_must_be_on_default_branch() {

@@ -33,21 +33,25 @@ asset = '^pubcraft-[0-9.]+-linux-aarch64\.AppImage$'
 kind = "flatpak-bundle"
 arch = "x86_64"
 asset = '^pubcraft-[0-9.]+-linux-x86_64\.flatpak$'
+installed_as = "io.github.dwaa1660.pubcraft"
 
 [[install]]
 kind = "flatpak-bundle"
 arch = "aarch64"
 asset = '^pubcraft-[0-9.]+-linux-aarch64\.flatpak$'
+installed_as = "io.github.dwaa1660.pubcraft"
 
 [[install]]
 kind = "deb"
 arch = "x86_64"
 asset = '^pubcraft-[0-9.]+-linux-x86_64\.deb$'
+installed_as = "pubcraft"
 
 [[install]]
 kind = "deb"
 arch = "aarch64"
 asset = '^pubcraft-[0-9.]+-linux-aarch64\.deb$'
+installed_as = "pubcraft"
 
 [[install]]
 kind = "rpm"
@@ -63,11 +67,13 @@ asset = '^pubcraft-[0-9.]+-linux-aarch64\.rpm$'
 kind = "arch-package"
 arch = "x86_64"
 asset = '^pubcraft-[0-9.]+-linux-x86_64\.pkg\.tar\.zst$'
+installed_as = "pubcraft"
 
 [[install]]
 kind = "arch-package"
 arch = "aarch64"
 asset = '^pubcraft-[0-9.]+-linux-aarch64\.pkg\.tar\.zst$'
+installed_as = "pubcraft"
 
 [[install]]
 kind = "tarball"

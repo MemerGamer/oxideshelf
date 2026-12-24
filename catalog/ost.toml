@@ -29,6 +29,7 @@ asset = '^OST-[0-9.]+-x86_64\.AppImage$'
 kind = "flatpak-bundle"
 arch = "x86_64"
 asset = '^OST-[0-9.]+-x86_64\.flatpak$'
+installed_as = "io.github.RandyNorthrup.ost"
 
 [[install]]
 kind = "tarball"
@@ -39,6 +40,7 @@ asset = '^ost-[0-9.]+-linux-x86_64\.tar\.gz$'
 kind = "deb"
 arch = "x86_64"
 asset = '^ost-desktop_[0-9.]+-1\.ubuntu26\.04_amd64\.deb$'
+installed_as = "ost-desktop"
 
 [[install]]
 kind = "rpm"

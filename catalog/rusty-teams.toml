@@ -30,11 +30,13 @@ asset = '^rusty-teams-[0-9.]+-linux-x86_64\.AppImage$'
 kind = "flatpak-bundle"
 arch = "x86_64"
 asset = '^rusty-teams-[0-9.]+-linux-x86_64\.flatpak$'
+installed_as = "io.github.danieldaeschle.RustyTeams"
 
 [[install]]
 kind = "deb"
 arch = "x86_64"
 asset = '^rusty-teams-[0-9.]+-linux-x86_64\.deb$'
+installed_as = "rusty-teams"
 
 [[install]]
 kind = "rpm"
@@ -45,6 +47,7 @@ asset = '^rusty-teams-[0-9.]+-linux-x86_64\.rpm$'
 kind = "arch-package"
 arch = "x86_64"
 asset = '^rusty-teams-[0-9.]+-linux-x86_64\.pkg\.tar\.zst$'
+installed_as = "rusty-teams"
 
 [[install]]
 kind = "tarball"

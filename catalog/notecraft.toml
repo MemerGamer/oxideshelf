@@ -34,21 +34,25 @@ asset = '^notecraft-[0-9.]+-linux-aarch64\.AppImage$'
 kind = "flatpak-bundle"
 arch = "x86_64"
 asset = '^notecraft-[0-9.]+-linux-x86_64\.flatpak$'
+installed_as = "com.alientechsoftware.notecraft"
 
 [[install]]
 kind = "flatpak-bundle"
 arch = "aarch64"
 asset = '^notecraft-[0-9.]+-linux-aarch64\.flatpak$'
+installed_as = "com.alientechsoftware.notecraft"
 
 [[install]]
 kind = "deb"
 arch = "x86_64"
 asset = '^notecraft-[0-9.]+-linux-x86_64\.deb$'
+installed_as = "notecraft"
 
 [[install]]
 kind = "deb"
 arch = "aarch64"
 asset = '^notecraft-[0-9.]+-linux-aarch64\.deb$'
+installed_as = "notecraft"
 
 [[install]]
 kind = "rpm"
@@ -64,11 +68,13 @@ asset = '^notecraft-[0-9.]+-linux-aarch64\.rpm$'
 kind = "arch-package"
 arch = "x86_64"
 asset = '^notecraft-[0-9.]+-linux-x86_64\.pkg\.tar\.zst$'
+installed_as = "notecraft"
 
 [[install]]
 kind = "arch-package"
 arch = "aarch64"
 asset = '^notecraft-[0-9.]+-linux-aarch64\.pkg\.tar\.zst$'
+installed_as = "notecraft"
 
 [[install]]
 kind = "tarball"

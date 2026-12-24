@@ -32,11 +32,13 @@ asset = '^RustDo-[0-9.]+-aarch64\.AppImage$'
 kind = "deb"
 arch = "x86_64"
 asset = '^rustdo_[0-9.]+-1_amd64\.deb$'
+installed_as = "rustdo"
 
 [[install]]
 kind = "deb"
 arch = "aarch64"
 asset = '^rustdo_[0-9.]+-1_arm64\.deb$'
+installed_as = "rustdo"
 
 [[install]]
 kind = "rpm"

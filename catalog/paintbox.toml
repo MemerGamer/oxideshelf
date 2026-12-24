@@ -27,11 +27,13 @@ asset = '^paintbox-[0-9.]+-x86_64\.AppImage$'
 kind = "flatpak-bundle"
 arch = "x86_64"
 asset = '^paintbox-[0-9.]+-x86_64\.flatpak$'
+installed_as = "io.github.addition_official.Paintbox"
 
 [[install]]
 kind = "deb"
 arch = "x86_64"
 asset = '^paintbox_[0-9.]+-1_amd64\.deb$'
+installed_as = "paintbox"
 
 [[install]]
 kind = "rpm"
