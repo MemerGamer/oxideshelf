@@ -49,16 +49,18 @@ fn remove_tree(path: &Path) -> io::Result<()> {
     }
 }
 
-/// Deletes a version that is not needed any more. It moves to `.new` first, which is always
-/// cleared, so that a half-deleted folder is not taken for a version of the app later.
+/// Deletes a folder that is not needed any more. It moves to `.unpacking` first, which is always
+/// cleared and never holds a checked version. So a half-deleted folder is not taken for a version
+/// of the app or for saved files later. A folder that cannot move stays complete.
 fn discard(app_dir: &Path, folder: &Path) -> io::Result<()> {
-    let bin = app_dir.join(STAGING);
-    let _ = remove_tree(&bin);
-    if fs::rename(folder, &bin).is_ok() {
-        remove_tree(&bin)
-    } else {
-        remove_tree(folder)
+    if !exists(folder) {
+        return Ok(());
     }
+    let bin = app_dir.join(UNPACKING);
+    remove_tree(&bin)?;
+    fs::rename(folder, &bin)?;
+    let _ = remove_tree(&bin);
+    Ok(())
 }
 
 fn exists(path: &Path) -> bool {
@@ -268,6 +270,8 @@ fn swap_message(name: &str, error: &io::Error) -> String {
 pub(crate) struct Swapped {
     app_dir: PathBuf,
     had_previous: bool,
+    /// Whether the files in `kept` are in the new version now.
+    restored: bool,
 }
 
 /// Puts the staged version in place of `current`. The old version moves to `.previous`. When the
@@ -282,6 +286,12 @@ pub(crate) fn swap_in(app_dir: &Path, host: &dyn Host, name: &str) -> Result<Swa
     result
 }
 
+/// Saves the files in the folder of an earlier removal that could not save them. When this one
+/// cannot either, the message says where they are.
+pub(crate) fn save_removed(app_dir: &Path) -> Result<(), String> {
+    save_files(app_dir, &app_dir.join(REMOVING), false)
+}
+
 fn swap_inner(app_dir: &Path, host: &dyn Host, name: &str) -> Result<Swapped, String> {
     let current = app_dir.join(CURRENT);
     let previous = app_dir.join(PREVIOUS);
@@ -292,6 +302,7 @@ fn swap_inner(app_dir: &Path, host: &dyn Host, name: &str) -> Result<Swapped, St
                 .into(),
         );
     }
+    save_and_discard(app_dir, &app_dir.join(REMOVING), false)?;
     let had_current = real_folder(&current)?;
     if had_current {
         // Only a folder that the launcher made is replaced, and then deleted.
@@ -304,21 +315,19 @@ fn swap_inner(app_dir: &Path, host: &dyn Host, name: &str) -> Result<Swapped, St
                 "the current version is unchanged and still works.",
             ));
         }
-        rename_retry(host, &current, &previous).map_err(|error| swap_message(name, &error))?;
     }
     let kept = app_dir.join(KEPT);
-    let carried = if had_current {
-        keep::carry_over(&previous, &staging)
-    } else if real_folder(&kept)? {
-        keep::carry_over(&kept, &staging)
-    } else {
-        Ok(())
-    };
-    if let Err(error) = carried {
-        if had_current && rename_retry(host, &previous, &current).is_err() {
-            return Err(format!("{error}. Restart Oxideshelf to repair the app"));
+    let mut restored = false;
+    if had_current {
+        rename_retry(host, &current, &previous).map_err(|error| swap_message(name, &error))?;
+        if let Err(error) = keep::carry_over(&previous, &staging) {
+            if rename_retry(host, &previous, &current).is_err() {
+                return Err(format!("{error}. Restart Oxideshelf to repair the app"));
+            }
+            return Err(error);
         }
-        return Err(error);
+    } else if real_folder(&kept)? {
+        restored = keep::restore(&kept, &staging)?;
     }
     if let Err(error) = rename_retry(host, &staging, &current) {
         if had_current && rename_retry(host, &previous, &current).is_err() {
@@ -331,6 +340,7 @@ fn swap_inner(app_dir: &Path, host: &dyn Host, name: &str) -> Result<Swapped, St
     Ok(Swapped {
         app_dir: app_dir.to_owned(),
         had_previous: had_current,
+        restored,
     })
 }
 
@@ -341,7 +351,9 @@ impl Swapped {
         if self.had_previous {
             let _ = discard(&self.app_dir, &self.app_dir.join(PREVIOUS));
         }
-        let _ = remove_tree(&self.app_dir.join(KEPT));
+        if self.restored {
+            let _ = discard(&self.app_dir, &self.app_dir.join(KEPT));
+        }
     }
 
     /// The update failed after the swap: the old version comes back.
@@ -373,12 +385,8 @@ pub(crate) struct Removal {
 pub(crate) fn begin_remove(app_dir: &Path, host: &dyn Host, name: &str) -> Result<Removal, String> {
     let current = app_dir.join(CURRENT);
     let removing = app_dir.join(REMOVING);
-    if exists(&removing) {
-        return Err(
-            "A leftover of an earlier removal needs attention; restart Oxideshelf and try again"
-                .into(),
-        );
-    }
+    let kept = app_dir.join(KEPT);
+    save_and_discard(app_dir, &removing, false)?;
     if !real_folder(&current)? {
         return Ok(Removal {
             app_dir: app_dir.to_owned(),
@@ -394,9 +402,13 @@ pub(crate) fn begin_remove(app_dir: &Path, host: &dyn Host, name: &str) -> Resul
     if in_use(host, &current) {
         return Err(in_use_message(name, "nothing was removed."));
     }
-    // An install brings these files back into `current`, so this is an old copy of them.
-    remove_tree(&app_dir.join(KEPT))
-        .map_err(|_| "Oxideshelf could not clear an old copy of the app's files")?;
+    // An install brings these files back into `current`, so there is rarely something here.
+    if !restore_kept(app_dir)? {
+        return Err(format!(
+            "Nothing was removed, because files of an earlier install of {name} are still in {}. Move the ones you want to keep to another place, delete that folder, and try again",
+            kept.display()
+        ));
+    }
     rename_retry(host, &current, &removing).map_err(|error| {
         if is_in_use(&error) {
             in_use_message(name, "nothing was removed.")
@@ -412,9 +424,12 @@ pub(crate) fn begin_remove(app_dir: &Path, host: &dyn Host, name: &str) -> Resul
 
 impl Removal {
     /// The removal is final. The files that the app made go to `kept`. If they cannot, nothing
-    /// is deleted, and the next start tries again.
-    pub(crate) fn finish(self) {
-        let _ = save_and_discard(&self.app_dir, &self.app_dir.join(REMOVING));
+    /// is deleted, and the message says where they are.
+    pub(crate) fn finish(self) -> Result<(), String> {
+        save_removed(&self.app_dir)?;
+        // The next start clears a folder that Windows still holds.
+        let _ = discard(&self.app_dir, &self.app_dir.join(REMOVING));
+        Ok(())
     }
 
     /// The removal failed later: the app comes back.
@@ -429,17 +444,46 @@ impl Removal {
     }
 }
 
-/// Deletes a version of the app, but not the files that the app made in it.
-fn save_and_discard(app_dir: &Path, folder: &Path) -> Result<(), String> {
+/// Puts the files that the app made in `folder` into `kept`. `older` says that what is in `kept`
+/// already comes from a later version of the app.
+fn save_files(app_dir: &Path, folder: &Path, older: bool) -> Result<(), String> {
     if !real_folder(folder)? {
         return Ok(());
     }
-    keep::save(folder, &app_dir.join(KEPT))?;
-    discard(app_dir, folder).map_err(|_| "Oxideshelf could not clear a leftover app folder".into())
+    keep::save(folder, &app_dir.join(KEPT), older).map_err(|error| {
+        format!(
+            "{error}. Your files from the removed app are still in {}. Move the ones you want to keep to another place, delete that folder, and try again",
+            folder.display()
+        )
+    })
+}
+
+/// Deletes a version of the app, but not the files that the app made in it.
+fn save_and_discard(app_dir: &Path, folder: &Path, older: bool) -> Result<(), String> {
+    save_files(app_dir, folder, older)?;
+    discard(app_dir, folder).map_err(|_| {
+        "A leftover folder of the app is still in use. Wait a moment and try again".into()
+    })
+}
+
+/// Brings files that are still in `kept` into `current`. Returns `false` when the app has made
+/// other files with the same names since; `kept` then stays.
+fn restore_kept(app_dir: &Path) -> Result<bool, String> {
+    let kept = app_dir.join(KEPT);
+    if !real_folder(&kept)? {
+        return Ok(true);
+    }
+    let complete = keep::restore(&kept, &app_dir.join(CURRENT))?;
+    if complete {
+        discard(app_dir, &kept)
+            .map_err(|_| "Oxideshelf could not clear an old copy of the app's files")?;
+    }
+    Ok(complete)
 }
 
 /// Repairs an app folder after an interruption. `record_sha` is the SHA-256 in the record of the
-/// app, or `None` when the app has no record. The folder that matches the record wins.
+/// app, or `None` when the app has no record. The folder that matches the record wins. A folder
+/// is only deleted when the files that the app made in it are in another one.
 pub(crate) fn recover(app_dir: &Path, record_sha: Option<&str>) -> Result<(), String> {
     match fs::symlink_metadata(app_dir) {
         Ok(meta) if meta.is_dir() => {}
@@ -458,20 +502,24 @@ pub(crate) fn recover(app_dir: &Path, record_sha: Option<&str>) -> Result<(), St
     remove_tree(&app_dir.join(UNPACKING))
         .map_err(|_| "Oxideshelf could not clear an interrupted update")?;
     let Some(sha) = record_sha else {
-        if marker_of(&current).is_some() {
-            save_and_discard(app_dir, &current)?;
+        save_and_discard(app_dir, &removing, false)?;
+        let has_current = marker_of(&current).is_some();
+        if has_current {
+            save_and_discard(app_dir, &current, false)?;
         }
-        save_and_discard(app_dir, &removing)?;
-        save_and_discard(app_dir, &previous)?;
+        save_and_discard(app_dir, &previous, has_current)?;
         let _ = remove_tree(&app_dir.join("icon.png"));
         let _ = fs::remove_dir(app_dir);
         return Ok(());
     };
     let matches = |folder: &Path| marker_of(folder).as_deref() == Some(sha);
     let restore = |from: &Path| -> Result<(), String> {
-        remove_tree(&current)
-            .map_err(|_| "Oxideshelf could not restore the previous app release")?;
-        fs::rename(from, &current)
+        // The person may have used the version that has no record yet.
+        if real_folder(&current)? {
+            keep::carry_over(&current, from)?;
+        }
+        discard(app_dir, &current)
+            .and_then(|()| fs::rename(from, &current))
             .map_err(|_| "Oxideshelf could not restore the previous app release".to_owned())
     };
     if exists(&previous) {
@@ -489,8 +537,7 @@ pub(crate) fn recover(app_dir: &Path, record_sha: Option<&str>) -> Result<(), St
     }
     if exists(&removing) {
         if matches(&current) {
-            remove_tree(&removing)
-                .map_err(|_| "Oxideshelf could not clear an interrupted removal")?;
+            save_and_discard(app_dir, &removing, false)?;
         } else if matches(&removing) {
             restore(&removing)?;
         } else {
@@ -498,9 +545,8 @@ pub(crate) fn recover(app_dir: &Path, record_sha: Option<&str>) -> Result<(), St
         }
     }
     if matches(&current) {
-        // The install brought these files back into `current`.
-        remove_tree(&app_dir.join(KEPT))
-            .map_err(|_| "Oxideshelf could not clear an old copy of the app's files")?;
+        // Files that clash with newer ones stay in `kept`. That does not stop the app.
+        restore_kept(app_dir)?;
     }
     Ok(())
 }
@@ -508,6 +554,8 @@ pub(crate) fn recover(app_dir: &Path, record_sha: Option<&str>) -> Result<(), St
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(any(target_os = "linux", windows))]
+    use crate::platform::windows_install::testing::bad_file_name;
     use crate::platform::windows_install::testing::TestHost;
     use crate::zipcheck::testzip::{zip, Part};
 
@@ -760,7 +808,7 @@ mod tests {
             .commit();
         let removal = begin_remove(app, &host, "Sample").unwrap();
         assert_eq!(names(app), [".removing"]);
-        removal.finish();
+        removal.finish().unwrap();
         assert!(names(app).is_empty());
     }
 
@@ -804,7 +852,10 @@ mod tests {
             .unwrap()
             .commit();
         host.unlock_after(2);
-        begin_remove(app, &host, "Sample").unwrap().finish();
+        begin_remove(app, &host, "Sample")
+            .unwrap()
+            .finish()
+            .unwrap();
         assert!(names(app).is_empty());
     }
 
@@ -952,6 +1003,120 @@ mod tests {
             assert_eq!(names(app), [left], "{state:?}");
             assert_eq!(read(app, inside), "letters", "{state:?}");
         }
+    }
+
+    /// A removed app whose files could not be saved, because one name is not valid text.
+    #[cfg(any(target_os = "linux", windows))]
+    fn removed_with_a_bad_name(host: &TestHost) -> (tempfile::TempDir, PathBuf, String) {
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path();
+        install(app, host, &[("Sample.exe", b"v1")], OLD)
+            .unwrap()
+            .commit();
+        fs::write(app.join("current/inbox.db"), b"letters").unwrap();
+        let bad = bad_file_name();
+        fs::write(app.join("current").join(&bad), b"x").unwrap();
+        let error = begin_remove(app, host, "Sample")
+            .unwrap()
+            .finish()
+            .unwrap_err();
+        let bad = app.join(".removing").join(bad);
+        (dir, bad, error)
+    }
+
+    #[cfg(any(target_os = "linux", windows))]
+    #[test]
+    fn files_that_a_removal_could_not_save_are_never_deleted() {
+        let host = TestHost::default();
+        let (dir, bad, removal_error) = removed_with_a_bad_name(&host);
+        let app = dir.path();
+        let place = app.join(".removing").display().to_string();
+        assert!(removal_error.contains(&place), "{removal_error}");
+        // A new install is refused, and says where the files are and what to do.
+        let error = install(app, &host, &[("Sample.exe", b"v2")], NEW).unwrap_err();
+        assert!(error.contains(&place), "{error}");
+        assert!(error.contains("delete that folder"), "{error}");
+        assert_eq!(names(app), [".removing"]);
+        assert_eq!(read(app, ".removing/inbox.db"), "letters");
+        // The next start does not delete them either.
+        let error = recover(app, None).unwrap_err();
+        assert!(error.contains(&place), "{error}");
+        assert_eq!(read(app, ".removing/inbox.db"), "letters");
+        // Once the file is gone, a new install brings the rest back.
+        fs::remove_file(bad).unwrap();
+        install(app, &host, &[("Sample.exe", b"v2")], NEW)
+            .unwrap()
+            .commit();
+        assert_eq!(names(app), ["current"]);
+        assert_eq!(read(app, "current/inbox.db"), "letters");
+        assert_eq!(read(app, "current/Sample.exe"), "v2");
+    }
+
+    #[cfg(any(target_os = "linux", windows))]
+    #[test]
+    fn recovery_beside_an_installed_app_keeps_or_restores_the_files_of_a_removal() {
+        // The app was installed again by a version that did not look at `.removing`.
+        let host = TestHost::default();
+        let (dir, bad, _) = removed_with_a_bad_name(&host);
+        let app = dir.path();
+        fs::create_dir(app.join("current")).unwrap();
+        fs::write(app.join("current/Sample.exe"), b"v2").unwrap();
+        keep::write_list(&app.join("current")).unwrap();
+        fs::write(app.join("current").join(MARKER), NEW).unwrap();
+        recover(app, Some(NEW)).unwrap_err();
+        assert_eq!(read(app, ".removing/inbox.db"), "letters");
+        fs::remove_file(bad).unwrap();
+        recover(app, Some(NEW)).unwrap();
+        assert_eq!(names(app), ["current"]);
+        assert_eq!(read(app, "current/inbox.db"), "letters");
+        assert_eq!(read(app, "current/Sample.exe"), "v2");
+    }
+
+    #[test]
+    fn saved_files_that_clash_with_newer_ones_stay_and_stop_only_a_removal() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path();
+        let host = TestHost::default();
+        let set = |text: &str| fs::write(app.join("current/settings.ini"), text).unwrap();
+        install(app, &host, &[("Sample.exe", b"v1")], OLD)
+            .unwrap()
+            .commit();
+        set("earlier");
+        begin_remove(app, &host, "Sample")
+            .unwrap()
+            .finish()
+            .unwrap();
+        fs::rename(app.join("kept"), app.join("aside")).unwrap();
+        install(app, &host, &[("Sample.exe", b"v1")], OLD)
+            .unwrap()
+            .commit();
+        set("later");
+        fs::rename(app.join("aside"), app.join("kept")).unwrap();
+
+        recover(app, Some(OLD)).unwrap();
+        install(app, &host, &[("Sample.exe", b"v2")], NEW)
+            .unwrap()
+            .commit();
+        let error = begin_remove(app, &host, "Sample").unwrap_err();
+        assert!(error.contains("Nothing was removed"), "{error}");
+        assert_eq!(names(app), ["current", "kept"]);
+        assert_eq!(read(app, "kept/settings.ini"), "earlier");
+        assert_eq!(read(app, "current/settings.ini"), "later");
+    }
+
+    #[test]
+    fn going_back_to_the_old_version_keeps_what_was_made_in_the_new_one() {
+        let dir = app_with(Some(NEW), Some(OLD), None);
+        let app = dir.path();
+        for folder in ["current", ".previous"] {
+            keep::write_list(&app.join(folder)).unwrap();
+            fs::write(app.join(folder).join("inbox.db"), "one letter").unwrap();
+        }
+        fs::write(app.join("current/inbox.db"), "two letters").unwrap();
+        recover(app, Some(OLD)).unwrap();
+        assert_eq!(names(app), ["current"]);
+        assert_eq!(read(app, "current/Sample.exe"), "previous");
+        assert_eq!(read(app, "current/inbox.db"), "two letters");
     }
 
     #[test]

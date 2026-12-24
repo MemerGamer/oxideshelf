@@ -17,8 +17,8 @@
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 use super::*;
 use crate::{
-    catalog::{find_bundle_asset, native_arch, validate_asset, BundleFile},
-    macos::{bundle, dmg, quarantine, STAGE_PREFIX},
+    catalog::{find_bundle_asset, validate_asset, BundleFile},
+    macos::{bundle, dmg, quarantine, running, STAGE_PREFIX},
     store::valid_bundle_name,
     zipcheck::{self, Archive},
 };
@@ -108,8 +108,10 @@ pub(super) fn install(
     }
     if let Some(record) = &old {
         ensure_update_compatible(record, &source)?;
+        // Say so before the download, not after it.
+        ensure_closed(shared, record, &source.app.name)?;
     }
-    let (choice, asset, kind) = find_bundle_asset(&source, native_arch())
+    let (choice, asset, kind) = find_bundle_asset(&source, platform::host_arch())
         .ok_or("This app has no .dmg or .zip file for this Mac; use the release page")?;
     validate_asset(&source, Some(&choice.asset), asset)?;
     let asset = asset.clone();
@@ -187,6 +189,17 @@ pub(super) fn install(
     )
 }
 
+/// An open app must be quit before an update takes its files away.
+fn ensure_closed(shared: &Shared, record: &InstalledRecord, name: &str) -> Result<(), String> {
+    if running::is_running(&shared.store.bundles_dir().join(&record.file)) {
+        return Err(running::message(
+            name,
+            "the current version is unchanged and still works.",
+        ));
+    }
+    Ok(())
+}
+
 fn unpack_zip(
     download: &Path,
     new_dir: &Path,
@@ -254,6 +267,7 @@ fn commit(
     }
     if let Some(existing) = &current_old {
         ensure_update_compatible(existing, source)?;
+        ensure_closed(shared, existing, &source.app.name)?;
     }
     let before = current.clone();
     let name = record.file.clone();
@@ -348,6 +362,10 @@ pub(super) fn remove(shared: &Shared, id: &AppId) -> Result<(), String> {
     let target = bundles.join(&record.file);
     // Only the folder that the record names, and only if it is a real folder.
     let present = folder_exists(&target, "The installed app")?;
+    if present && running::is_running(&target) {
+        let name = record.name.as_deref().unwrap_or(&record.file);
+        return Err(running::message(name, "nothing was removed."));
+    }
     let stage_path = stage_path(&bundles, id);
     let mut stage = None;
     if present {

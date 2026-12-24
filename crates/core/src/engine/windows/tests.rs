@@ -373,6 +373,34 @@ fn files_that_the_app_made_survive_updates_and_a_removal() {
     files_of_the_app_are_kept(&World::new(), &TestHost::default());
 }
 
+#[cfg(any(target_os = "linux", windows))]
+#[test]
+fn files_that_a_removal_could_not_save_stop_the_next_install_before_the_download() {
+    let world = World::new();
+    let host = TestHost::default();
+    let app = world.app_dir();
+    let release = Release::zip(1, &[("Sample/Sample.exe", b"program")]);
+    world.install(&host, &release, false).unwrap();
+    fs::write(app.join("current/inbox.db"), b"letters").unwrap();
+    let bad = crate::platform::windows_install::testing::bad_file_name();
+    fs::write(app.join("current").join(&bad), b"x").unwrap();
+    let place = app.join(".removing").display().to_string();
+
+    let error = world.remove(&host).unwrap_err();
+    assert!(error.contains("was removed, but not its files"), "{error}");
+    assert!(error.contains(&place), "{error}");
+    assert_eq!(world.version(), None);
+    let error = world.install(&host, &release, false).unwrap_err();
+    assert!(error.contains(&place), "{error}");
+    assert_eq!(world.version(), None);
+    assert_eq!(read(&app, ".removing/inbox.db"), "letters");
+
+    fs::remove_file(app.join(".removing").join(bad)).unwrap();
+    world.install(&host, &release, false).unwrap();
+    assert_eq!(names(&app), ["current"]);
+    assert_eq!(read(&app, "current/inbox.db"), "letters");
+}
+
 fn fake_lock<'a>(host: &'a TestHost) -> impl Fn(&Path) -> Box<dyn FnOnce() + 'a> + 'a {
     move |_| {
         host.set_probe_locked(true);
