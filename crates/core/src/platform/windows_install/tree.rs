@@ -16,8 +16,11 @@ const UNPACKING: &str = ".unpacking";
 const PREVIOUS: &str = ".previous";
 const REMOVING: &str = ".removing";
 const DOWNLOAD: &str = ".download.part";
-/// How often to try while another process holds a file, with a pause after each try.
-const TRIES: u32 = 12;
+/// How often to look whether a program still runs, with a pause after each look: two seconds.
+const LOOKS: u32 = 12;
+/// How often to try to move a folder. No program of the app runs then, but Windows can hold the
+/// folder of a program that has just ended for some seconds: ten seconds, and less in tests.
+const RENAMES: u32 = if cfg!(test) { 4 } else { 65 };
 const PAUSE: Duration = Duration::from_millis(150);
 const MAX_PROBES: usize = 4000;
 
@@ -88,7 +91,7 @@ fn rename_retry(host: &dyn Host, from: &Path, to: &Path) -> io::Result<()> {
     loop {
         match host.rename(from, to) {
             Ok(()) => return Ok(()),
-            Err(error) if is_in_use(&error) && attempt < TRIES => {
+            Err(error) if is_in_use(&error) && attempt < RENAMES => {
                 attempt += 1;
                 thread::sleep(PAUSE);
             }
@@ -100,11 +103,11 @@ fn rename_retry(host: &dyn Host, from: &Path, to: &Path) -> io::Result<()> {
 /// Whether a program of the app in `root` is running. An app that was just closed, or a virus
 /// scanner, can hold a file for a moment longer, so this looks again before it says yes.
 pub(crate) fn in_use(host: &dyn Host, root: &Path) -> bool {
-    for attempt in 1..=TRIES {
+    for look in 1..=LOOKS {
         if host.locked_file(root).is_none() {
             return false;
         }
-        if attempt < TRIES {
+        if look < LOOKS {
             thread::sleep(PAUSE);
         }
     }
