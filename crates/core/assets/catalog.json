@@ -72,6 +72,7 @@
           ]
         },
         "name": "Archtoys",
+        "other_systems": [],
         "replaces": [
           "Microsoft PowerToys"
         ],
@@ -89,41 +90,41 @@
         "checksum_file": {
           "algorithm": "sha256",
           "name": "SHA256SUMS",
-          "url": "https://github.com/Mujtaba1i/Archtoys/releases/download/v1.0.2/SHA256SUMS"
+          "url": "https://github.com/Mujtaba1i/Archtoys/releases/download/v1.2.1/SHA256SUMS"
         },
         "installs": [
           {
             "checksum": null,
-            "name": "Archtoys-1.0.2-x86_64.AppImage",
-            "sha256": "c9c56f06bc56529f61e7e35cf40b3142b76c6de4231f412e405dbf701ccc79ce",
-            "size": 13847032,
-            "url": "https://github.com/Mujtaba1i/Archtoys/releases/download/v1.0.2/Archtoys-1.0.2-x86_64.AppImage"
+            "name": "Archtoys-1.2.1-x86_64.AppImage",
+            "sha256": "71d46b462104bab1725cfb420a34ad5d56b21a676d8f4730109a296e0eb75da4",
+            "size": 14785016,
+            "url": "https://github.com/Mujtaba1i/Archtoys/releases/download/v1.2.1/Archtoys-1.2.1-x86_64.AppImage"
           },
           {
             "checksum": null,
-            "name": "archtoys_1.0.2_amd64.deb",
-            "sha256": "81c8879e8dc3c1ac5691612e8ad502ba8c3939a2f4f41617cbffa797bca3a1ab",
-            "size": 9863768,
-            "url": "https://github.com/Mujtaba1i/Archtoys/releases/download/v1.0.2/archtoys_1.0.2_amd64.deb"
+            "name": "archtoys_1.2.1_amd64.deb",
+            "sha256": "45b667d32d80a341b7ff83bf4f205d1da061d4b34b75bcf1d2e597df4702de1e",
+            "size": 10559980,
+            "url": "https://github.com/Mujtaba1i/Archtoys/releases/download/v1.2.1/archtoys_1.2.1_amd64.deb"
           },
           {
             "checksum": null,
-            "name": "fedora-45-x86_64-archtoys-1.0.2-1.fc45.x86_64.rpm",
-            "sha256": "e7c3211b80ed68cba41556e04474fba65f61f6ef8e59e5e1b9493ba1ba3728ed",
-            "size": 11107706,
-            "url": "https://github.com/Mujtaba1i/Archtoys/releases/download/v1.0.2/fedora-45-x86_64-archtoys-1.0.2-1.fc45.x86_64.rpm"
+            "name": "fedora-45-x86_64-archtoys-1.2.1-1.fc45.x86_64.rpm",
+            "sha256": "a33bfa3886e084038388c575e9b10ecc0822fcc5623cdd68751a3a1fefb1c446",
+            "size": 11807696,
+            "url": "https://github.com/Mujtaba1i/Archtoys/releases/download/v1.2.1/fedora-45-x86_64-archtoys-1.2.1-1.fc45.x86_64.rpm"
           },
           {
             "checksum": null,
             "name": "archtoys-linux-x86_64.tar.gz",
-            "sha256": "25744c57da125c5c8c26b790293ba450203198adfa7c98e9009da6cd55f821fc",
-            "size": 13614093,
-            "url": "https://github.com/Mujtaba1i/Archtoys/releases/download/v1.0.2/archtoys-linux-x86_64.tar.gz"
+            "sha256": "3417005b54f259f12fdf7fbb4337213f6c889d03ceb24ead00b80e7404809472",
+            "size": 14671102,
+            "url": "https://github.com/Mujtaba1i/Archtoys/releases/download/v1.2.1/archtoys-linux-x86_64.tar.gz"
           },
           null,
           null
         ],
-        "last_commit": "2026-12-14T11:48:06Z",
+        "last_commit": "2026-12-23T17:38:30Z",
         "media": {
           "icon": {
             "height": 96,
@@ -171,10 +172,11 @@
             }
           ]
         },
+        "other_systems": [],
         "problems": [],
-        "released": "2026-12-12T08:52:15Z",
-        "stars": 73,
-        "version": "v1.0.2"
+        "released": "2026-12-23T18:03:15Z",
+        "stars": 76,
+        "version": "v1.2.1"
       }
     },
     {
@@ -226,6 +228,18 @@
           ]
         },
         "name": "DataCraft",
+        "other_systems": [
+          {
+            "arch": "aarch64",
+            "asset": "^datacraft-[0-9.]+-aarch64-apple-darwin\\.tar\\.gz$",
+            "system": "macos"
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^datacraft-[0-9.]+-x86_64-pc-windows-msvc\\.zip$",
+            "system": "windows"
+          }
+        ],
         "replaces": [
           "Microsoft Access"
         ],
@@ -243,25 +257,25 @@
         "checksum_file": {
           "algorithm": "sha256",
           "name": "checksums-sha256.txt",
-          "url": "https://github.com/RealRauch/datacraft/releases/download/v0.2.4/checksums-sha256.txt"
+          "url": "https://github.com/RealRauch/datacraft/releases/download/v0.2.6/checksums-sha256.txt"
         },
         "installs": [
           {
             "checksum": null,
-            "name": "datacraft-0.2.4-x86_64.AppImage",
-            "sha256": "706e08164c959a8e45a98efbe227d88bfc877ada5a4542c8b77105b2482f3e64",
-            "size": 22051320,
-            "url": "https://github.com/RealRauch/datacraft/releases/download/v0.2.4/datacraft-0.2.4-x86_64.AppImage"
+            "name": "datacraft-0.2.6-x86_64.AppImage",
+            "sha256": "fff22871f72520fabc472d533b8368d5dedef94485540b43a6683a85ef2adee1",
+            "size": 22645240,
+            "url": "https://github.com/RealRauch/datacraft/releases/download/v0.2.6/datacraft-0.2.6-x86_64.AppImage"
           },
           {
             "checksum": null,
-            "name": "datacraft-0.2.4-x86_64-unknown-linux-gnu.tar.gz",
-            "sha256": "c63d0fed2749c2a5299b3257b3fdac9b7fc3bd077d0aec0436eb91abc9e6ffb4",
-            "size": 23064984,
-            "url": "https://github.com/RealRauch/datacraft/releases/download/v0.2.4/datacraft-0.2.4-x86_64-unknown-linux-gnu.tar.gz"
+            "name": "datacraft-0.2.6-x86_64-unknown-linux-gnu.tar.gz",
+            "sha256": "6b55ad573656c5de4d4a8fdb8fa3d56fc4de8417598e3d2a7d310f8be28d3ee0",
+            "size": 23521151,
+            "url": "https://github.com/RealRauch/datacraft/releases/download/v0.2.6/datacraft-0.2.6-x86_64-unknown-linux-gnu.tar.gz"
           }
         ],
-        "last_commit": "2026-12-17T00:33:09Z",
+        "last_commit": "2026-12-18T02:17:48Z",
         "media": {
           "icon": {
             "height": 96,
@@ -309,10 +323,24 @@
             }
           ]
         },
+        "other_systems": [
+          {
+            "name": "datacraft-0.2.6-aarch64-apple-darwin.tar.gz",
+            "sha256": "a5ba209ec14e76dafc5733311a7d08ee78490a875e9705b70bfddeb6ea180e77",
+            "size": 18759038,
+            "url": "https://github.com/RealRauch/datacraft/releases/download/v0.2.6/datacraft-0.2.6-aarch64-apple-darwin.tar.gz"
+          },
+          {
+            "name": "datacraft-0.2.6-x86_64-pc-windows-msvc.zip",
+            "sha256": "0ab2c0f26149922c455b05e7a56e564a8dec182650c06e0429b538a44fbf3a4e",
+            "size": 19884410,
+            "url": "https://github.com/RealRauch/datacraft/releases/download/v0.2.6/datacraft-0.2.6-x86_64-pc-windows-msvc.zip"
+          }
+        ],
         "problems": [],
-        "released": "2026-12-05T19:47:40Z",
-        "stars": 16,
-        "version": "v0.2.4"
+        "released": "2026-12-18T02:14:14Z",
+        "stars": 22,
+        "version": "v0.2.6"
       }
     },
     {
@@ -435,6 +463,23 @@
           ]
         },
         "name": "DeckCraft",
+        "other_systems": [
+          {
+            "arch": "universal",
+            "asset": "^deckcraft-[0-9.]+-macos-universal\\.dmg$",
+            "system": "macos"
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^deckcraft-[0-9.]+-windows-x64-portable\\.zip$",
+            "system": "windows"
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^deckcraft-[0-9.]+-windows-arm64-portable\\.zip$",
+            "system": "windows"
+          }
+        ],
         "replaces": [
           "Microsoft PowerPoint"
         ],
@@ -542,7 +587,7 @@
           null,
           null
         ],
-        "last_commit": "2026-12-16T20:26:20Z",
+        "last_commit": "2026-12-24T00:15:53Z",
         "media": {
           "icon": {
             "height": 96,
@@ -590,9 +635,29 @@
             }
           ]
         },
+        "other_systems": [
+          {
+            "name": "deckcraft-0.20.0-macos-universal.dmg",
+            "sha256": "e820ee8f0d4cf938de1e759607a45e6361111c938eca1491c796d5825d6ead86",
+            "size": 124264814,
+            "url": "https://github.com/storytold/deckcraft/releases/download/v0.20.0/deckcraft-0.20.0-macos-universal.dmg"
+          },
+          {
+            "name": "deckcraft-0.20.0-windows-x64-portable.zip",
+            "sha256": "742230a2cc80460cac8346d91454e80bdde6b3d722055a517cf61ab8aa9e14b5",
+            "size": 111137479,
+            "url": "https://github.com/storytold/deckcraft/releases/download/v0.20.0/deckcraft-0.20.0-windows-x64-portable.zip"
+          },
+          {
+            "name": "deckcraft-0.20.0-windows-arm64-portable.zip",
+            "sha256": "a4f4c7eeb41f7ea4262458579832d9f480efdaf8f53e1b30f8f2f3fd73411479",
+            "size": 107117314,
+            "url": "https://github.com/storytold/deckcraft/releases/download/v0.20.0/deckcraft-0.20.0-windows-arm64-portable.zip"
+          }
+        ],
         "problems": [],
         "released": "2026-11-28T20:55:59Z",
-        "stars": 5199,
+        "stars": 5262,
         "version": "v0.20.0"
       }
     },
@@ -668,6 +733,18 @@
           ]
         },
         "name": "DeskVNC",
+        "other_systems": [
+          {
+            "arch": "universal",
+            "asset": "^DeskVNCViewer_[0-9.]+_universal\\.dmg$",
+            "system": "macos"
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^DeskVNCViewer_[0-9.]+_x64_en-US\\.msi$",
+            "system": "windows"
+          }
+        ],
         "replaces": [
           "Microsoft Remote Desktop"
         ],
@@ -685,53 +762,53 @@
         "checksum_file": {
           "algorithm": "sha256",
           "name": "SHA256SUMS.txt",
-          "url": "https://github.com/psmux/DeskVNC/releases/download/v0.37.6/SHA256SUMS.txt"
+          "url": "https://github.com/psmux/DeskVNC/releases/download/v0.37.9/SHA256SUMS.txt"
         },
         "installs": [
           {
             "checksum": null,
-            "name": "DeskVNCViewer_0.37.6_amd64.AppImage",
-            "sha256": "3d15cf6152714f6803fc02d26f6270e660fbae692b8be5f32c826e96c8da4cb5",
-            "size": 119499256,
-            "url": "https://github.com/psmux/DeskVNC/releases/download/v0.37.6/DeskVNCViewer_0.37.6_amd64.AppImage"
+            "name": "DeskVNCViewer_0.37.9_amd64.AppImage",
+            "sha256": "3753807c72fa04e8719bd7bb1155c87c9621f251e0e2dce325a1166518ef55f5",
+            "size": 119482872,
+            "url": "https://github.com/psmux/DeskVNC/releases/download/v0.37.9/DeskVNCViewer_0.37.9_amd64.AppImage"
           },
           {
             "checksum": null,
-            "name": "DeskVNCViewer_0.37.6_aarch64.AppImage",
-            "sha256": "d59cabe18542f867aec17fe031a6234220fedb438681636699a42446b9dd2ade",
-            "size": 115661320,
-            "url": "https://github.com/psmux/DeskVNC/releases/download/v0.37.6/DeskVNCViewer_0.37.6_aarch64.AppImage"
+            "name": "DeskVNCViewer_0.37.9_aarch64.AppImage",
+            "sha256": "1a1b7a97753737b8674324550b55607062faf2526e463d41505bbe7d2a66e1a2",
+            "size": 115628552,
+            "url": "https://github.com/psmux/DeskVNC/releases/download/v0.37.9/DeskVNCViewer_0.37.9_aarch64.AppImage"
           },
           {
             "checksum": null,
-            "name": "DeskVNCViewer_0.37.6_amd64.deb",
-            "sha256": "7f22538b0e06e624ee44fe3085ec1b41267295ba56bd7a8fe06be78bf1e55395",
-            "size": 46108896,
-            "url": "https://github.com/psmux/DeskVNC/releases/download/v0.37.6/DeskVNCViewer_0.37.6_amd64.deb"
+            "name": "DeskVNCViewer_0.37.9_amd64.deb",
+            "sha256": "3a563697907d636b4abacf9cd9c8b0eb4a7a4a4415f61422ade1de75151f5596",
+            "size": 46126426,
+            "url": "https://github.com/psmux/DeskVNC/releases/download/v0.37.9/DeskVNCViewer_0.37.9_amd64.deb"
           },
           {
             "checksum": null,
-            "name": "DeskVNCViewer_0.37.6_arm64.deb",
-            "sha256": "342ad72cfface4055bbf31247a89c453ac8eb756bfb5ed1e73c71bee1a809ce3",
-            "size": 44235568,
-            "url": "https://github.com/psmux/DeskVNC/releases/download/v0.37.6/DeskVNCViewer_0.37.6_arm64.deb"
+            "name": "DeskVNCViewer_0.37.9_arm64.deb",
+            "sha256": "c1d5f0a6fa5e8c21855340be4af2985f67990e48c46ccdafa57ecd02428b1985",
+            "size": 44255866,
+            "url": "https://github.com/psmux/DeskVNC/releases/download/v0.37.9/DeskVNCViewer_0.37.9_arm64.deb"
           },
           {
             "checksum": null,
-            "name": "DeskVNCViewer-0.37.6-1.x86_64.rpm",
-            "sha256": "5622fe3ffb55ca3a973eefa4f6e6e267b4217d2f4d8a904c5e5a4f3a2a5966bb",
-            "size": 46118056,
-            "url": "https://github.com/psmux/DeskVNC/releases/download/v0.37.6/DeskVNCViewer-0.37.6-1.x86_64.rpm"
+            "name": "DeskVNCViewer-0.37.9-1.x86_64.rpm",
+            "sha256": "732a90497e05a1f36e864ddda6746eca821ee8420e23c93807177a002ba07dac",
+            "size": 46136245,
+            "url": "https://github.com/psmux/DeskVNC/releases/download/v0.37.9/DeskVNCViewer-0.37.9-1.x86_64.rpm"
           },
           {
             "checksum": null,
-            "name": "DeskVNCViewer-0.37.6-1.aarch64.rpm",
-            "sha256": "5d18104d977a5202f329a3014fe92c98eeef29bb41e9feae689011fb60450cc8",
-            "size": 44246757,
-            "url": "https://github.com/psmux/DeskVNC/releases/download/v0.37.6/DeskVNCViewer-0.37.6-1.aarch64.rpm"
+            "name": "DeskVNCViewer-0.37.9-1.aarch64.rpm",
+            "sha256": "2e0f53a8b1382e4aaa7bff6e8191c22d8ee1711c5884a57e41c3d9a778990f41",
+            "size": 44260447,
+            "url": "https://github.com/psmux/DeskVNC/releases/download/v0.37.9/DeskVNCViewer-0.37.9-1.aarch64.rpm"
           }
         ],
-        "last_commit": "2026-12-17T10:12:01Z",
+        "last_commit": "2026-12-23T20:42:07Z",
         "media": {
           "icon": {
             "height": 96,
@@ -779,10 +856,24 @@
             }
           ]
         },
+        "other_systems": [
+          {
+            "name": "DeskVNCViewer_0.37.9_universal.dmg",
+            "sha256": "e0106e9cfb7b0f0fe41f4b3b366aeb6d431a67ee0200f7fde03bc7978c2bceab",
+            "size": 69787326,
+            "url": "https://github.com/psmux/DeskVNC/releases/download/v0.37.9/DeskVNCViewer_0.37.9_universal.dmg"
+          },
+          {
+            "name": "DeskVNCViewer_0.37.9_x64_en-US.msi",
+            "sha256": "0a05d012518c50766b8a332cdc14c987aaf8a466cef24aae749c99abf10f27bf",
+            "size": 38723584,
+            "url": "https://github.com/psmux/DeskVNC/releases/download/v0.37.9/DeskVNCViewer_0.37.9_x64_en-US.msi"
+          }
+        ],
         "problems": [],
-        "released": "2026-12-17T12:04:03Z",
-        "stars": 173,
-        "version": "v0.37.6"
+        "released": "2026-12-21T17:26:06Z",
+        "stars": 183,
+        "version": "v0.37.9"
       }
     },
     {
@@ -843,6 +934,28 @@
           ]
         },
         "name": "DriveCraft",
+        "other_systems": [
+          {
+            "arch": "aarch64",
+            "asset": "^DriveCraft-[0-9.]+-macos-arm64\\.zip$",
+            "system": "macos"
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^DriveCraft-[0-9.]+-macos-x64\\.zip$",
+            "system": "macos"
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^DriveCraft-[0-9.]+-windows-x64\\.zip$",
+            "system": "windows"
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^DriveCraft-[0-9.]+-windows-arm64\\.zip$",
+            "system": "windows"
+          }
+        ],
         "replaces": [
           "Microsoft OneDrive"
         ],
@@ -861,34 +974,34 @@
         "installs": [
           {
             "checksum": null,
-            "name": "DriveCraft-0.25.0-x86_64.AppImage",
-            "sha256": "380a4238d0a13f2a4c0ecc38ce86d59743e961b711c1f3c2e09a336db5b2856a",
-            "size": 43223544,
-            "url": "https://github.com/fballiano/drivecraft/releases/download/v0.25.0/DriveCraft-0.25.0-x86_64.AppImage"
+            "name": "DriveCraft-0.30.0-x86_64.AppImage",
+            "sha256": "d231085ae23e6c98a6274046c103a16c1bb34b8e62a4f7109c6e662f1730596f",
+            "size": 44546552,
+            "url": "https://github.com/fballiano/drivecraft/releases/download/v0.30.0/DriveCraft-0.30.0-x86_64.AppImage"
           },
           {
             "checksum": null,
-            "name": "DriveCraft-0.25.0-aarch64.AppImage",
-            "sha256": "42d25837fa0faf29ff1a34bbf207a5069714749a467d9337f80792bae41e071c",
-            "size": 40188424,
-            "url": "https://github.com/fballiano/drivecraft/releases/download/v0.25.0/DriveCraft-0.25.0-aarch64.AppImage"
+            "name": "DriveCraft-0.30.0-aarch64.AppImage",
+            "sha256": "f4729e48f0f6f511c706da708a984446c3d368c6fada77e904307b3b3a211e2f",
+            "size": 41515528,
+            "url": "https://github.com/fballiano/drivecraft/releases/download/v0.30.0/DriveCraft-0.30.0-aarch64.AppImage"
           },
           {
             "checksum": null,
-            "name": "DriveCraft-0.25.0-linux-x64.tar.gz",
-            "sha256": "9f0273fc17e5a210cae00fe1606ad38f5647030114273124f3375019a8dd2826",
-            "size": 46767749,
-            "url": "https://github.com/fballiano/drivecraft/releases/download/v0.25.0/DriveCraft-0.25.0-linux-x64.tar.gz"
+            "name": "DriveCraft-0.30.0-linux-x64.tar.gz",
+            "sha256": "40f718f022388020917559d1afe02ed552807be1021833194227885f02c6a21f",
+            "size": 48211030,
+            "url": "https://github.com/fballiano/drivecraft/releases/download/v0.30.0/DriveCraft-0.30.0-linux-x64.tar.gz"
           },
           {
             "checksum": null,
-            "name": "DriveCraft-0.25.0-linux-arm64.tar.gz",
-            "sha256": "c0cd69d16c0a6b5f77b798756d3e92e9fa0eb2df0711258ad9cda6a554297a44",
-            "size": 43641898,
-            "url": "https://github.com/fballiano/drivecraft/releases/download/v0.25.0/DriveCraft-0.25.0-linux-arm64.tar.gz"
+            "name": "DriveCraft-0.30.0-linux-arm64.tar.gz",
+            "sha256": "5176cd12a8b93281bf305f8c22bc1c06f806b41b553e8a1bd7e80377465a7850",
+            "size": 45096085,
+            "url": "https://github.com/fballiano/drivecraft/releases/download/v0.30.0/DriveCraft-0.30.0-linux-arm64.tar.gz"
           }
         ],
-        "last_commit": "2026-12-15T21:12:16Z",
+        "last_commit": "2026-12-23T22:53:40Z",
         "media": {
           "icon": {
             "height": 96,
@@ -927,10 +1040,36 @@
             }
           ]
         },
+        "other_systems": [
+          {
+            "name": "DriveCraft-0.30.0-macos-arm64.zip",
+            "sha256": "e65712069cda6af5bfa5a821628658acce69dc7880183705d264a47bc1f4e2bd",
+            "size": 42948060,
+            "url": "https://github.com/fballiano/drivecraft/releases/download/v0.30.0/DriveCraft-0.30.0-macos-arm64.zip"
+          },
+          {
+            "name": "DriveCraft-0.30.0-macos-x64.zip",
+            "sha256": "bb33322f2eeaaf0cab1da2ac9611a6f2e2ea27faaad20f4e4715cd940e9bc2f5",
+            "size": 47966432,
+            "url": "https://github.com/fballiano/drivecraft/releases/download/v0.30.0/DriveCraft-0.30.0-macos-x64.zip"
+          },
+          {
+            "name": "DriveCraft-0.30.0-windows-x64.zip",
+            "sha256": "a457ce95a1cda16aafb70d14f5791bf064dd70624da67bc4a73bc26910d5fbd2",
+            "size": 41276399,
+            "url": "https://github.com/fballiano/drivecraft/releases/download/v0.30.0/DriveCraft-0.30.0-windows-x64.zip"
+          },
+          {
+            "name": "DriveCraft-0.30.0-windows-arm64.zip",
+            "sha256": "7e75b3141ddd6910a08b2fbd72e46cd2a1248e024febf3804f0f4ea4896d38a3",
+            "size": 37417164,
+            "url": "https://github.com/fballiano/drivecraft/releases/download/v0.30.0/DriveCraft-0.30.0-windows-arm64.zip"
+          }
+        ],
         "problems": [],
-        "released": "2026-12-15T21:33:16Z",
-        "stars": 451,
-        "version": "v0.25.0"
+        "released": "2026-12-21T11:43:07Z",
+        "stars": 511,
+        "version": "v0.30.0"
       }
     },
     {
@@ -1006,6 +1145,7 @@
           ]
         },
         "name": "DriveDeck",
+        "other_systems": [],
         "replaces": [
           "Microsoft OneDrive",
           "Microsoft SharePoint"
@@ -1024,53 +1164,53 @@
         "checksum_file": {
           "algorithm": "sha256",
           "name": "SHA256SUMS.txt",
-          "url": "https://github.com/sweatshopking/DriveDeck/releases/download/v1.7.6/SHA256SUMS.txt"
+          "url": "https://github.com/sweatshopking/DriveDeck/releases/download/v1.7.7/SHA256SUMS.txt"
         },
         "installs": [
           {
             "checksum": null,
-            "name": "DriveDeck-1.7.6-x86_64.AppImage",
-            "sha256": "54c0a3a96afbe6777b423329f0a4dc4da7851b49c23102b34d6c5406f32110f7",
-            "size": 16468472,
-            "url": "https://github.com/sweatshopking/DriveDeck/releases/download/v1.7.6/DriveDeck-1.7.6-x86_64.AppImage"
+            "name": "DriveDeck-1.7.7-x86_64.AppImage",
+            "sha256": "c5cc59418f9e6a3726cb03a0a08f36f31ce723e3f2eb03552fd45f607aa643fe",
+            "size": 16542200,
+            "url": "https://github.com/sweatshopking/DriveDeck/releases/download/v1.7.7/DriveDeck-1.7.7-x86_64.AppImage"
           },
           {
             "checksum": null,
-            "name": "DriveDeck-1.7.6-aarch64.AppImage",
-            "sha256": "bcda7a25bb2ec5e362ec9d57353e8e9e154472c50a9d1265926f8a4f73cad407",
-            "size": 15755784,
-            "url": "https://github.com/sweatshopking/DriveDeck/releases/download/v1.7.6/DriveDeck-1.7.6-aarch64.AppImage"
+            "name": "DriveDeck-1.7.7-aarch64.AppImage",
+            "sha256": "5a338df9d7d91649c6aa58368969cf8915fad16936491b266f90f8200b36113b",
+            "size": 15813128,
+            "url": "https://github.com/sweatshopking/DriveDeck/releases/download/v1.7.7/DriveDeck-1.7.7-aarch64.AppImage"
           },
           {
             "checksum": null,
-            "name": "drivedeck_1.7.6_amd64.deb",
-            "sha256": "451e875f6f62cab4ff6d457387d81b89c93b6feec7f6ef667360f20e8e03f26f",
-            "size": 12642686,
-            "url": "https://github.com/sweatshopking/DriveDeck/releases/download/v1.7.6/drivedeck_1.7.6_amd64.deb"
+            "name": "drivedeck_1.7.7_amd64.deb",
+            "sha256": "50b252a78b098b24bffc2843a55943e44b7af81b03ecdbc57e082ab8ff222c27",
+            "size": 12668772,
+            "url": "https://github.com/sweatshopking/DriveDeck/releases/download/v1.7.7/drivedeck_1.7.7_amd64.deb"
           },
           {
             "checksum": null,
-            "name": "drivedeck_1.7.6_arm64.deb",
-            "sha256": "d4e3a7ba03589577e54435134df403b6b6c8009c62c300efbaf6fd8e23d361bc",
-            "size": 11971158,
-            "url": "https://github.com/sweatshopking/DriveDeck/releases/download/v1.7.6/drivedeck_1.7.6_arm64.deb"
+            "name": "drivedeck_1.7.7_arm64.deb",
+            "sha256": "76542159c8269ba083253ad05b0fa36f91fd85a76352012e64c3264163bb9182",
+            "size": 11966774,
+            "url": "https://github.com/sweatshopking/DriveDeck/releases/download/v1.7.7/drivedeck_1.7.7_arm64.deb"
           },
           {
             "checksum": null,
-            "name": "drivedeck-1.7.6-1.x86_64.rpm",
-            "sha256": "b4c7a7277ef831679bc92634cac0aacd37e2d24e575857d0e5751bcdd83a8df3",
-            "size": 12548487,
-            "url": "https://github.com/sweatshopking/DriveDeck/releases/download/v1.7.6/drivedeck-1.7.6-1.x86_64.rpm"
+            "name": "drivedeck-1.7.7-1.x86_64.rpm",
+            "sha256": "2678653e925e59417d55d355b887ea78ddafd9d0f92cc7be0133dbccede495d9",
+            "size": 12566069,
+            "url": "https://github.com/sweatshopking/DriveDeck/releases/download/v1.7.7/drivedeck-1.7.7-1.x86_64.rpm"
           },
           {
             "checksum": null,
-            "name": "drivedeck-1.7.6-1.aarch64.rpm",
-            "sha256": "fd41f73004bbf6ea97cb6d3398004ab7a8a3f07bc97e073366219a49fd92a703",
-            "size": 11880707,
-            "url": "https://github.com/sweatshopking/DriveDeck/releases/download/v1.7.6/drivedeck-1.7.6-1.aarch64.rpm"
+            "name": "drivedeck-1.7.7-1.aarch64.rpm",
+            "sha256": "a1d07344924b3fdbc7ecce0662521b39ce9205456f320b80f68a25c9394dfca1",
+            "size": 11885725,
+            "url": "https://github.com/sweatshopking/DriveDeck/releases/download/v1.7.7/drivedeck-1.7.7-1.aarch64.rpm"
           }
         ],
-        "last_commit": "2026-12-07T08:08:01Z",
+        "last_commit": "2026-12-24T00:37:46Z",
         "media": {
           "icon": {
             "height": 96,
@@ -1118,10 +1258,11 @@
             }
           ]
         },
+        "other_systems": [],
         "problems": [],
-        "released": "2026-12-07T08:27:25Z",
-        "stars": 25,
-        "version": "v1.7.6"
+        "released": "2026-12-19T17:08:43Z",
+        "stars": 26,
+        "version": "v1.7.7"
       }
     },
     {
@@ -1244,6 +1385,23 @@
           ]
         },
         "name": "GridCraft",
+        "other_systems": [
+          {
+            "arch": "universal",
+            "asset": "^gridcraft-[0-9.]+-macos-universal\\.dmg$",
+            "system": "macos"
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^gridcraft-[0-9.]+-windows-x64-portable\\.zip$",
+            "system": "windows"
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^gridcraft-[0-9.]+-windows-arm64-portable\\.zip$",
+            "system": "windows"
+          }
+        ],
         "replaces": [
           "Microsoft Excel"
         ],
@@ -1351,7 +1509,7 @@
           null,
           null
         ],
-        "last_commit": "2026-12-17T05:50:36Z",
+        "last_commit": "2026-12-23T22:49:12Z",
         "media": {
           "icon": {
             "height": 96,
@@ -1399,9 +1557,29 @@
             }
           ]
         },
+        "other_systems": [
+          {
+            "name": "gridcraft-0.20.0-macos-universal.dmg",
+            "sha256": "219bb77ca8dcd1a32d05db241c3ffef5dcfa263740c53dbdd44a235e4c59a098",
+            "size": 104461070,
+            "url": "https://github.com/storytold/gridcraft/releases/download/v0.20.0/gridcraft-0.20.0-macos-universal.dmg"
+          },
+          {
+            "name": "gridcraft-0.20.0-windows-x64-portable.zip",
+            "sha256": "947fc02b71b3b9a7ee69fa4e3f3c769427349f2e2da588a2c06bf471021563ca",
+            "size": 63113797,
+            "url": "https://github.com/storytold/gridcraft/releases/download/v0.20.0/gridcraft-0.20.0-windows-x64-portable.zip"
+          },
+          {
+            "name": "gridcraft-0.20.0-windows-arm64-portable.zip",
+            "sha256": "d938a30165695ae4a632c2bc0cc3ca5e39e43b0e63089879ce097d6415619855",
+            "size": 60460437,
+            "url": "https://github.com/storytold/gridcraft/releases/download/v0.20.0/gridcraft-0.20.0-windows-arm64-portable.zip"
+          }
+        ],
         "problems": [],
         "released": "2026-11-29T04:23:55Z",
-        "stars": 8233,
+        "stars": 8339,
         "version": "v0.20.0"
       }
     },
@@ -1456,6 +1634,13 @@
           ]
         },
         "name": "Kritzel",
+        "other_systems": [
+          {
+            "arch": "x86_64",
+            "asset": "^kritzel-windows-x64\\.exe$",
+            "system": "windows"
+          }
+        ],
         "replaces": [
           "Microsoft OneNote"
         ],
@@ -1475,26 +1660,26 @@
           {
             "checksum": null,
             "name": "Kritzel-x86_64.AppImage",
-            "sha256": "c53f2981ec9d8367bc481cadc6e1bc5fb1b408800af831c4832279504c517fef",
-            "size": 19163640,
-            "url": "https://github.com/DukeDuneMessiah/Kritzel/releases/download/v0.7.0/Kritzel-x86_64.AppImage"
+            "sha256": "3b686af86d32c7a53b3ef3f29082b125ecb9742812e82834d8c181f997af1976",
+            "size": 20670968,
+            "url": "https://github.com/DukeDuneMessiah/Kritzel/releases/download/v0.8.0/Kritzel-x86_64.AppImage"
           },
           {
             "checksum": null,
             "name": "Kritzel-x86_64.flatpak",
-            "sha256": "95521cedaee711838ff85334a88953f7ece238f6d5fe7f0cae6bac5a45af61aa",
-            "size": 13225760,
-            "url": "https://github.com/DukeDuneMessiah/Kritzel/releases/download/v0.7.0/Kritzel-x86_64.flatpak"
+            "sha256": "27b4be54dc05fd047ae07bd1c7a4a89665513ec586f7597aa88713aa4d9fff69",
+            "size": 14371768,
+            "url": "https://github.com/DukeDuneMessiah/Kritzel/releases/download/v0.8.0/Kritzel-x86_64.flatpak"
           },
           {
             "checksum": null,
             "name": "kritzel-linux-x64.tar.gz",
-            "sha256": "8a2b1b570f622b3ddb6ea6dd37ab9ae88e6b141c5d0222d56d10f111ea2fa6e2",
-            "size": 19824583,
-            "url": "https://github.com/DukeDuneMessiah/Kritzel/releases/download/v0.7.0/kritzel-linux-x64.tar.gz"
+            "sha256": "ab8599fe7a698a226fdf905c563a8a3b7185fa7d36a2e4161e601152af212f83",
+            "size": 21448499,
+            "url": "https://github.com/DukeDuneMessiah/Kritzel/releases/download/v0.8.0/kritzel-linux-x64.tar.gz"
           }
         ],
-        "last_commit": "2026-12-17T16:09:26Z",
+        "last_commit": "2026-12-23T16:09:49Z",
         "media": {
           "icon": {
             "height": 96,
@@ -1533,10 +1718,18 @@
             }
           ]
         },
+        "other_systems": [
+          {
+            "name": "kritzel-windows-x64.exe",
+            "sha256": "12b4147e64a7fb19c028081a77010b715ffbbe01b7e41c41bde296840988f5d4",
+            "size": 54139904,
+            "url": "https://github.com/DukeDuneMessiah/Kritzel/releases/download/v0.8.0/kritzel-windows-x64.exe"
+          }
+        ],
         "problems": [],
-        "released": "2026-12-15T22:28:37Z",
-        "stars": 14,
-        "version": "v0.7.0"
+        "released": "2026-12-23T16:33:37Z",
+        "stars": 17,
+        "version": "v0.8.0"
       }
     },
     {
@@ -1648,6 +1841,23 @@
           ]
         },
         "name": "MailCraft (UCSLabs)",
+        "other_systems": [
+          {
+            "arch": "universal",
+            "asset": "^mailcraft-[0-9.]+-macos-universal\\.dmg$",
+            "system": "macos"
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^mailcraft-[0-9.]+-windows-x64-portable\\.zip$",
+            "system": "windows"
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^mailcraft-[0-9.]+-windows-arm64-portable\\.zip$",
+            "system": "windows"
+          }
+        ],
         "replaces": [
           "Microsoft Outlook"
         ],
@@ -1665,83 +1875,83 @@
         "checksum_file": {
           "algorithm": "sha256",
           "name": "SHA256SUMS.txt",
-          "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.18.0/SHA256SUMS.txt"
+          "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.19.0/SHA256SUMS.txt"
         },
         "installs": [
           {
             "checksum": null,
-            "name": "mailcraft-0.18.0-linux-x86_64.AppImage",
-            "sha256": "0553523a52f247d6963101e389ce2c6769be93b7996441b531f0c84bf273949d",
-            "size": 50821624,
-            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.18.0/mailcraft-0.18.0-linux-x86_64.AppImage"
+            "name": "mailcraft-0.19.0-linux-x86_64.AppImage",
+            "sha256": "d3d7555dda6c804132c63dbd8971bfe0c952d45a4152aaa7734af05ea82425af",
+            "size": 52992504,
+            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.19.0/mailcraft-0.19.0-linux-x86_64.AppImage"
           },
           {
             "checksum": null,
-            "name": "mailcraft-0.18.0-linux-aarch64.AppImage",
-            "sha256": "e3ca92264f958d025436779b5679358077042a9b26399d4f2f3d8a37d93c907d",
-            "size": 47893000,
-            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.18.0/mailcraft-0.18.0-linux-aarch64.AppImage"
+            "name": "mailcraft-0.19.0-linux-aarch64.AppImage",
+            "sha256": "dfe7cac2fca41348890a5f1423a8b744ab0f0b74f9f08d04f5e480848989920d",
+            "size": 49936904,
+            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.19.0/mailcraft-0.19.0-linux-aarch64.AppImage"
           },
           {
             "checksum": null,
-            "name": "mailcraft-0.18.0-linux-x86_64.flatpak",
-            "sha256": "cc9c11b9069ea9438d2e064723db495e5d6ee410dd273959b2c04a014d6ddae0",
-            "size": 34503776,
-            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.18.0/mailcraft-0.18.0-linux-x86_64.flatpak"
+            "name": "mailcraft-0.19.0-linux-x86_64.flatpak",
+            "sha256": "af3956cb78dcdbcef16dbb764aafa536b8d8a2e15cf0414207aa602f742a7847",
+            "size": 35909384,
+            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.19.0/mailcraft-0.19.0-linux-x86_64.flatpak"
           },
           {
             "checksum": null,
-            "name": "mailcraft-0.18.0-linux-aarch64.flatpak",
-            "sha256": "629d66ab8d79abd8aae7f31652ac262f8d6e79fbd5b754570c331f17b58ad954",
-            "size": 30913376,
-            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.18.0/mailcraft-0.18.0-linux-aarch64.flatpak"
+            "name": "mailcraft-0.19.0-linux-aarch64.flatpak",
+            "sha256": "b1b943838663173bb0e3ed53c3a5d43badd85404249244146bbc03544f58bde7",
+            "size": 32160360,
+            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.19.0/mailcraft-0.19.0-linux-aarch64.flatpak"
           },
           {
             "checksum": null,
-            "name": "mailcraft-0.18.0-linux-x86_64.deb",
-            "sha256": "aa9b4df990e18af45457ec4df4059aca50513d2c84b667e4acf7c73f9bb5d231",
-            "size": 55709114,
-            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.18.0/mailcraft-0.18.0-linux-x86_64.deb"
+            "name": "mailcraft-0.19.0-linux-x86_64.deb",
+            "sha256": "24f4607799edd18234e91781dcc64f674f6734e1d98d4e22ef8cb4c2bb931103",
+            "size": 58118864,
+            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.19.0/mailcraft-0.19.0-linux-x86_64.deb"
           },
           {
             "checksum": null,
-            "name": "mailcraft-0.18.0-linux-aarch64.deb",
-            "sha256": "ec79fc834556d4ed374947fc79bad32d1a8a50013d4b151e9972b722a4878331",
-            "size": 53473512,
-            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.18.0/mailcraft-0.18.0-linux-aarch64.deb"
+            "name": "mailcraft-0.19.0-linux-aarch64.deb",
+            "sha256": "35f8979f96536e2fda5d039e923f7601f5142d6f445360102a2bf145952db86b",
+            "size": 55737918,
+            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.19.0/mailcraft-0.19.0-linux-aarch64.deb"
           },
           {
             "checksum": null,
-            "name": "mailcraft-0.18.0-linux-x86_64.rpm",
-            "sha256": "63fa4c9a3501d5be0a195668679ed5991f753b1f72ab0a594544fe1cf82315ab",
-            "size": 55306808,
-            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.18.0/mailcraft-0.18.0-linux-x86_64.rpm"
+            "name": "mailcraft-0.19.0-linux-x86_64.rpm",
+            "sha256": "8f29b592984c42caa7aedbd849b0a1e3dd71dcbcb88f7f1b5cac66d0dac50005",
+            "size": 57686947,
+            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.19.0/mailcraft-0.19.0-linux-x86_64.rpm"
           },
           {
             "checksum": null,
-            "name": "mailcraft-0.18.0-linux-aarch64.rpm",
-            "sha256": "e9dfc975355ea996b4bca3175adf52507572a0dd5b5a79ffcf2bfead00d9ebf5",
-            "size": 52916381,
-            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.18.0/mailcraft-0.18.0-linux-aarch64.rpm"
+            "name": "mailcraft-0.19.0-linux-aarch64.rpm",
+            "sha256": "7b982af5a4c84c5ddc66e0a5e70d1b4595063c3c85876150f799452420a1ca19",
+            "size": 55157416,
+            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.19.0/mailcraft-0.19.0-linux-aarch64.rpm"
           },
           {
             "checksum": null,
-            "name": "mailcraft-0.18.0-linux-x86_64.tar.gz",
-            "sha256": "d2330f50b41c6a86dd2c4fad7f422b3bc2dd233a89122213e8735b27c33e0a70",
-            "size": 54708479,
-            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.18.0/mailcraft-0.18.0-linux-x86_64.tar.gz"
+            "name": "mailcraft-0.19.0-linux-x86_64.tar.gz",
+            "sha256": "8f6bfa75e051297578236c586096dfd519d4f5f26c5ac35829190635119fce5e",
+            "size": 57082230,
+            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.19.0/mailcraft-0.19.0-linux-x86_64.tar.gz"
           },
           {
             "checksum": null,
-            "name": "mailcraft-0.18.0-linux-aarch64.tar.gz",
-            "sha256": "96486382aef08d1749c753c3205d249101b8fd94059f947ffb95b12c382c9133",
-            "size": 51499132,
-            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.18.0/mailcraft-0.18.0-linux-aarch64.tar.gz"
+            "name": "mailcraft-0.19.0-linux-aarch64.tar.gz",
+            "sha256": "936070b46e5078e203862186d089c5a16298d671d73209ed9a5debfd7f3def97",
+            "size": 53689057,
+            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.19.0/mailcraft-0.19.0-linux-aarch64.tar.gz"
           },
           null,
           null
         ],
-        "last_commit": "2026-12-17T13:30:57Z",
+        "last_commit": "2026-12-23T22:12:20Z",
         "media": {
           "icon": {
             "height": 96,
@@ -1789,10 +1999,30 @@
             }
           ]
         },
+        "other_systems": [
+          {
+            "name": "mailcraft-0.19.0-macos-universal.dmg",
+            "sha256": "bb4f1cd95573e5dcf47189221860f5e3371127ee61eed20fb27be0acec0fa6cc",
+            "size": 73152615,
+            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.19.0/mailcraft-0.19.0-macos-universal.dmg"
+          },
+          {
+            "name": "mailcraft-0.19.0-windows-x64-portable.zip",
+            "sha256": "915b91ac7f718c5ef4df01010b27ca3fafb9f42afb4bf87d37cae511a1216b4e",
+            "size": 56784736,
+            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.19.0/mailcraft-0.19.0-windows-x64-portable.zip"
+          },
+          {
+            "name": "mailcraft-0.19.0-windows-arm64-portable.zip",
+            "sha256": "e90c5449af2550e541a8435fa79b5dfbf01a1eb42170a3847d7ee291bdfc9c12",
+            "size": 53714337,
+            "url": "https://github.com/UCSLabs/mailcraft/releases/download/v0.19.0/mailcraft-0.19.0-windows-arm64-portable.zip"
+          }
+        ],
         "problems": [],
-        "released": "2026-12-14T02:31:37Z",
-        "stars": 1211,
-        "version": "v0.18.0"
+        "released": "2026-12-23T22:48:38Z",
+        "stars": 1277,
+        "version": "v0.19.0"
       }
     },
     {
@@ -1888,6 +2118,23 @@
           ]
         },
         "name": "MailCraft (ZIDAN44)",
+        "other_systems": [
+          {
+            "arch": "universal",
+            "asset": "^mailcraft-[0-9.]+-macos-universal\\.dmg$",
+            "system": "macos"
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^mailcraft-[0-9.]+-windows-x64-portable\\.zip$",
+            "system": "windows"
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^mailcraft-[0-9.]+-windows-arm64-portable\\.zip$",
+            "system": "windows"
+          }
+        ],
         "replaces": [
           "Microsoft Outlook"
         ],
@@ -1979,7 +2226,7 @@
             "url": "https://github.com/ZIDAN44/mailcraft/releases/download/v0.46.0/mailcraft-0.46.0-linux-aarch64.tar.gz"
           }
         ],
-        "last_commit": "2026-12-17T09:34:10Z",
+        "last_commit": "2026-12-23T14:21:37Z",
         "media": {
           "icon": {
             "height": 96,
@@ -2018,9 +2265,29 @@
             }
           ]
         },
+        "other_systems": [
+          {
+            "name": "mailcraft-0.46.0-macos-universal.dmg",
+            "sha256": "cd4cae929c2effb7f0bb345e3098609a3fc473a5273c6a6040670adb8fcf21a4",
+            "size": 136991569,
+            "url": "https://github.com/ZIDAN44/mailcraft/releases/download/v0.46.0/mailcraft-0.46.0-macos-universal.dmg"
+          },
+          {
+            "name": "mailcraft-0.46.0-windows-x64-portable.zip",
+            "sha256": "e853d36c818f589f608fdb37b72640164428d7956d050526ca10ca7ed06702a1",
+            "size": 86342637,
+            "url": "https://github.com/ZIDAN44/mailcraft/releases/download/v0.46.0/mailcraft-0.46.0-windows-x64-portable.zip"
+          },
+          {
+            "name": "mailcraft-0.46.0-windows-arm64-portable.zip",
+            "sha256": "53338d0778ccfc4db93e00952924837c6de2536b036ea7996a11ab6a2f3efe7c",
+            "size": 82396729,
+            "url": "https://github.com/ZIDAN44/mailcraft/releases/download/v0.46.0/mailcraft-0.46.0-windows-arm64-portable.zip"
+          }
+        ],
         "problems": [],
         "released": "2026-12-16T17:48:33Z",
-        "stars": 312,
+        "stars": 343,
         "version": "v0.46.0"
       }
     },
@@ -2067,6 +2334,18 @@
           ]
         },
         "name": "ms-todo",
+        "other_systems": [
+          {
+            "arch": "aarch64",
+            "asset": "^ms-todo-v[0-9.]+-macos-aarch64\\.tar\\.gz$",
+            "system": "macos"
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^ms-todo-v[0-9.]+-macos-x86_64\\.tar\\.gz$",
+            "system": "macos"
+          }
+        ],
         "replaces": [
           "Microsoft To Do"
         ],
@@ -2134,9 +2413,23 @@
             }
           ]
         },
+        "other_systems": [
+          {
+            "name": "ms-todo-v0.1.42-macos-aarch64.tar.gz",
+            "sha256": "2cf542e0778ef38145634750164ab4e4c9246924571743a777056e2e45ea2b3f",
+            "size": 12238858,
+            "url": "https://github.com/planetaryescape/ms-todo/releases/download/v0.1.42/ms-todo-v0.1.42-macos-aarch64.tar.gz"
+          },
+          {
+            "name": "ms-todo-v0.1.42-macos-x86_64.tar.gz",
+            "sha256": "a0528beffe65a50883928592ef8c382364952b51fb33f00f75c8c49a729e25f2",
+            "size": 12782494,
+            "url": "https://github.com/planetaryescape/ms-todo/releases/download/v0.1.42/ms-todo-v0.1.42-macos-x86_64.tar.gz"
+          }
+        ],
         "problems": [],
         "released": "2026-10-08T22:30:15Z",
-        "stars": 1,
+        "stars": 2,
         "version": "v0.1.42"
       }
     },
@@ -2195,6 +2488,7 @@
           ]
         },
         "name": "Nexus Launcher",
+        "other_systems": [],
         "replaces": [
           "Xbox",
           "Microsoft Store"
@@ -2216,17 +2510,17 @@
             "checksum": {
               "algorithm": "sha512",
               "name": "Nexus-x86_64.AppImage.sha512sum",
-              "url": "https://github.com/domsvoboda/nexus-launcher/releases/download/native-v0.6.2/Nexus-x86_64.AppImage.sha512sum"
+              "url": "https://github.com/domsvoboda/nexus-launcher/releases/download/native-v0.6.4/Nexus-x86_64.AppImage.sha512sum"
             },
             "name": "Nexus-x86_64.AppImage",
-            "sha256": "14bc6845361da6c3e73c300165b1a2255eb2db8309b76ca9d1cbfb502ee5d5ec",
-            "size": 20134392,
-            "url": "https://github.com/domsvoboda/nexus-launcher/releases/download/native-v0.6.2/Nexus-x86_64.AppImage"
+            "sha256": "6e9b3ac063951e2a81dc6a2852d78288487b5383f5d50b3a610e99bf05f106eb",
+            "size": 20269560,
+            "url": "https://github.com/domsvoboda/nexus-launcher/releases/download/native-v0.6.4/Nexus-x86_64.AppImage"
           },
           null,
           null
         ],
-        "last_commit": "2026-12-17T12:52:06Z",
+        "last_commit": "2026-12-23T11:35:30Z",
         "media": {
           "icon": {
             "height": 96,
@@ -2265,10 +2559,11 @@
             }
           ]
         },
+        "other_systems": [],
         "problems": [],
-        "released": "2026-12-16T22:30:42Z",
-        "stars": 1413,
-        "version": "native-v0.6.2"
+        "released": "2026-12-20T16:43:11Z",
+        "stars": 1435,
+        "version": "native-v0.6.4"
       }
     },
     {
@@ -2386,6 +2681,23 @@
           ]
         },
         "name": "NoteCraft",
+        "other_systems": [
+          {
+            "arch": "aarch64",
+            "asset": "^NoteCraft-[0-9.]+-macos-aarch64\\.dmg$",
+            "system": "macos"
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^NoteCraft-[0-9.]+-macos-x86_64\\.dmg$",
+            "system": "macos"
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^notecraft-[0-9.]+-windows-x64-portable\\.zip$",
+            "system": "windows"
+          }
+        ],
         "replaces": [
           "Microsoft OneNote"
         ],
@@ -2403,96 +2715,96 @@
         "checksum_file": {
           "algorithm": "sha256",
           "name": "SHA256SUMS.txt",
-          "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/SHA256SUMS.txt"
+          "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.42/SHA256SUMS.txt"
         },
         "installs": [
           {
             "checksum": null,
-            "name": "notecraft-0.0.37-linux-x86_64.AppImage",
-            "sha256": "888363047fc8b187646de34f310a58d15513bc16b1a941e079c1caa24c8c7a2e",
-            "size": 128965112,
-            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/notecraft-0.0.37-linux-x86_64.AppImage"
+            "name": "notecraft-0.0.42-linux-x86_64.AppImage",
+            "sha256": "966396a747b77937d003897b0be62add8d495b6d3d023f22fce567bfaa8c2b20",
+            "size": 130378232,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.42/notecraft-0.0.42-linux-x86_64.AppImage"
           },
           {
             "checksum": null,
-            "name": "notecraft-0.0.37-linux-aarch64.AppImage",
-            "sha256": "8000bb7bc7ddee6e732fddc1a1de9b2d41106cba9b0643bb12dc7e849155c2c4",
-            "size": 128862728,
-            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/notecraft-0.0.37-linux-aarch64.AppImage"
+            "name": "notecraft-0.0.42-linux-aarch64.AppImage",
+            "sha256": "9c658a8ce048d06ec6071f6617fed6d4fb7d7ba2909470cfc0b6c030b2b0edba",
+            "size": 130325000,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.42/notecraft-0.0.42-linux-aarch64.AppImage"
           },
           {
             "checksum": null,
-            "name": "notecraft-0.0.37-linux-x86_64.flatpak",
-            "sha256": "f4f691decaca537fb379600d6ce98970a0a3f58ac5663301fb810d52084437fc",
-            "size": 95620824,
-            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/notecraft-0.0.37-linux-x86_64.flatpak"
+            "name": "notecraft-0.0.42-linux-x86_64.flatpak",
+            "sha256": "d63d64bf290796ef692b3d38a5184944880b385f502897df93f6dd104cfcd9df",
+            "size": 96629392,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.42/notecraft-0.0.42-linux-x86_64.flatpak"
           },
           {
             "checksum": null,
-            "name": "notecraft-0.0.37-linux-aarch64.flatpak",
-            "sha256": "5ee856e6522efe949d869cc4c17bacaefa177c9fe2bd7efecca8208594f6315d",
-            "size": 93792928,
-            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/notecraft-0.0.37-linux-aarch64.flatpak"
+            "name": "notecraft-0.0.42-linux-aarch64.flatpak",
+            "sha256": "8487f292581f66de3428e8655129a0d297d54ce9c540ef9e2dfa03839a3c18c0",
+            "size": 94774168,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.42/notecraft-0.0.42-linux-aarch64.flatpak"
           },
           {
             "checksum": null,
-            "name": "notecraft-0.0.37-linux-x86_64.deb",
-            "sha256": "47cb5adaf6046a26dc7c0359297c8b84a1a14b6a4be8732a26966ec625f19fc4",
-            "size": 207270818,
-            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/notecraft-0.0.37-linux-x86_64.deb"
+            "name": "notecraft-0.0.42-linux-x86_64.deb",
+            "sha256": "2933a5f95324d5d8d0a3cd512cfd3e47f888cf38aacbc4a4908278bd0f81fbf7",
+            "size": 213309506,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.42/notecraft-0.0.42-linux-x86_64.deb"
           },
           {
             "checksum": null,
-            "name": "notecraft-0.0.37-linux-aarch64.deb",
-            "sha256": "59aa82f56f404cd880367e0d044da66d48398783cd3688629b7db19df0278dd3",
-            "size": 207998428,
-            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/notecraft-0.0.37-linux-aarch64.deb"
+            "name": "notecraft-0.0.42-linux-aarch64.deb",
+            "sha256": "b890e08f17d818a2b29357717515039a6cfd84384daf21626aaf1d7f8815bbb9",
+            "size": 214007018,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.42/notecraft-0.0.42-linux-aarch64.deb"
           },
           {
             "checksum": null,
-            "name": "notecraft-0.0.37-linux-x86_64.rpm",
-            "sha256": "40cbbc58be969cae8d61c9f22c5919a1416cc6eef801f427103fcd44875b1ccc",
-            "size": 206968322,
-            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/notecraft-0.0.37-linux-x86_64.rpm"
+            "name": "notecraft-0.0.42-linux-x86_64.rpm",
+            "sha256": "7d45ce5f81cd3489855f0c771cab968be930626bc7d7fbccd90ced5d97f4502a",
+            "size": 213010117,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.42/notecraft-0.0.42-linux-x86_64.rpm"
           },
           {
             "checksum": null,
-            "name": "notecraft-0.0.37-linux-aarch64.rpm",
-            "sha256": "424729dc63421a26be7eb3b711f6a55ca34408b3f28dd806f4d47cd9ab4c74cc",
-            "size": 207590689,
-            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/notecraft-0.0.37-linux-aarch64.rpm"
+            "name": "notecraft-0.0.42-linux-aarch64.rpm",
+            "sha256": "06bed9a266d40b065d147162e33061d2780973aee15025afa71c488164c82c06",
+            "size": 213603894,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.42/notecraft-0.0.42-linux-aarch64.rpm"
           },
           {
             "checksum": null,
-            "name": "notecraft-0.0.37-linux-x86_64.pkg.tar.zst",
-            "sha256": "11210a0df8d98c6bcf873e7f4df146f739eec699ff6f63aa14952b324bd1640f",
-            "size": 139019288,
-            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/notecraft-0.0.37-linux-x86_64.pkg.tar.zst"
+            "name": "notecraft-0.0.42-linux-x86_64.pkg.tar.zst",
+            "sha256": "e943696771a79a266534a9fd6c6253e6da7b375677a43a9589be8c54bb5af76a",
+            "size": 141450300,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.42/notecraft-0.0.42-linux-x86_64.pkg.tar.zst"
           },
           {
             "checksum": null,
-            "name": "notecraft-0.0.37-linux-aarch64.pkg.tar.zst",
-            "sha256": "ff38a426ddd4aaba72624db1ac3dde3e7d19c005bd26b75b1f354444feeff39b",
-            "size": 138582803,
-            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/notecraft-0.0.37-linux-aarch64.pkg.tar.zst"
+            "name": "notecraft-0.0.42-linux-aarch64.pkg.tar.zst",
+            "sha256": "13abe05ee3e63d92195eba22b101fc35bf5287ac15ec799868b31d4bc86f5eeb",
+            "size": 140719005,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.42/notecraft-0.0.42-linux-aarch64.pkg.tar.zst"
           },
           {
             "checksum": null,
-            "name": "notecraft-0.0.37-linux-x86_64.tar.gz",
-            "sha256": "da7231cda26bc82a8ff43dc50eb931a1d9c25916e3e41b74e7b42619be320c4f",
-            "size": 205535636,
-            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/notecraft-0.0.37-linux-x86_64.tar.gz"
+            "name": "notecraft-0.0.42-linux-x86_64.tar.gz",
+            "sha256": "16d474147fa919f0f5a9159a89570693d755d5d6dffb55cb2fccb21afc80d8f4",
+            "size": 211503487,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.42/notecraft-0.0.42-linux-x86_64.tar.gz"
           },
           {
             "checksum": null,
-            "name": "notecraft-0.0.37-linux-aarch64.tar.gz",
-            "sha256": "b44c25ab8972dd01b395283b88151d00bf1e1d9bc67d6af64ea1de37d7a2e0cf",
-            "size": 205780798,
-            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.37/notecraft-0.0.37-linux-aarch64.tar.gz"
+            "name": "notecraft-0.0.42-linux-aarch64.tar.gz",
+            "sha256": "11b50b5fbc078d792fb7c54d168fea7eaa73aaa8467a83fa6c5c676c47067787",
+            "size": 211749170,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.42/notecraft-0.0.42-linux-aarch64.tar.gz"
           },
           null
         ],
-        "last_commit": "2026-12-17T16:25:06Z",
+        "last_commit": "2026-12-23T22:30:07Z",
         "media": {
           "icon": {
             "height": 96,
@@ -2540,10 +2852,30 @@
             }
           ]
         },
+        "other_systems": [
+          {
+            "name": "NoteCraft-0.0.42-macos-aarch64.dmg",
+            "sha256": "97b572d439b3cf1651d98458292645a345c6a788855224e64592d8fccc375326",
+            "size": 231894925,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.42/NoteCraft-0.0.42-macos-aarch64.dmg"
+          },
+          {
+            "name": "NoteCraft-0.0.42-macos-x86_64.dmg",
+            "sha256": "b9390884eb01defbc7c54af3e5fb2777bf969bca379147e6e4c05b75e3172304",
+            "size": 222860949,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.42/NoteCraft-0.0.42-macos-x86_64.dmg"
+          },
+          {
+            "name": "notecraft-0.0.42-windows-x64-portable.zip",
+            "sha256": "5f047cdf3572219b19efbfa864be77af9b50f2d1252f046d976070526916c4d2",
+            "size": 207507794,
+            "url": "https://github.com/AlienTechSoftware/notecraft/releases/download/v0.0.42/notecraft-0.0.42-windows-x64-portable.zip"
+          }
+        ],
         "problems": [],
-        "released": "2026-12-16T19:03:30Z",
-        "stars": 502,
-        "version": "v0.0.37"
+        "released": "2026-12-22T15:50:45Z",
+        "stars": 577,
+        "version": "v0.0.42"
       }
     },
     {
@@ -2590,6 +2922,18 @@
           ]
         },
         "name": "oh-snap",
+        "other_systems": [
+          {
+            "arch": "universal",
+            "asset": "^oh-snap-macos\\.dmg$",
+            "system": "macos"
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^oh-snap\\.exe$",
+            "system": "windows"
+          }
+        ],
         "replaces": [
           "Snipping Tool"
         ],
@@ -2625,7 +2969,7 @@
             "url": "https://github.com/anxuanng/oh-snap/releases/download/v0.15.4/oh-snap-linux-aarch64.tar.gz"
           }
         ],
-        "last_commit": "2026-12-17T04:08:35Z",
+        "last_commit": "2026-12-22T17:44:31Z",
         "media": {
           "icon": {
             "height": 96,
@@ -2664,9 +3008,23 @@
             }
           ]
         },
+        "other_systems": [
+          {
+            "name": "oh-snap-macos.dmg",
+            "sha256": "f8337dac6aff0d4872f3879d443472ed932307167149ff78c13b35a44f80c7b2",
+            "size": 1793793,
+            "url": "https://github.com/anxuanng/oh-snap/releases/download/v0.15.4/oh-snap-macos.dmg"
+          },
+          {
+            "name": "oh-snap.exe",
+            "sha256": "e00811386312501221d788da061a652e3dd52a981d68f0b136c8a3f68bb7674b",
+            "size": 1412096,
+            "url": "https://github.com/anxuanng/oh-snap/releases/download/v0.15.4/oh-snap.exe"
+          }
+        ],
         "problems": [],
         "released": "2026-12-17T04:20:33Z",
-        "stars": 8,
+        "stars": 10,
         "version": "v0.15.4"
       }
     },
@@ -2723,6 +3081,7 @@
           ]
         },
         "name": "OneNote Viewer",
+        "other_systems": [],
         "replaces": [
           "Microsoft OneNote"
         ],
@@ -2818,6 +3177,7 @@
             }
           ]
         },
+        "other_systems": [],
         "problems": [],
         "released": "2026-10-15T13:43:56Z",
         "stars": 30,
@@ -2891,6 +3251,7 @@
           ]
         },
         "name": "OST",
+        "other_systems": [],
         "replaces": [
           "Microsoft Teams"
         ],
@@ -2908,46 +3269,46 @@
         "checksum_file": {
           "algorithm": "sha256",
           "name": "SHA256SUMS",
-          "url": "https://github.com/RandyNorthrup/ost/releases/download/v0.6.0/SHA256SUMS"
+          "url": "https://github.com/RandyNorthrup/ost/releases/download/v0.6.3/SHA256SUMS"
         },
         "installs": [
           {
             "checksum": null,
-            "name": "OST-0.6.0-x86_64.AppImage",
-            "sha256": "80cfca63c6c8c307ab5eb467cd294a06045ed9a300420531890b47e52a271564",
-            "size": 197057016,
-            "url": "https://github.com/RandyNorthrup/ost/releases/download/v0.6.0/OST-0.6.0-x86_64.AppImage"
+            "name": "OST-0.6.3-x86_64.AppImage",
+            "sha256": "0bcff82e321bac2d7ecb6ece722f1592ce51b86a20b72218bbb28a571d7d951a",
+            "size": 210852344,
+            "url": "https://github.com/RandyNorthrup/ost/releases/download/v0.6.3/OST-0.6.3-x86_64.AppImage"
           },
           {
             "checksum": null,
-            "name": "OST-0.6.0-x86_64.flatpak",
-            "sha256": "1fc32384a429731a1d5ef6b39327364f5d8b7346f0c58e6254ef393ff43d466a",
-            "size": 145714320,
-            "url": "https://github.com/RandyNorthrup/ost/releases/download/v0.6.0/OST-0.6.0-x86_64.flatpak"
+            "name": "OST-0.6.3-x86_64.flatpak",
+            "sha256": "a8a0ed869c87fc6098929afef57352ddc0d142afbee955019c7b98fbf15d974e",
+            "size": 145929328,
+            "url": "https://github.com/RandyNorthrup/ost/releases/download/v0.6.3/OST-0.6.3-x86_64.flatpak"
           },
           {
             "checksum": null,
-            "name": "ost-0.6.0-linux-x86_64.tar.gz",
-            "sha256": "b9c68a3eef00b281614891ad2745373d0220563401cbd9e12521754276cf0fc6",
-            "size": 196421278,
-            "url": "https://github.com/RandyNorthrup/ost/releases/download/v0.6.0/ost-0.6.0-linux-x86_64.tar.gz"
+            "name": "ost-0.6.3-linux-x86_64.tar.gz",
+            "sha256": "df49e458ad0c09c44da7ad53e021e3be274742a4187b76a1ed75176641da41c0",
+            "size": 210212771,
+            "url": "https://github.com/RandyNorthrup/ost/releases/download/v0.6.3/ost-0.6.3-linux-x86_64.tar.gz"
           },
           {
             "checksum": null,
-            "name": "ost-desktop_0.6.0-1.ubuntu26.04_amd64.deb",
-            "sha256": "0b59a30a1462ae0216833091f6fea1e095b9068ed5bd952d75e5e3d8e65c1231",
-            "size": 49415080,
-            "url": "https://github.com/RandyNorthrup/ost/releases/download/v0.6.0/ost-desktop_0.6.0-1.ubuntu26.04_amd64.deb"
+            "name": "ost-desktop_0.6.3-1.ubuntu26.04_amd64.deb",
+            "sha256": "29558620ea5f17c33bcfd3171ee4e35dbcd27902d2f52be7d30cabc0b00f20c5",
+            "size": 49601144,
+            "url": "https://github.com/RandyNorthrup/ost/releases/download/v0.6.3/ost-desktop_0.6.3-1.ubuntu26.04_amd64.deb"
           },
           {
             "checksum": null,
-            "name": "ost-desktop-0.6.0-1.fc45.x86_64.rpm",
-            "sha256": "18b1fb8335d9359df9ad5b359a2db941719ccc07ffed88c67864d5552d983583",
-            "size": 53574186,
-            "url": "https://github.com/RandyNorthrup/ost/releases/download/v0.6.0/ost-desktop-0.6.0-1.fc45.x86_64.rpm"
+            "name": "ost-desktop-0.6.3-1.fc45.x86_64.rpm",
+            "sha256": "857909d909387b64b048eb06f638a94a38fb2cf022a8051bec6c1505674a16da",
+            "size": 53819525,
+            "url": "https://github.com/RandyNorthrup/ost/releases/download/v0.6.3/ost-desktop-0.6.3-1.fc45.x86_64.rpm"
           }
         ],
-        "last_commit": "2026-12-17T16:43:44Z",
+        "last_commit": "2026-12-24T03:25:50Z",
         "media": {
           "icon": {
             "height": 96,
@@ -2995,10 +3356,11 @@
             }
           ]
         },
+        "other_systems": [],
         "problems": [],
-        "released": "2026-12-16T01:57:03Z",
-        "stars": 17,
-        "version": "v0.6.0"
+        "released": "2026-12-23T12:47:54Z",
+        "stars": 20,
+        "version": "v0.6.3"
       }
     },
     {
@@ -3067,6 +3429,7 @@
           ]
         },
         "name": "Paintbox",
+        "other_systems": [],
         "replaces": [
           "Microsoft Paint"
         ],
@@ -3171,9 +3534,10 @@
             }
           ]
         },
+        "other_systems": [],
         "problems": [],
         "released": "2026-11-21T00:43:57Z",
-        "stars": 8,
+        "stars": 9,
         "version": "v0.5.2"
       }
     },
@@ -3227,6 +3591,13 @@
           ]
         },
         "name": "Phone Link for Linux",
+        "other_systems": [
+          {
+            "arch": "universal",
+            "asset": "^PhoneLink-[0-9.]+\\.dmg$",
+            "system": "macos"
+          }
+        ],
         "replaces": [
           "Microsoft Phone Link"
         ],
@@ -3258,7 +3629,7 @@
             "url": "https://github.com/nnnlog/phone-link/releases/download/v0.6.0/phonelink-0.6.0-1.x86_64.rpm"
           }
         ],
-        "last_commit": "2026-12-14T11:22:12Z",
+        "last_commit": "2026-12-19T03:30:50Z",
         "media": {
           "icon": {
             "height": 96,
@@ -3306,9 +3677,17 @@
             }
           ]
         },
+        "other_systems": [
+          {
+            "name": "PhoneLink-0.6.0.dmg",
+            "sha256": "081aea2bddc2fcf5b32d00b562018e12f5bbaee35688d32955a22fd87c088eea",
+            "size": 29950976,
+            "url": "https://github.com/nnnlog/phone-link/releases/download/v0.6.0/PhoneLink-0.6.0.dmg"
+          }
+        ],
         "problems": [],
         "released": "2026-12-14T11:28:37Z",
-        "stars": 46,
+        "stars": 48,
         "version": "v0.6.0"
       }
     },
@@ -3365,6 +3744,7 @@
           ]
         },
         "name": "PixelKit",
+        "other_systems": [],
         "replaces": [
           "Microsoft PowerToys"
         ],
@@ -3382,33 +3762,33 @@
         "checksum_file": {
           "algorithm": "sha256",
           "name": "SHA256SUMS",
-          "url": "https://github.com/Kuucheen/PixelKit/releases/download/v0.5.0/SHA256SUMS"
+          "url": "https://github.com/Kuucheen/PixelKit/releases/download/v0.6.0/SHA256SUMS"
         },
         "installs": [
           {
             "checksum": null,
-            "name": "pixelkit_0.5.0-1_amd64.deb",
-            "sha256": "2d866c9ffc78d23980776f6634708cee50462891b299149ae230c0885d9fe830",
-            "size": 3146308,
-            "url": "https://github.com/Kuucheen/PixelKit/releases/download/v0.5.0/pixelkit_0.5.0-1_amd64.deb"
+            "name": "pixelkit_0.6.0-1_amd64.deb",
+            "sha256": "7a79ad0f32a84eb6dc46452c7dc3ea8516ac848d03827de8e05eaf64c81a6b8a",
+            "size": 3701384,
+            "url": "https://github.com/Kuucheen/PixelKit/releases/download/v0.6.0/pixelkit_0.6.0-1_amd64.deb"
           },
           {
             "checksum": null,
-            "name": "pixelkit-0.5.0-1.fc44.x86_64.rpm",
-            "sha256": "64c9350615746f28147c6297a5188db07e57e2c650f3ccb684eaeb327ae2a683",
-            "size": 4433213,
-            "url": "https://github.com/Kuucheen/PixelKit/releases/download/v0.5.0/pixelkit-0.5.0-1.fc44.x86_64.rpm"
+            "name": "pixelkit-0.6.0-1.fc44.x86_64.rpm",
+            "sha256": "152314ab772d4a78cf8f3b14181c1f9646009435ef5a2e2e95d77282d7d74b8f",
+            "size": 5488067,
+            "url": "https://github.com/Kuucheen/PixelKit/releases/download/v0.6.0/pixelkit-0.6.0-1.fc44.x86_64.rpm"
           },
           {
             "checksum": null,
-            "name": "pixelkit-0.5.0-linux-x86_64.tar.xz",
-            "sha256": "c9e3fd735049090275fe1b7eb7038731724ea51ff442256d06d922c7507fec7b",
-            "size": 3128232,
-            "url": "https://github.com/Kuucheen/PixelKit/releases/download/v0.5.0/pixelkit-0.5.0-linux-x86_64.tar.xz"
+            "name": "pixelkit-0.6.0-linux-x86_64.tar.xz",
+            "sha256": "56682eb93096b5e6ab98c2bed650e7daa395daaab9bfa69e2b019471109faee4",
+            "size": 3683184,
+            "url": "https://github.com/Kuucheen/PixelKit/releases/download/v0.6.0/pixelkit-0.6.0-linux-x86_64.tar.xz"
           },
           null
         ],
-        "last_commit": "2026-12-12T00:11:40Z",
+        "last_commit": "2026-12-23T20:38:14Z",
         "media": {
           "icon": {
             "height": 96,
@@ -3438,10 +3818,11 @@
             }
           ]
         },
+        "other_systems": [],
         "problems": [],
-        "released": "2026-12-10T20:36:05Z",
-        "stars": 23,
-        "version": "v0.5.0"
+        "released": "2026-12-23T20:54:43Z",
+        "stars": 26,
+        "version": "v0.6.0"
       }
     },
     {
@@ -3545,6 +3926,23 @@
           ]
         },
         "name": "Pubcraft",
+        "other_systems": [
+          {
+            "arch": "aarch64",
+            "asset": "^pubcraft-[0-9.]+-macos-aarch64\\.dmg$",
+            "system": "macos"
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^pubcraft-[0-9.]+-macos-x86_64\\.dmg$",
+            "system": "macos"
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^pubcraft-[0-9.]+-windows-x64-portable\\.zip$",
+            "system": "windows"
+          }
+        ],
         "replaces": [
           "Microsoft Publisher"
         ],
@@ -3562,95 +3960,95 @@
         "checksum_file": {
           "algorithm": "sha256",
           "name": "SHA256SUMS.txt",
-          "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.2/SHA256SUMS.txt"
+          "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.3/SHA256SUMS.txt"
         },
         "installs": [
           {
             "checksum": null,
-            "name": "pubcraft-0.1.2-linux-x86_64.AppImage",
-            "sha256": "c28378de143113fdc8e6c63c62776c91d59df15fb3de576843ff71ab46485b05",
-            "size": 61188600,
-            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.2/pubcraft-0.1.2-linux-x86_64.AppImage"
+            "name": "pubcraft-0.1.3-linux-x86_64.AppImage",
+            "sha256": "2cd7ca9fdc93155f7eb39f012356ccfed4463a1a45dc5136926d7f5977f98bfd",
+            "size": 61336056,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.3/pubcraft-0.1.3-linux-x86_64.AppImage"
           },
           {
             "checksum": null,
-            "name": "pubcraft-0.1.2-linux-aarch64.AppImage",
-            "sha256": "9eadd19106726fe87cda6deb6946822f973fc9ad53805b331f25c687b96ae228",
-            "size": 60959240,
-            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.2/pubcraft-0.1.2-linux-aarch64.AppImage"
+            "name": "pubcraft-0.1.3-linux-aarch64.AppImage",
+            "sha256": "92c1e1d95746d1c1f58d4dea5e7d30509e77128266c44aea2e7839dbc9133198",
+            "size": 61110792,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.3/pubcraft-0.1.3-linux-aarch64.AppImage"
           },
           {
             "checksum": null,
-            "name": "pubcraft-0.1.2-linux-x86_64.flatpak",
-            "sha256": "2d352d08c86d30c845a3410ade7f2617d915bc2f59c9ab3dfb62eb60dcdcbe9e",
-            "size": 40188576,
-            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.2/pubcraft-0.1.2-linux-x86_64.flatpak"
+            "name": "pubcraft-0.1.3-linux-x86_64.flatpak",
+            "sha256": "20ca9c63377e3b076f243fe534ee34ed96bccb78d54e4c92e084e8c6e1cfc873",
+            "size": 40314496,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.3/pubcraft-0.1.3-linux-x86_64.flatpak"
           },
           {
             "checksum": null,
-            "name": "pubcraft-0.1.2-linux-aarch64.flatpak",
-            "sha256": "87fe66403cef2084f8490e376ab67578e621b0cb3fa76b159c15fbf21d4cad43",
-            "size": 37724672,
-            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.2/pubcraft-0.1.2-linux-aarch64.flatpak"
+            "name": "pubcraft-0.1.3-linux-aarch64.flatpak",
+            "sha256": "76e11eeca3c18f642e28cc43f425e4ef4f047cad2281d838e045c1abf7249722",
+            "size": 37850912,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.3/pubcraft-0.1.3-linux-aarch64.flatpak"
           },
           {
             "checksum": null,
-            "name": "pubcraft-0.1.2-linux-x86_64.deb",
-            "sha256": "e478af2f7b4fc0bd174786a68b9c2d794a136b7f0f4dbe8bff689847bb702f9f",
-            "size": 66444186,
-            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.2/pubcraft-0.1.2-linux-x86_64.deb"
+            "name": "pubcraft-0.1.3-linux-x86_64.deb",
+            "sha256": "25ac10228a84e97962d7f897f3970dfd3c79973d9759361328a3489b1583b7bf",
+            "size": 66677296,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.3/pubcraft-0.1.3-linux-x86_64.deb"
           },
           {
             "checksum": null,
-            "name": "pubcraft-0.1.2-linux-aarch64.deb",
-            "sha256": "da0bd001073e72d3691a8a384e4ddb381c0ce13f148c01d61d43dd8a6aaa3546",
-            "size": 67111650,
-            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.2/pubcraft-0.1.2-linux-aarch64.deb"
+            "name": "pubcraft-0.1.3-linux-aarch64.deb",
+            "sha256": "68927701a0f3bdec5431074cbc88b5c17e0a31b575482278dfb3cbfad1076276",
+            "size": 67333734,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.3/pubcraft-0.1.3-linux-aarch64.deb"
           },
           {
             "checksum": null,
-            "name": "pubcraft-0.1.2-linux-x86_64.rpm",
-            "sha256": "956eeeccefc55ead48bb59dd42c8ab209d927a83b0f365e1d7eacd03fd6735f0",
-            "size": 66104529,
-            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.2/pubcraft-0.1.2-linux-x86_64.rpm"
+            "name": "pubcraft-0.1.3-linux-x86_64.rpm",
+            "sha256": "d3b60b2db961b674e6640da0731d8c9facede40b28b221fc82d8410a60aabf4e",
+            "size": 66336206,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.3/pubcraft-0.1.3-linux-x86_64.rpm"
           },
           {
             "checksum": null,
-            "name": "pubcraft-0.1.2-linux-aarch64.rpm",
-            "sha256": "65804c0325a5d8c23807468b06cab30e8aec0ec9bdeb3aae93b7384769953620",
-            "size": 66659581,
-            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.2/pubcraft-0.1.2-linux-aarch64.rpm"
+            "name": "pubcraft-0.1.3-linux-aarch64.rpm",
+            "sha256": "9d479172416226b7299aea473ee6b69287198e5e69266e1b13681c4ee55b34d7",
+            "size": 66875467,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.3/pubcraft-0.1.3-linux-aarch64.rpm"
           },
           {
             "checksum": null,
-            "name": "pubcraft-0.1.2-linux-x86_64.pkg.tar.zst",
-            "sha256": "de1430f2c25dc57c3348c5a8aca3b765252e52fa452541c0bec9966f611f252d",
-            "size": 59449463,
-            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.2/pubcraft-0.1.2-linux-x86_64.pkg.tar.zst"
+            "name": "pubcraft-0.1.3-linux-x86_64.pkg.tar.zst",
+            "sha256": "a34b1425422be9f4036017375894faf9a0041cf47eed8103e0b264776b90f187",
+            "size": 59817569,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.3/pubcraft-0.1.3-linux-x86_64.pkg.tar.zst"
           },
           {
             "checksum": null,
-            "name": "pubcraft-0.1.2-linux-aarch64.pkg.tar.zst",
-            "sha256": "817253de065ff95f019741b0ea0f6ba4626afbca7f2ea0350786bbcce97f5f85",
-            "size": 58704248,
-            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.2/pubcraft-0.1.2-linux-aarch64.pkg.tar.zst"
+            "name": "pubcraft-0.1.3-linux-aarch64.pkg.tar.zst",
+            "sha256": "baa8a9fead53b7eec78f0e99a7e767b4571bef077d23a5534b7f3ed2dbacba7f",
+            "size": 59058035,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.3/pubcraft-0.1.3-linux-aarch64.pkg.tar.zst"
           },
           {
             "checksum": null,
-            "name": "pubcraft-0.1.2-linux-x86_64.tar.gz",
-            "sha256": "4cfc6c55d70afdfb8e8d2d764a0203196f34cf0b752edc265212d1feeb3baf42",
-            "size": 65399358,
-            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.2/pubcraft-0.1.2-linux-x86_64.tar.gz"
+            "name": "pubcraft-0.1.3-linux-x86_64.tar.gz",
+            "sha256": "45d01f97c63d60799aaf2e63ddde1f47fc6a8215a1487cd178f5dc6e582dc32d",
+            "size": 65615205,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.3/pubcraft-0.1.3-linux-x86_64.tar.gz"
           },
           {
             "checksum": null,
-            "name": "pubcraft-0.1.2-linux-aarch64.tar.gz",
-            "sha256": "ebe3313f066593b71327caba707657e2c03f4e19a5bd9206bcad39587f8de072",
-            "size": 65435831,
-            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.2/pubcraft-0.1.2-linux-aarch64.tar.gz"
+            "name": "pubcraft-0.1.3-linux-aarch64.tar.gz",
+            "sha256": "d2fb4e4354442c94b1dbd1085f5dcaca0d81a17e7fbfe8d82b889ae08eceed4d",
+            "size": 65640798,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.3/pubcraft-0.1.3-linux-aarch64.tar.gz"
           }
         ],
-        "last_commit": "2026-12-15T23:19:12Z",
+        "last_commit": "2026-12-19T04:40:09Z",
         "media": {
           "icon": {
             "height": 96,
@@ -3680,10 +4078,30 @@
             }
           ]
         },
+        "other_systems": [
+          {
+            "name": "pubcraft-0.1.3-macos-aarch64.dmg",
+            "sha256": "f9d336f4ecfae04dd4e2d134ebbaf45846484434a1aabcbf6e09408d1027c1d2",
+            "size": 65562573,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.3/pubcraft-0.1.3-macos-aarch64.dmg"
+          },
+          {
+            "name": "pubcraft-0.1.3-macos-x86_64.dmg",
+            "sha256": "1a701b5fe81d18720910c2d81ba8529b53ec2cbce2e22cbc80daf9398efd7d36",
+            "size": 69546951,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.3/pubcraft-0.1.3-macos-x86_64.dmg"
+          },
+          {
+            "name": "pubcraft-0.1.3-windows-x64-portable.zip",
+            "sha256": "f7b1754df6799439e190907da448ea24d649be0f5a3d7e7072d8dc21081d204a",
+            "size": 61911391,
+            "url": "https://github.com/AlienTechSoftware/Pubcraft/releases/download/v0.1.3/pubcraft-0.1.3-windows-x64-portable.zip"
+          }
+        ],
         "problems": [],
-        "released": "2026-12-16T01:15:36Z",
-        "stars": 21,
-        "version": "v0.1.2"
+        "released": "2026-12-19T13:19:00Z",
+        "stars": 33,
+        "version": "v0.1.3"
       }
     },
     {
@@ -3771,6 +4189,13 @@
           ]
         },
         "name": "RustDo",
+        "other_systems": [
+          {
+            "arch": "x86_64",
+            "asset": "^RustDo-[0-9.]+-portable\\.exe$",
+            "system": "windows"
+          }
+        ],
         "replaces": [
           "Microsoft To Do"
         ],
@@ -3789,62 +4214,62 @@
         "installs": [
           {
             "checksum": null,
-            "name": "RustDo-0.6.9-x86_64.AppImage",
-            "sha256": "b6f445b414755f369bce7c6fb41415b21ff2f99f3a70cdc59d6c6d7f8089162c",
-            "size": 9861624,
-            "url": "https://github.com/metman2013/RustDo/releases/download/v0.6.9/RustDo-0.6.9-x86_64.AppImage"
+            "name": "RustDo-0.7.4-x86_64.AppImage",
+            "sha256": "2c55ebdb254ddac189421fcc89c0c6bb9c408561b108b44c0908477a9899b456",
+            "size": 10004984,
+            "url": "https://github.com/metman2013/RustDo/releases/download/v0.7.4/RustDo-0.7.4-x86_64.AppImage"
           },
           {
             "checksum": null,
-            "name": "RustDo-0.6.9-aarch64.AppImage",
-            "sha256": "84e57900a5f4a7825b4629ce680ca0b241c26306d6721b87530442683a5ca8f3",
-            "size": 9476616,
-            "url": "https://github.com/metman2013/RustDo/releases/download/v0.6.9/RustDo-0.6.9-aarch64.AppImage"
+            "name": "RustDo-0.7.4-aarch64.AppImage",
+            "sha256": "ca1a6855695f1b653c62bdba5cccc8e3da08e5f873ed636258525d5d2a8a2260",
+            "size": 9566728,
+            "url": "https://github.com/metman2013/RustDo/releases/download/v0.7.4/RustDo-0.7.4-aarch64.AppImage"
           },
           {
             "checksum": null,
-            "name": "rustdo_0.6.9-1_amd64.deb",
-            "sha256": "a12ae9fc3ea8b68c3f317ec27a2e41b2a56611b759b9037a0ec679a9eaa2d5c7",
-            "size": 6688444,
-            "url": "https://github.com/metman2013/RustDo/releases/download/v0.6.9/rustdo_0.6.9-1_amd64.deb"
+            "name": "rustdo_0.7.4-1_amd64.deb",
+            "sha256": "d0daed31736c5c020223c4e1a5cd9088f6a83dcc33b46d87ccecbe60edacfb64",
+            "size": 6807272,
+            "url": "https://github.com/metman2013/RustDo/releases/download/v0.7.4/rustdo_0.7.4-1_amd64.deb"
           },
           {
             "checksum": null,
-            "name": "rustdo_0.6.9-1_arm64.deb",
-            "sha256": "82e02f552ab4c2533fb2e74d9247e88c58cea02d154b491fa95926133b378f1a",
-            "size": 6078152,
-            "url": "https://github.com/metman2013/RustDo/releases/download/v0.6.9/rustdo_0.6.9-1_arm64.deb"
+            "name": "rustdo_0.7.4-1_arm64.deb",
+            "sha256": "ff8b799ea07e97c9a9de3715708f4f6a8d8385e4663d08865b0ae6c63245a1b4",
+            "size": 6158624,
+            "url": "https://github.com/metman2013/RustDo/releases/download/v0.7.4/rustdo_0.7.4-1_arm64.deb"
           },
           {
             "checksum": null,
-            "name": "rustdo-0.6.9-1.x86_64.rpm",
-            "sha256": "19a3958f1dbccc456604479a8467305b57e126c109807fc6d61fd5fa8180a9ad",
-            "size": 7244247,
-            "url": "https://github.com/metman2013/RustDo/releases/download/v0.6.9/rustdo-0.6.9-1.x86_64.rpm"
+            "name": "rustdo-0.7.4-1.x86_64.rpm",
+            "sha256": "d7513effed1933899611e66759383fea124b717610e24aacd717399d7bca0803",
+            "size": 7364541,
+            "url": "https://github.com/metman2013/RustDo/releases/download/v0.7.4/rustdo-0.7.4-1.x86_64.rpm"
           },
           {
             "checksum": null,
-            "name": "rustdo-0.6.9-1.aarch64.rpm",
-            "sha256": "4006008e472f87c762779bb07814e571dce21e5e009b767535810cbcd2cd11fe",
-            "size": 6983069,
-            "url": "https://github.com/metman2013/RustDo/releases/download/v0.6.9/rustdo-0.6.9-1.aarch64.rpm"
+            "name": "rustdo-0.7.4-1.aarch64.rpm",
+            "sha256": "918795c3f1d681b1c9f8a33dc9e5a29dec81907842a780416dd47ff7a657f0eb",
+            "size": 7077008,
+            "url": "https://github.com/metman2013/RustDo/releases/download/v0.7.4/rustdo-0.7.4-1.aarch64.rpm"
           },
           {
             "checksum": null,
-            "name": "RustDo-0.6.9-linux-x86_64.tar.gz",
-            "sha256": "c26ec042791712985571b735099615f8b8357f6df2a9402adaa8921cfba4449b",
-            "size": 9806510,
-            "url": "https://github.com/metman2013/RustDo/releases/download/v0.6.9/RustDo-0.6.9-linux-x86_64.tar.gz"
+            "name": "RustDo-0.7.4-linux-x86_64.tar.gz",
+            "sha256": "22b3254e1544937d03e0b909843c35719d6aa9fd2e032d3a5cecd99838c74e8e",
+            "size": 9964254,
+            "url": "https://github.com/metman2013/RustDo/releases/download/v0.7.4/RustDo-0.7.4-linux-x86_64.tar.gz"
           },
           {
             "checksum": null,
-            "name": "RustDo-0.6.9-linux-aarch64.tar.gz",
-            "sha256": "42c37ee6664b688ff1f8da5cb5e54046da22288a8d219e95842736f3ae7c96a6",
-            "size": 9387722,
-            "url": "https://github.com/metman2013/RustDo/releases/download/v0.6.9/RustDo-0.6.9-linux-aarch64.tar.gz"
+            "name": "RustDo-0.7.4-linux-aarch64.tar.gz",
+            "sha256": "22ca4136ba202cded9ffd56ebffa464377e98d6dc1ae0ed629ef56aa252c31b6",
+            "size": 9501879,
+            "url": "https://github.com/metman2013/RustDo/releases/download/v0.7.4/RustDo-0.7.4-linux-aarch64.tar.gz"
           }
         ],
-        "last_commit": "2026-12-16T18:43:11Z",
+        "last_commit": "2026-12-23T21:12:42Z",
         "media": {
           "icon": {
             "height": 96,
@@ -3892,10 +4317,18 @@
             }
           ]
         },
+        "other_systems": [
+          {
+            "name": "RustDo-0.7.4-portable.exe",
+            "sha256": "2ab890cf746834bf9c8ec49f1fdea24b56a5e3265da59b94fb700ba04ad3baec",
+            "size": 20157440,
+            "url": "https://github.com/metman2013/RustDo/releases/download/v0.7.4/RustDo-0.7.4-portable.exe"
+          }
+        ],
         "problems": [],
-        "released": "2026-12-16T18:55:08Z",
+        "released": "2026-12-23T14:38:17Z",
         "stars": 3,
-        "version": "v0.6.9"
+        "version": "v0.7.4"
       }
     },
     {
@@ -3978,6 +4411,23 @@
           ]
         },
         "name": "Rusty Teams",
+        "other_systems": [
+          {
+            "arch": "aarch64",
+            "asset": "^rusty-teams-[0-9.]+-macos-arm64\\.zip$",
+            "system": "macos"
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^rusty-teams-[0-9.]+-windows-amd64\\.exe$",
+            "system": "windows"
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^rusty-teams-[0-9.]+-windows-arm64\\.exe$",
+            "system": "windows"
+          }
+        ],
         "replaces": [
           "Microsoft Teams"
         ],
@@ -3996,49 +4446,49 @@
         "installs": [
           {
             "checksum": null,
-            "name": "rusty-teams-0.10.1-linux-x86_64.AppImage",
-            "sha256": "77c518b4fcd0f0374b17ee3bca57ca658b38bfe79d436d86dc32dd92c2ad5f42",
-            "size": 92363256,
-            "url": "https://github.com/danieldaeschle/rusty-teams/releases/download/v0.10.1/rusty-teams-0.10.1-linux-x86_64.AppImage"
+            "name": "rusty-teams-0.12.0-linux-x86_64.AppImage",
+            "sha256": "9d3438afaabf526e69850deb2e9f2d33abbc38eb9066fcee22a6dbff07c44b2c",
+            "size": 101300728,
+            "url": "https://github.com/danieldaeschle/rusty-teams/releases/download/v0.12.0/rusty-teams-0.12.0-linux-x86_64.AppImage"
           },
           {
             "checksum": null,
-            "name": "rusty-teams-0.10.1-linux-x86_64.flatpak",
-            "sha256": "53edc3d1bda8d70c2fbcecb2927df82ae156f433feba60eaaa463bfcd1b43485",
-            "size": 72800768,
-            "url": "https://github.com/danieldaeschle/rusty-teams/releases/download/v0.10.1/rusty-teams-0.10.1-linux-x86_64.flatpak"
+            "name": "rusty-teams-0.12.0-linux-x86_64.flatpak",
+            "sha256": "f4bd6e6f83b8d1c48c40fa7d455060eea569c1967163642e84554b2bd5351a18",
+            "size": 78671760,
+            "url": "https://github.com/danieldaeschle/rusty-teams/releases/download/v0.12.0/rusty-teams-0.12.0-linux-x86_64.flatpak"
           },
           {
             "checksum": null,
-            "name": "rusty-teams-0.10.1-linux-x86_64.deb",
-            "sha256": "f84dfcfff5ffa82d063d9c4a79ef8ce097487e128c76f6100ff91e7cc25d58ee",
-            "size": 100339914,
-            "url": "https://github.com/danieldaeschle/rusty-teams/releases/download/v0.10.1/rusty-teams-0.10.1-linux-x86_64.deb"
+            "name": "rusty-teams-0.12.0-linux-x86_64.deb",
+            "sha256": "ff50de8e5c60e687772be7a8286c7da1e5ae9dd0843f21bdfc821baeb6f82c96",
+            "size": 110548386,
+            "url": "https://github.com/danieldaeschle/rusty-teams/releases/download/v0.12.0/rusty-teams-0.12.0-linux-x86_64.deb"
           },
           {
             "checksum": null,
-            "name": "rusty-teams-0.10.1-linux-x86_64.rpm",
-            "sha256": "e864e154e4a0ff5d33ea7d3bda41745268cb229fdd61d2da6e9bca4c67106177",
-            "size": 103550441,
-            "url": "https://github.com/danieldaeschle/rusty-teams/releases/download/v0.10.1/rusty-teams-0.10.1-linux-x86_64.rpm"
+            "name": "rusty-teams-0.12.0-linux-x86_64.rpm",
+            "sha256": "cf3624fd6adccceb2ef4a7b8b643d5ddcc3e7b0709e947820b72b561ae82ebd8",
+            "size": 113171079,
+            "url": "https://github.com/danieldaeschle/rusty-teams/releases/download/v0.12.0/rusty-teams-0.12.0-linux-x86_64.rpm"
           },
           {
             "checksum": null,
-            "name": "rusty-teams-0.10.1-linux-x86_64.pkg.tar.zst",
-            "sha256": "96b9e6908582e62babbefcf813b1cf6e6a72d1acad7bb44b35ecd98912fee4b9",
-            "size": 95392413,
-            "url": "https://github.com/danieldaeschle/rusty-teams/releases/download/v0.10.1/rusty-teams-0.10.1-linux-x86_64.pkg.tar.zst"
+            "name": "rusty-teams-0.12.0-linux-x86_64.pkg.tar.zst",
+            "sha256": "8fb5592138d64ba328b971eed6fb30ee7d78120c935f34ba93891d3ba13b092d",
+            "size": 103109555,
+            "url": "https://github.com/danieldaeschle/rusty-teams/releases/download/v0.12.0/rusty-teams-0.12.0-linux-x86_64.pkg.tar.zst"
           },
           {
             "checksum": null,
-            "name": "rusty-teams-0.10.1-linux-amd64.tar.gz",
-            "sha256": "65c10e61fc8912f6e44673ba132c99428ae5993c48f8d68df7d740f8872b053d",
-            "size": 98787480,
-            "url": "https://github.com/danieldaeschle/rusty-teams/releases/download/v0.10.1/rusty-teams-0.10.1-linux-amd64.tar.gz"
+            "name": "rusty-teams-0.12.0-linux-amd64.tar.gz",
+            "sha256": "a09d051e786c5eae0f5a191f17d18c78177c8a57f3aa8dbbf2a89550aad09aed",
+            "size": 108816011,
+            "url": "https://github.com/danieldaeschle/rusty-teams/releases/download/v0.12.0/rusty-teams-0.12.0-linux-amd64.tar.gz"
           },
           null
         ],
-        "last_commit": "2026-12-17T17:31:31Z",
+        "last_commit": "2026-12-24T03:16:16Z",
         "media": {
           "icon": {
             "height": 96,
@@ -4086,10 +4536,30 @@
             }
           ]
         },
+        "other_systems": [
+          {
+            "name": "rusty-teams-0.12.0-macos-arm64.zip",
+            "sha256": "0c1400710d589eae1dde0a945110dda7dd268ca793ab0e756cecf8a552ba8755",
+            "size": 89872605,
+            "url": "https://github.com/danieldaeschle/rusty-teams/releases/download/v0.12.0/rusty-teams-0.12.0-macos-arm64.zip"
+          },
+          {
+            "name": "rusty-teams-0.12.0-windows-amd64.exe",
+            "sha256": "e20d1cc6bac6d3ba6e0efcb5be85e4acba5305fa756ac5c1843f835628cb34a5",
+            "size": 201775616,
+            "url": "https://github.com/danieldaeschle/rusty-teams/releases/download/v0.12.0/rusty-teams-0.12.0-windows-amd64.exe"
+          },
+          {
+            "name": "rusty-teams-0.12.0-windows-arm64.exe",
+            "sha256": "62cdee2c33a316a55c517c2cfeb242cc39ec6ce978c00a067747ed032a914fab",
+            "size": 165754880,
+            "url": "https://github.com/danieldaeschle/rusty-teams/releases/download/v0.12.0/rusty-teams-0.12.0-windows-arm64.exe"
+          }
+        ],
         "problems": [],
-        "released": "2026-12-16T08:28:43Z",
-        "stars": 2978,
-        "version": "v0.10.1"
+        "released": "2026-12-23T15:15:48Z",
+        "stars": 3861,
+        "version": "v0.12.0"
       }
     },
     {
@@ -4176,6 +4646,18 @@
           ]
         },
         "name": "Tarahi",
+        "other_systems": [
+          {
+            "arch": "universal",
+            "asset": "^tarahi-[0-9.]+-macos-universal\\.dmg$",
+            "system": "macos"
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^tarahi-[0-9.]+-windows-x64-portable\\.zip$",
+            "system": "windows"
+          }
+        ],
         "replaces": [
           "Microsoft Visio"
         ],
@@ -4193,81 +4675,81 @@
         "checksum_file": {
           "algorithm": "sha256",
           "name": "SHA256SUMS.txt",
-          "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.23/SHA256SUMS.txt"
+          "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.25/SHA256SUMS.txt"
         },
         "installs": [
           {
             "checksum": null,
-            "name": "tarahi-0.2.23-linux-x86_64.AppImage",
-            "sha256": "bff2edeecdbb318a5ae46bd3637597f9fcf622ac26238d2a6db651294c10e73d",
-            "size": 176318968,
-            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.23/tarahi-0.2.23-linux-x86_64.AppImage"
+            "name": "tarahi-0.2.25-linux-x86_64.AppImage",
+            "sha256": "cdd792661e070ce3def127bf5dc350cd27b9912c62fc397c2bae78c4956964b2",
+            "size": 178145784,
+            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.25/tarahi-0.2.25-linux-x86_64.AppImage"
           },
           {
             "checksum": null,
-            "name": "tarahi-0.2.23-linux-aarch64.AppImage",
-            "sha256": "82790cd3a26fc95916c3e42181b90f45821d72e09c4046ee1c6ac88171bc5eba",
-            "size": 175094280,
-            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.23/tarahi-0.2.23-linux-aarch64.AppImage"
+            "name": "tarahi-0.2.25-linux-aarch64.AppImage",
+            "sha256": "6ecf1fa289a98dc6a89eaa396b6d27ab4a78704635a68b88a9b20c893a90a171",
+            "size": 176880136,
+            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.25/tarahi-0.2.25-linux-aarch64.AppImage"
           },
           {
             "checksum": null,
-            "name": "tarahi-0.2.23-linux-x86_64.deb",
-            "sha256": "847137e33993d72c6f042a6f2341a07649e45f376bf98537648c48050d1e03fb",
-            "size": 186549348,
-            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.23/tarahi-0.2.23-linux-x86_64.deb"
+            "name": "tarahi-0.2.25-linux-x86_64.deb",
+            "sha256": "49b523d883f9bbec0471563b918a3cd84d7568b0c3f6b627670e116f0a70b970",
+            "size": 190467944,
+            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.25/tarahi-0.2.25-linux-x86_64.deb"
           },
           {
             "checksum": null,
-            "name": "tarahi-0.2.23-linux-aarch64.deb",
-            "sha256": "f907dca729e4705a8ee2a4380ebe918057eae6aca43eea1e0383a3c8a25917b4",
-            "size": 185476092,
-            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.23/tarahi-0.2.23-linux-aarch64.deb"
+            "name": "tarahi-0.2.25-linux-aarch64.deb",
+            "sha256": "73b74b99a2c8f60285dbbdeb17a10a33706e179e31fb72020e6958e050c66e27",
+            "size": 188319308,
+            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.25/tarahi-0.2.25-linux-aarch64.deb"
           },
           {
             "checksum": null,
-            "name": "tarahi-0.2.23-linux-x86_64.rpm",
-            "sha256": "098b0714154b19fb9ed6160c4ce8828338d3a08e99afee4f9d8d5ffd0290da85",
-            "size": 193281089,
-            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.23/tarahi-0.2.23-linux-x86_64.rpm"
+            "name": "tarahi-0.2.25-linux-x86_64.rpm",
+            "sha256": "726a8c2ad88479a64ba7f2a34de4455e07551bc4882639ddb926de186493c13a",
+            "size": 196966935,
+            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.25/tarahi-0.2.25-linux-x86_64.rpm"
           },
           {
             "checksum": null,
-            "name": "tarahi-0.2.23-linux-aarch64.rpm",
-            "sha256": "475bf69d6b501719a83357afeed65a50be7a2ae5241a869c0274b9c95445f6fc",
-            "size": 192694717,
-            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.23/tarahi-0.2.23-linux-aarch64.rpm"
+            "name": "tarahi-0.2.25-linux-aarch64.rpm",
+            "sha256": "494180e684c48faefddc2804a944a4fb4a1e8b65d39d396a1123b6d93a12867a",
+            "size": 196242796,
+            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.25/tarahi-0.2.25-linux-aarch64.rpm"
           },
           {
             "checksum": null,
-            "name": "tarahi-0.2.23-linux-x86_64.pkg.tar.zst",
-            "sha256": "5bbbb0f09d6d95f61d39786c0518fd55c719eac9a1d08c4acad185797a7812c6",
-            "size": 182213996,
-            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.23/tarahi-0.2.23-linux-x86_64.pkg.tar.zst"
+            "name": "tarahi-0.2.25-linux-x86_64.pkg.tar.zst",
+            "sha256": "cac95ca72053d7e8f7652e6b0cb199b187ae18d31630765c37f8e211a0762fef",
+            "size": 185770874,
+            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.25/tarahi-0.2.25-linux-x86_64.pkg.tar.zst"
           },
           {
             "checksum": null,
-            "name": "tarahi-0.2.23-linux-aarch64.pkg.tar.zst",
-            "sha256": "70618a65a494b67893d8a62eb580bc2cb56fca548838096af6d0ca9095160a66",
-            "size": 181666083,
-            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.23/tarahi-0.2.23-linux-aarch64.pkg.tar.zst"
+            "name": "tarahi-0.2.25-linux-aarch64.pkg.tar.zst",
+            "sha256": "bc88b34c370310619d27146fd2cfd89e51860002495d1f5eb209e47b88fa31ce",
+            "size": 185194663,
+            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.25/tarahi-0.2.25-linux-aarch64.pkg.tar.zst"
           },
           {
             "checksum": null,
-            "name": "tarahi-0.2.23-linux-x86_64.tar.gz",
-            "sha256": "15d6a28ad5f7203821f29d71e657262ef167cd0ab275c3207ebdb0ba18e15897",
-            "size": 215625128,
-            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.23/tarahi-0.2.23-linux-x86_64.tar.gz"
+            "name": "tarahi-0.2.25-linux-x86_64.tar.gz",
+            "sha256": "82e9fb4efc5750594fa7ea1fc4099b49175e019abd0a947cdbb1fc5c624c580e",
+            "size": 220257507,
+            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.25/tarahi-0.2.25-linux-x86_64.tar.gz"
           },
           {
             "checksum": null,
-            "name": "tarahi-0.2.23-linux-aarch64.tar.gz",
-            "sha256": "63375c2e2d61bada931b25ec1577bbd536a5e7569c49e3227e5006c078d2b8a5",
-            "size": 215552879,
-            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.23/tarahi-0.2.23-linux-aarch64.tar.gz"
+            "name": "tarahi-0.2.25-linux-aarch64.tar.gz",
+            "sha256": "d622b2f3c3625003a0d5a4643cb5132ba055c429ece688f5de0f6f394d766f14",
+            "size": 220066704,
+            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.25/tarahi-0.2.25-linux-aarch64.tar.gz"
           }
         ],
-        "last_commit": "2026-12-17T12:41:32Z",
+        "last_commit": "2026-12-24T02:02:09Z",
         "media": {
           "icon": {
             "height": 96,
@@ -4288,10 +4770,24 @@
             }
           ]
         },
+        "other_systems": [
+          {
+            "name": "tarahi-0.2.25-macos-universal.dmg",
+            "sha256": "0f6665bc35b7b2f7cae0afa4870d6ec53a7cd0e034e7491ee2d410d5f040ee91",
+            "size": 360814450,
+            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.25/tarahi-0.2.25-macos-universal.dmg"
+          },
+          {
+            "name": "tarahi-0.2.25-windows-x64-portable.zip",
+            "sha256": "3dd971ce6e3426b8db72374724e46e00526cea62b1d7f28f7cc678d15681db74",
+            "size": 174306411,
+            "url": "https://github.com/baradhili/Tarahi/releases/download/v0.2.25/tarahi-0.2.25-windows-x64-portable.zip"
+          }
+        ],
         "problems": [],
-        "released": "2026-12-13T00:39:37Z",
-        "stars": 83,
-        "version": "v0.2.23"
+        "released": "2026-12-23T05:10:29Z",
+        "stars": 86,
+        "version": "v0.2.25"
       }
     },
     {
@@ -4344,6 +4840,7 @@
           ]
         },
         "name": "Tetheron",
+        "other_systems": [],
         "replaces": [
           "Microsoft Phone Link"
         ],
@@ -4425,9 +4922,10 @@
             }
           ]
         },
+        "other_systems": [],
         "problems": [],
         "released": "2026-12-15T06:27:54Z",
-        "stars": 225,
+        "stars": 226,
         "version": "v0.6.0"
       }
     },
@@ -4551,6 +5049,23 @@
           ]
         },
         "name": "WordCraft",
+        "other_systems": [
+          {
+            "arch": "universal",
+            "asset": "^wordcraft-[0-9.]+-macos-universal\\.dmg$",
+            "system": "macos"
+          },
+          {
+            "arch": "x86_64",
+            "asset": "^wordcraft-[0-9.]+-windows-x64-portable\\.zip$",
+            "system": "windows"
+          },
+          {
+            "arch": "aarch64",
+            "asset": "^wordcraft-[0-9.]+-windows-arm64-portable\\.zip$",
+            "system": "windows"
+          }
+        ],
         "replaces": [
           "Microsoft Word"
         ],
@@ -4568,97 +5083,97 @@
         "checksum_file": {
           "algorithm": "sha256",
           "name": "SHA256SUMS.txt",
-          "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/SHA256SUMS.txt"
+          "url": "https://github.com/storytold/wordcraft/releases/download/v0.22.0/SHA256SUMS.txt"
         },
         "installs": [
           {
             "checksum": null,
-            "name": "wordcraft-0.21.0-linux-x86_64.AppImage",
-            "sha256": "caeeab2eb38eb289b556670c565f792bad98ffe587dba045f7a7c281e107f863",
-            "size": 161446392,
-            "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-x86_64.AppImage"
+            "name": "wordcraft-0.22.0-linux-x86_64.AppImage",
+            "sha256": "976e2aef6a73c3729927cb514b82968ff16f1710932f8f2ded6cc97d3277dd7b",
+            "size": 165616120,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.22.0/wordcraft-0.22.0-linux-x86_64.AppImage"
           },
           {
             "checksum": null,
-            "name": "wordcraft-0.21.0-linux-aarch64.AppImage",
-            "sha256": "d8df0903a28a71ac8260f712908998e56fa4bd04879fdb6e0ab09e63e6ddea80",
-            "size": 155564552,
-            "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-aarch64.AppImage"
+            "name": "wordcraft-0.22.0-linux-aarch64.AppImage",
+            "sha256": "27e9f13bb8ff03725f22ea5412c4e0c85bcc8633eb2b832f4436d779646f4765",
+            "size": 159504904,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.22.0/wordcraft-0.22.0-linux-aarch64.AppImage"
           },
           {
             "checksum": null,
-            "name": "wordcraft-0.21.0-linux-x86_64.flatpak",
-            "sha256": "333a50c7ddff0d8db76d0c0ef2b9001da1fa2296f3a8e1ed1d27f02c40d613c0",
-            "size": 112207704,
-            "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-x86_64.flatpak"
+            "name": "wordcraft-0.22.0-linux-x86_64.flatpak",
+            "sha256": "4e072f5bf6b2c6400d768fd5d518ecf50b4479cb5ce1de77d3283d0014cbde89",
+            "size": 115037472,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.22.0/wordcraft-0.22.0-linux-x86_64.flatpak"
           },
           {
             "checksum": null,
-            "name": "wordcraft-0.21.0-linux-aarch64.flatpak",
-            "sha256": "4688258aec5609a78a6bc4eb30c8e68ed61e5b55ef132c5d229d512c36731b83",
-            "size": 105262088,
-            "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-aarch64.flatpak"
+            "name": "wordcraft-0.22.0-linux-aarch64.flatpak",
+            "sha256": "5399d59bfc628b45c12a948353c0a915b4710e8d2f714c3c6745f84c6aa04f47",
+            "size": 108144704,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.22.0/wordcraft-0.22.0-linux-aarch64.flatpak"
           },
           {
             "checksum": null,
-            "name": "wordcraft-0.21.0-linux-x86_64.deb",
-            "sha256": "139cc656e75fb1a4c945dece297877d0c24c09138f58e58a0431965ff4b7b356",
-            "size": 176692880,
-            "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-x86_64.deb"
+            "name": "wordcraft-0.22.0-linux-x86_64.deb",
+            "sha256": "ca0923d20b50fe2d56a7ac2b663d11375200068e4d8e58816267c4759defa19b",
+            "size": 181516696,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.22.0/wordcraft-0.22.0-linux-x86_64.deb"
           },
           {
             "checksum": null,
-            "name": "wordcraft-0.21.0-linux-aarch64.deb",
-            "sha256": "177524477194e1e3fdde9e864fc120e6a65eee06c33d57f67c85374c37db8722",
-            "size": 172255064,
-            "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-aarch64.deb"
+            "name": "wordcraft-0.22.0-linux-aarch64.deb",
+            "sha256": "5bbe470e801e2a7f5e450ec9b167f08622d935a678b1025bee5def9a44f8db57",
+            "size": 176911912,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.22.0/wordcraft-0.22.0-linux-aarch64.deb"
           },
           {
             "checksum": null,
-            "name": "wordcraft-0.21.0-linux-x86_64.rpm",
-            "sha256": "22d21da8b060895dd7b4a7a5cf40b3623deb640cad8a1a650dfbc3542e83fa01",
-            "size": 175685852,
-            "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-x86_64.rpm"
+            "name": "wordcraft-0.22.0-linux-x86_64.rpm",
+            "sha256": "bb42b254d2bc1b0a2fc6826caa458134acd378b7273fc565d18eac2de320e559",
+            "size": 180475901,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.22.0/wordcraft-0.22.0-linux-x86_64.rpm"
           },
           {
             "checksum": null,
-            "name": "wordcraft-0.21.0-linux-aarch64.rpm",
-            "sha256": "5546724330e0ab276282188aae0997ee86083d0d1898ca388ab3704a01376543",
-            "size": 170967375,
-            "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-aarch64.rpm"
+            "name": "wordcraft-0.22.0-linux-aarch64.rpm",
+            "sha256": "6276ac9595b100e9aface1c56b1e27aa0a76e2337d99e8cddb5585cba912e85b",
+            "size": 175590224,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.22.0/wordcraft-0.22.0-linux-aarch64.rpm"
           },
           {
             "checksum": null,
-            "name": "wordcraft-0.21.0-linux-x86_64.pkg.tar.zst",
-            "sha256": "edea556d550011eb797d36a8bd8b2ae3eb1f444416622b70df1c6c70e621f7d3",
-            "size": 121104216,
-            "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-x86_64.pkg.tar.zst"
+            "name": "wordcraft-0.22.0-linux-x86_64.pkg.tar.zst",
+            "sha256": "2c7434ec6899ba0e0606add1ffa529bbdf0338a23e1ee6efb15add414762c78f",
+            "size": 124214409,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.22.0/wordcraft-0.22.0-linux-x86_64.pkg.tar.zst"
           },
           {
             "checksum": null,
-            "name": "wordcraft-0.21.0-linux-aarch64.pkg.tar.zst",
-            "sha256": "7425c547c180ed313ce99174af23ce9bc7e90faa1ea692058b8e7f1b8a7c34aa",
-            "size": 117284707,
-            "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-aarch64.pkg.tar.zst"
+            "name": "wordcraft-0.22.0-linux-aarch64.pkg.tar.zst",
+            "sha256": "8384a4f833eac153c469ee86920778ad05efc148f0830f44129760e78350a0f8",
+            "size": 120272143,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.22.0/wordcraft-0.22.0-linux-aarch64.pkg.tar.zst"
           },
           {
             "checksum": null,
-            "name": "wordcraft-0.21.0-linux-x86_64.tar.gz",
-            "sha256": "c2528a92a18eed37bd19439323cf86fb67d05088b5c9ef925a5105c2e9b5dde7",
-            "size": 173578039,
-            "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-x86_64.tar.gz"
+            "name": "wordcraft-0.22.0-linux-x86_64.tar.gz",
+            "sha256": "44e619c10939af38dc94b10a5092f3d427899b1dafad6119a5b82aea800d6293",
+            "size": 178280672,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.22.0/wordcraft-0.22.0-linux-x86_64.tar.gz"
           },
           {
             "checksum": null,
-            "name": "wordcraft-0.21.0-linux-aarch64.tar.gz",
-            "sha256": "ccc5fe7b0b705c13dd7ab136f16a62689f58a7abbd85f3f98da9735488b3b0be",
-            "size": 167189607,
-            "url": "https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-0.21.0-linux-aarch64.tar.gz"
+            "name": "wordcraft-0.22.0-linux-aarch64.tar.gz",
+            "sha256": "dd4889b9b2feeea6515319d38c1a5137030a5fa758e5cd7c9fed003fed7353da",
+            "size": 171626892,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.22.0/wordcraft-0.22.0-linux-aarch64.tar.gz"
           },
           null,
           null
         ],
-        "last_commit": "2026-12-17T04:54:37Z",
+        "last_commit": "2026-12-24T02:30:30Z",
         "media": {
           "icon": {
             "height": 96,
@@ -4706,13 +5221,37 @@
             }
           ]
         },
+        "other_systems": [
+          {
+            "name": "wordcraft-0.22.0-macos-universal.dmg",
+            "sha256": "b5814da59156c426652a74c939b60f925cda56da71b61d594e28c1e625a9f437",
+            "size": 361799297,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.22.0/wordcraft-0.22.0-macos-universal.dmg"
+          },
+          {
+            "name": "wordcraft-0.22.0-windows-x64-portable.zip",
+            "sha256": "a1776c0ae0f90b652f9a9d2c1a8c25badd793ba0bc1ca4f2f2d63b35755451c6",
+            "size": 178734727,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.22.0/wordcraft-0.22.0-windows-x64-portable.zip"
+          },
+          {
+            "name": "wordcraft-0.22.0-windows-arm64-portable.zip",
+            "sha256": "7d6df8417a06d3540eea6ebd4c4ba3a091d9095cf8c2f5b9a8160c0156f0b037",
+            "size": 170390511,
+            "url": "https://github.com/storytold/wordcraft/releases/download/v0.22.0/wordcraft-0.22.0-windows-arm64-portable.zip"
+          }
+        ],
         "problems": [],
-        "released": "2026-12-09T14:37:43Z",
-        "stars": 19417,
-        "version": "v0.21.0"
+        "released": "2026-12-23T18:06:07Z",
+        "stars": 19625,
+        "version": "v0.22.0"
       }
     }
   ],
-  "generated_at": "2026-12-17T17:38:51.735110634+00:00",
+  "generated_at": "2026-12-24T03:26:30.661081520+00:00",
+  "launcher": {
+    "released": "2026-12-18T17:08:51Z",
+    "version": "0.2.0"
+  },
   "schema_version": 1
 }
