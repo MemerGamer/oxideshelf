@@ -133,6 +133,8 @@ Version 1 manages **AppImage** files for the person's own account. It never asks
 
 - App files: `$XDG_DATA_HOME/oxideshelf/apps/<id>/`, with the record of what was installed in `installed.json` beside them.
 - Menu entries: `$XDG_DATA_HOME/applications/oxideshelf-<id>.desktop`, written by the launcher. When the catalog has a checked 96x96 icon for the app, it is saved in the app's folder and used as the menu icon; otherwise the launcher's own icon is used. The launcher does not unpack or run an app to get its icon.
+- Without FUSE, an app unpacks itself into `unpacked` in its own folder, which only the person can open. The app also keeps its temporary files there, because it gets this folder as `TMPDIR`. The launcher deletes the unpacked copies at its start and after an update, and temporary files after ten days. A removal deletes the folder. While the app runs, nothing in it is deleted; the next start of the launcher does it.
+- At its start, the launcher renews the start command of a menu entry that an earlier version wrote. A command that the person changed stays.
 - Cache: `$XDG_CACHE_HOME/oxideshelf/`.
 
 ### Installing on macOS
@@ -159,9 +161,9 @@ On a Mac the launcher installs `.app` folders from `.dmg` and `.zip` release fil
 4. The file goes to a temporary name in the same folder, is checked, made executable, and only then renamed into place. An interrupted install or update leaves the old version working.
 5. The size limit of a download is the size in the catalog.
 6. Names used in paths come from the validated `id` only. Text from the catalog that goes into a `.desktop` file is escaped. Nothing is passed through a shell.
-7. Removing deletes only files listed in `installed.json` under the launcher's own folder, plus its own menu entry. It keeps the app's documents and settings, and says so.
+7. Removing deletes only files listed in `installed.json` under the launcher's own folder, plus the unpacked copy and temporary files there and its own menu entry. It keeps the app's documents and settings, and says so.
 8. An update that has a different signature type or repository than the installed version is not installed; the window explains it.
-9. Opening starts the app detached from the launcher, with a clean environment for AppImage variables. If FUSE is missing (no access to `/dev/fuse`, or no setuid `fusermount`), use `APPIMAGE_EXTRACT_AND_RUN=1`, also in the menu entry. When the app ends with an error in the first ten seconds, the window says so and names the file to run in a terminal.
+9. Opening starts the app detached from the launcher, with a clean environment for AppImage variables. If FUSE is missing (no access to `/dev/fuse`, or no setuid `fusermount`), use `APPIMAGE_EXTRACT_AND_RUN=1`, also in the menu entry. When the app ends with an error in the first ten seconds, the window says so and shows the command to run in a terminal.
 10. Pictures come only from `https://memergamer.github.io/oxideshelf/media/`, must match the SHA-256 in the catalog, and are at most 64 KB (icon) or 1 MB (screenshot), and at most 2000 pixels on a side.
 11. Only one launcher changes files at a time (a lock file in the data folder).
 12. The launcher never replaces its own files and never runs a package manager. See "Its own updates".

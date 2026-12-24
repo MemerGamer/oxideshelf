@@ -32,14 +32,15 @@ use windows as system;
 #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
 compile_error!("Oxideshelf supports Linux, macOS and Windows.");
 
+#[cfg(target_os = "linux")]
+pub(crate) use linux::{
+    clear_unpacked, find_external, fuse_available, open_external, open_managed, remove_desktop,
+    renew_menu_entry, terminal_command, write_desktop, SystemLocations,
+};
 #[cfg(all(test, target_os = "linux"))]
 pub(crate) use linux::{
     configure_appimage_env, desktop_path, external_desktop_path, has_fusermount, menu_exec,
-    remove_installed_file,
-};
-#[cfg(target_os = "linux")]
-pub(crate) use linux::{
-    find_external, open_external, open_managed, remove_desktop, write_desktop, SystemLocations,
+    prepare_unpacked_dir, remove_installed_file,
 };
 #[cfg(target_os = "macos")]
 pub(crate) use macos::open_managed;

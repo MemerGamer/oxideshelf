@@ -338,7 +338,8 @@ impl Store {
             return Err("The installed-app record names an invalid file".into());
         }
         let dir = self.app_dir(id)?;
-        let dir_meta = fs::symlink_metadata(&dir).map_err(|_| "The app folder is missing")?;
+        let dir_meta = fs::symlink_metadata(&dir)
+            .map_err(|_| "The app folder is missing; remove the app and install it again")?;
         if !dir_meta.file_type().is_dir() {
             return Err("The app folder is not a real directory".into());
         }
