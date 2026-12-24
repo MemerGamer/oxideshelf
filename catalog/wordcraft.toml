@@ -97,12 +97,12 @@ asset = '^wordcraft-[0-9.]+-macos-universal\.dmg$'
 [[other_systems]]
 system = "windows"
 arch = "x86_64"
-asset = '^wordcraft-[0-9.]+-windows-x64\.msi$'
+asset = '^wordcraft-[0-9.]+-windows-x64-portable\.zip$'
 
 [[other_systems]]
 system = "windows"
 arch = "aarch64"
-asset = '^wordcraft-[0-9.]+-windows-arm64\.msi$'
+asset = '^wordcraft-[0-9.]+-windows-arm64-portable\.zip$'
 
 [media]
 commit = "0d2bc699200f023be3fed56ebb86c69a76cd4d50"

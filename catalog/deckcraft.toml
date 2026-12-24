@@ -97,12 +97,12 @@ asset = '^deckcraft-[0-9.]+-macos-universal\.dmg$'
 [[other_systems]]
 system = "windows"
 arch = "x86_64"
-asset = '^deckcraft-[0-9.]+-windows-x64\.msi$'
+asset = '^deckcraft-[0-9.]+-windows-x64-portable\.zip$'
 
 [[other_systems]]
 system = "windows"
 arch = "aarch64"
-asset = '^deckcraft-[0-9.]+-windows-arm64\.msi$'
+asset = '^deckcraft-[0-9.]+-windows-arm64-portable\.zip$'
 
 [media]
 commit = "92476e1c4eb05a5f6a1424f7d1fd01b460ee9114"
