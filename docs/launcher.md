@@ -134,6 +134,10 @@ Version 1 manages **AppImage** files for the person's own account. It never asks
 - App files: `$XDG_DATA_HOME/oxideshelf/apps/<id>/`, with the record of what was installed in `installed.json` beside them.
 - Menu entries: `$XDG_DATA_HOME/applications/oxideshelf-<id>.desktop`, written by the launcher. When the catalog has a checked 96x96 icon for the app, it is saved in the app's folder and used as the menu icon; otherwise the launcher's own icon is used. The launcher does not unpack or run an app to get its icon.
 - Cache: `$XDG_CACHE_HOME/oxideshelf/`.
+- Linked folders: the menu and icon folders may be links, because they belong to the person. The launcher's own folders may not.
+- An app can update its own AppImage. Before an update, the launcher compares the file with the record. When the file already is the catalog release, only the record changes. When the file was changed after the catalog release came out, it can be newer, so it stays and the window says so. When the release is newer than the file, the update goes on.
+- After an interrupted update or removal, the next start puts the recorded version and its menu entry back.
+- With two launchers open, each reads the record again after a file operation and after a refresh.
 
 ### Installing on macOS
 

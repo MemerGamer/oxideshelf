@@ -294,10 +294,15 @@ impl Store {
                 if file_hash(&current)?.as_deref() == Some(record.sha256.as_str()) {
                     fs::remove_file(&removing)
                         .map_err(|_| "Oxideshelf could not clear an interrupted removal")?;
-                } else if file_hash(&removing)?.as_deref() == Some(record.sha256.as_str()) {
+                } else if !regular_file(&current)?
+                    || file_hash(&removing)?.as_deref() == Some(record.sha256.as_str())
+                {
+                    // An app can have replaced its own file, so with no other file in the way
+                    // this is the app, whatever its SHA-256.
                     fs::rename(&removing, &current).map_err(|_| {
                         "Oxideshelf could not restore the app after an interrupted removal"
                     })?;
+                    self.restore_menu_entry(app_id, record, &current);
                 } else {
                     return Err("The app removal was interrupted and the file does not match the installed record".into());
                 }
@@ -313,6 +318,17 @@ impl Store {
             let _ = fs::remove_dir(&folder);
         }
         Ok(())
+    }
+    /// A removal deletes the menu entry before it is recorded. The app works without the entry,
+    /// so a failure here is not reported.
+    fn restore_menu_entry(&self, id: &AppId, record: &InstalledRecord, program: &Path) {
+        let Some(data_home) = self.base.parent() else {
+            return;
+        };
+        let icon = program.with_file_name("icon.png");
+        let icon = regular_file(&icon).unwrap_or(false).then_some(icon);
+        let name = record.name.as_deref().unwrap_or(&id.0);
+        let _ = platform::write_desktop(data_home, id, name, program, icon.as_deref());
     }
     pub fn ensure_app_dir(&self, id: &AppId) -> Result<PathBuf, String> {
         ensure_dir(&self.apps_dir())?;
@@ -400,7 +416,7 @@ fn regular_file(path: &Path) -> Result<bool, String> {
         Err(_) => Err("Oxideshelf could not inspect an app recovery file".into()),
     }
 }
-fn file_hash(path: &Path) -> Result<Option<String>, String> {
+pub(crate) fn file_hash(path: &Path) -> Result<Option<String>, String> {
     if !regular_file(path)? {
         return Ok(None);
     }

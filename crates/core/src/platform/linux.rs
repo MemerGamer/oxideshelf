@@ -1,11 +1,7 @@
 use super::{reap, spawn_detached};
 #[cfg(test)]
 use crate::store::Store;
-use crate::{
-    catalog::CatalogApp,
-    store::{atomic_write, ensure_dir},
-    AppId, Paths,
-};
+use crate::{catalog::CatalogApp, store::atomic_write, AppId, Paths};
 use std::{
     env, fs,
     path::{Path, PathBuf},
@@ -153,7 +149,7 @@ pub(crate) fn write_desktop(
         escape_value(icon_str)
     } else {
         let icon_dir = data_home.join("icons/hicolor/scalable/apps");
-        ensure_dir(&icon_dir)?;
+        ensure_shared_dir(&icon_dir)?;
         atomic_write(
             &icon_dir.join("oxideshelf.svg"),
             include_bytes!("../../assets/launcher.svg"),
@@ -162,15 +158,27 @@ pub(crate) fn write_desktop(
         "oxideshelf".to_owned()
     };
     let path = desktop_path(data_home, id);
-    ensure_dir(path.parent().ok_or("The menu folder is invalid")?)?;
+    ensure_shared_dir(path.parent().ok_or("The menu folder is invalid")?)?;
     let content = format!(
         "[Desktop Entry]\nType=Application\nName={}\nExec=env APPIMAGELAUNCHER_DISABLE=1 {}\nIcon={}\nTerminal=false\nCategories=Utility;\n",
         escape_value(name),
-        escape_exec(exec_path),
+        // Two rules apply to `Exec`: its own quoting, and then the one of every value.
+        escape_value(&escape_exec(exec_path)),
         icon_value
     );
     atomic_write(&path, content.as_bytes(), 0o644)?;
     Ok(path)
+}
+
+/// A folder that belongs to the person and that other programs use too. It may be a link, as
+/// tools that keep settings in one place make them. The launcher only adds its own file there.
+fn ensure_shared_dir(path: &Path) -> Result<(), String> {
+    fs::create_dir_all(path).map_err(|_| {
+        format!(
+            "Oxideshelf could not use the folder {}; check that it is a folder you can write to",
+            path.display()
+        )
+    })
 }
 
 fn escape_value(value: &str) -> String {
