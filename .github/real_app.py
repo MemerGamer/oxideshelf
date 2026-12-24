@@ -127,27 +127,27 @@ class Launcher:
         )
 
 
-def approve(folder, bundle):
+def approve(folder, installed):
     """Checks the internet mark of the installed app, and then allows the app to start."""
     if WINDOWS:
-        programs = [p for p in folder.rglob("*") if p.suffix.lower() in (".exe", ".dll")]
-        assert programs, "no program was installed"
-        for program in programs:
-            mark = pathlib.Path(f"{program}:Zone.Identifier").read_text(encoding="utf-8")
-            assert "ZoneId=3" in mark, f"{program}: {mark}"
-            pathlib.Path(f"{program}:Zone.Identifier").unlink()
+        mark = pathlib.Path(f"{installed}:Zone.Identifier").read_text(encoding="utf-8")
+        assert "ZoneId=3" in mark, mark
+        for program in folder.rglob("*"):
+            if program.suffix.lower() in (".exe", ".dll"):
+                # A program that the app made itself has no mark.
+                pathlib.Path(f"{program}:Zone.Identifier").unlink(missing_ok=True)
         return
     name = "com.apple.quarantine"
-    read = ["xattr", "-p", name, bundle]
+    read = ["xattr", "-p", name, installed]
     mark = subprocess.run(read, capture_output=True, text=True, check=True).stdout.strip()
     flags, _, rest = mark.partition(";")
     assert int(flags, 16) & 0x40 == 0, f"the app was approved by the launcher: {mark}"
     told = subprocess.run(
-        ["spctl", "--assess", "--type", "execute", "-vv", bundle], capture_output=True, text=True
+        ["spctl", "--assess", "--type", "execute", "-vv", installed], capture_output=True, text=True
     )
     print(f"  Gatekeeper: {' | '.join(told.stderr.splitlines()[:2])}")
     approved = f"{int(flags, 16) | 0x40:04x};{rest}"
-    subprocess.run(["xattr", "-r", "-w", name, approved, bundle], check=True)
+    subprocess.run(["xattr", "-r", "-w", name, approved, installed], check=True)
 
 
 def shortcuts(root):
