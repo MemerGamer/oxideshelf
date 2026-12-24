@@ -24,6 +24,8 @@ pub enum InstallWay {
     Deb,
     /// The `oxideshelf-bin` package from the AUR.
     Aur,
+    /// A test build for macOS or Windows. The releases have no files for these systems.
+    TestBuild,
     /// Anything else: a build from source, a copy in `/usr/local`, a package we cannot tell.
     Unknown,
 }
@@ -110,6 +112,9 @@ fn pacman_knows(local_db: &Path, package: &str) -> bool {
 pub fn install_way() -> InstallWay {
     static WAY: OnceLock<InstallWay> = OnceLock::new();
     *WAY.get_or_init(|| {
+        if cfg!(not(target_os = "linux")) {
+            return InstallWay::TestBuild;
+        }
         let appimage = std::env::var_os("APPIMAGE");
         let appdir = std::env::var_os("APPDIR");
         let exe = std::env::current_exe().ok();
@@ -135,6 +140,10 @@ pub fn how_to_get(way: InstallWay) -> &'static str {
             "Download the new .deb from the release page and install it with your package manager."
         }
         InstallWay::Aur => "Update the AUR package oxideshelf-bin with your package manager.",
+        InstallWay::TestBuild => {
+            "The release page says what is new. Test builds for this system come from the Test \
+             Builds workflow of the project on GitHub."
+        }
         InstallWay::Unknown => {
             "Update oxideshelf-bin from the AUR or install the new .deb with your package \
              manager, or download the AppImage or tarball from the release page."
@@ -342,6 +351,7 @@ mod tests {
         assert!(how_to_get(InstallWay::Deb).contains("package manager"));
         assert!(how_to_get(InstallWay::Aur).contains("oxideshelf-bin"));
         assert!(how_to_get(InstallWay::Aur).contains("package manager"));
+        assert!(how_to_get(InstallWay::TestBuild).contains("Test Builds"));
         let neutral = how_to_get(InstallWay::Unknown);
         for word in [
             "oxideshelf-bin",
@@ -359,6 +369,7 @@ mod tests {
             InstallWay::Tarball,
             InstallWay::Deb,
             InstallWay::Aur,
+            InstallWay::TestBuild,
             InstallWay::Unknown,
         ] {
             assert!(how_to_get(way).len() < 200);

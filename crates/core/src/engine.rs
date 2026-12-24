@@ -405,8 +405,8 @@ fn dispatch(
                 }
             }
             Ok(DispatchMessage::Command(Command::Open { app })) => {
-                if platform::BUNDLES {
-                    // Asking macOS about an app can take a moment.
+                if cfg!(any(windows, target_os = "macos")) {
+                    // The system checks a downloaded app first, which can take a moment.
                     let worker = shared.clone();
                     thread::spawn(move || open(&worker, app));
                 } else {
@@ -513,7 +513,7 @@ fn download_size(shared: &Shared, app: &AppId) -> u64 {
             }
             if platform::BUNDLES {
                 let (_, asset, _) =
-                    crate::catalog::find_bundle_asset(source, crate::catalog::native_arch())?;
+                    crate::catalog::find_bundle_asset(source, platform::host_arch())?;
                 return Some(asset.size);
             }
             let (index, _) =

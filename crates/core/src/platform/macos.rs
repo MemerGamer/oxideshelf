@@ -1,5 +1,5 @@
 use crate::Paths;
-use oxideshelf_catalog::System;
+use oxideshelf_catalog::{Arch, System};
 use std::{
     env,
     path::{Path, PathBuf},
@@ -34,6 +34,29 @@ pub(crate) fn applications_dir(paths: &Paths) -> Option<PathBuf> {
     (paths.data_dir == paths_in(&home).data_dir).then(|| home.join("Applications/Oxideshelf"))
 }
 
+/// The processor of the computer, which is not always the one of this program: the Intel launcher
+/// also runs on Apple silicon, where it must still choose the files for Apple silicon.
+pub(crate) fn host_arch() -> Option<Arch> {
+    let mut arm64: libc::c_int = 0;
+    let mut size = std::mem::size_of_val(&arm64);
+    // SAFETY: the name ends with a zero, and the value and its size live through the call.
+    let result = unsafe {
+        libc::sysctlbyname(
+            c"hw.optional.arm64".as_ptr(),
+            (&raw mut arm64).cast(),
+            &mut size,
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    // An Intel Mac does not know the name.
+    Some(if result == 0 && arm64 == 1 {
+        Arch::Aarch64
+    } else {
+        Arch::X86_64
+    })
+}
+
 /// Opens an installed `.app` the way Finder does.
 pub(crate) fn open_managed(path: &Path) -> Result<(), String> {
     crate::macos::open::open_app(path)
@@ -59,6 +82,12 @@ mod tests {
             paths.cache_dir.join(super::super::DIR_NAME),
             Path::new("/Users/sam/Library/Caches/oxideshelf")
         );
+    }
+
+    #[test]
+    fn the_processor_is_the_one_of_the_computer() {
+        // The tests run natively on both kinds of Mac.
+        assert_eq!(host_arch(), Some(crate::catalog::native_arch()));
     }
 
     #[test]

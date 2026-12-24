@@ -12,6 +12,7 @@ pub(crate) mod dmg;
 pub(crate) mod open;
 pub(crate) mod process;
 pub(crate) mod quarantine;
+pub(crate) mod running;
 
 /// The folder next to the apps where one app's new, previous or removed `.app` waits while it is
 /// being changed. The id of the app follows. It starts with a dot, so Finder and Launchpad do not
