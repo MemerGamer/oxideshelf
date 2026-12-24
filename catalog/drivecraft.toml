@@ -53,12 +53,12 @@ asset = '^DriveCraft-[0-9.]+-macos-x64\.zip$'
 [[other_systems]]
 system = "windows"
 arch = "x86_64"
-asset = '^DriveCraft-[0-9.]+-windows-x64-setup\.exe$'
+asset = '^DriveCraft-[0-9.]+-windows-x64\.zip$'
 
 [[other_systems]]
 system = "windows"
 arch = "aarch64"
-asset = '^DriveCraft-[0-9.]+-windows-arm64-setup\.exe$'
+asset = '^DriveCraft-[0-9.]+-windows-arm64\.zip$'
 
 [media]
 commit = "ffa97f2cd8d219d437d82797c4b29136abd574e8"

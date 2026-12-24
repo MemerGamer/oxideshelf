@@ -3,8 +3,11 @@
 //! only Windows needs: reserved device names, names that end with a dot or a space, names that
 //! differ only in case, and no links at all. All of it is checked before the first file is
 //! written.
-use super::names::{check_path, MARKER};
-use crate::zipcheck::{Archive, Entry, Kind, LIMITS};
+use super::{
+    keep::LIST,
+    names::{check_path, MARKER},
+};
+use crate::zipcheck::{Archive, Entry, Kind, Limits, LIMITS};
 use std::{collections::HashMap, fs, path::Path};
 
 /// What an archive holds once it is checked.
@@ -57,7 +60,10 @@ fn plan(archive: &Archive) -> Result<Plan, String> {
             continue;
         }
         check_path(path).map_err(|problem| not_safe(problem.reason()))?;
-        if path[0].eq_ignore_ascii_case(MARKER) {
+        if [MARKER, LIST]
+            .iter()
+            .any(|own| path[0].eq_ignore_ascii_case(own))
+        {
             return Err(not_safe("it is a name that the launcher keeps for itself"));
         }
         for end in 1..=path.len() {
@@ -93,7 +99,11 @@ pub(crate) fn unpack(
     dest: &Path,
     stop: &dyn Fn() -> bool,
 ) -> Result<Vec<String>, String> {
-    let archive = Archive::open(zip_path, LIMITS)?;
+    let limits = Limits {
+        backslash_separates: true,
+        ..LIMITS
+    };
+    let archive = Archive::open(zip_path, limits)?;
     let plan = plan(&archive)?;
     fs::create_dir(holder).map_err(|_| "Oxideshelf could not create a folder to unpack the app")?;
     let result = archive.extract(holder, None, stop).and_then(|()| {
@@ -213,6 +223,15 @@ mod tests {
         assert_eq!(files, ["Sample.exe", "res/a.txt"]);
         assert_eq!(fs::read(run.dest.join("res/a.txt")).unwrap(), b"x");
         assert!(!run.holder.exists());
+    }
+
+    #[test]
+    fn backslashes_from_a_windows_tool_are_folders() {
+        let run = run(&["Sample-1\\Sample.exe", "Sample-1\\res\\a.txt"]);
+        assert_eq!(run.result.unwrap(), ["Sample.exe", "res/a.txt"]);
+        assert_eq!(fs::read(run.dest.join("res/a.txt")).unwrap(), b"x");
+        refused(&["res\\a.txt", "res/a.txt"], "used twice");
+        refused(&["fine.txt", "res\\con.txt"], "reserved");
     }
 
     #[test]

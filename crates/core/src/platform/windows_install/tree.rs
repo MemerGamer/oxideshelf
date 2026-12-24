@@ -1,6 +1,8 @@
 //! The folders of an installed app: unpack and check a new version, swap it in, undo the swap,
 //! remove it, and repair what an interruption left behind.
-use super::{archive, in_use_message, is_in_use, names::MARKER, program, Host, CURRENT};
+use super::{
+    archive, in_use_message, is_in_use, keep, names::MARKER, program, Host, CURRENT, KEPT,
+};
 use std::{
     fs::{self, OpenOptions},
     io,
@@ -14,7 +16,8 @@ const UNPACKING: &str = ".unpacking";
 const PREVIOUS: &str = ".previous";
 const REMOVING: &str = ".removing";
 const DOWNLOAD: &str = ".download.part";
-const RETRIES: u32 = 3;
+/// How often to try while another process holds a file, with a pause after each try.
+const TRIES: u32 = 12;
 const PAUSE: Duration = Duration::from_millis(150);
 const MAX_PROBES: usize = 4000;
 
@@ -40,6 +43,18 @@ fn remove_tree(path: &Path) -> io::Result<()> {
         Ok(_) => fs::remove_file(path),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(error),
+    }
+}
+
+/// Deletes a version that is not needed any more. It moves to `.new` first, which is always
+/// cleared, so that a half-deleted folder is not taken for a version of the app later.
+fn discard(app_dir: &Path, folder: &Path) -> io::Result<()> {
+    let bin = app_dir.join(STAGING);
+    let _ = remove_tree(&bin);
+    if fs::rename(folder, &bin).is_ok() {
+        remove_tree(&bin)
+    } else {
+        remove_tree(folder)
     }
 }
 
@@ -73,7 +88,7 @@ fn rename_retry(host: &dyn Host, from: &Path, to: &Path) -> io::Result<()> {
     loop {
         match host.rename(from, to) {
             Ok(()) => return Ok(()),
-            Err(error) if is_in_use(&error) && attempt < RETRIES => {
+            Err(error) if is_in_use(&error) && attempt < TRIES => {
                 attempt += 1;
                 thread::sleep(PAUSE);
             }
@@ -82,7 +97,21 @@ fn rename_retry(host: &dyn Host, from: &Path, to: &Path) -> io::Result<()> {
     }
 }
 
-fn is_program_file(path: &Path) -> bool {
+/// Whether a program of the app in `root` is running. An app that was just closed, or a virus
+/// scanner, can hold a file for a moment longer, so this looks again before it says yes.
+pub(crate) fn in_use(host: &dyn Host, root: &Path) -> bool {
+    for attempt in 1..=TRIES {
+        if host.locked_file(root).is_none() {
+            return false;
+        }
+        if attempt < TRIES {
+            thread::sleep(PAUSE);
+        }
+    }
+    true
+}
+
+pub(super) fn is_program_file(path: &Path) -> bool {
     path.extension().is_some_and(|ending| {
         ending.eq_ignore_ascii_case("exe") || ending.eq_ignore_ascii_case("dll")
     })
@@ -207,6 +236,7 @@ fn stage_into(
         Ok(meta) if meta.is_file() => {}
         _ => return Err("The unpacked app has no program to start".into()),
     }
+    keep::write_list(staging)?;
     fs::write(staging.join(MARKER), format!("{sha256}\n"))
         .map_err(|_| "Oxideshelf could not write in the app folder")?;
     Ok(Staged { program })
@@ -239,6 +269,7 @@ pub(crate) struct Swapped {
 
 /// Puts the staged version in place of `current`. The old version moves to `.previous`. When the
 /// old version is running, or any step fails, the old version stays where it is and still works.
+/// The files that the app made in its folder are carried over (see `keep`).
 pub(crate) fn swap_in(app_dir: &Path, host: &dyn Host, name: &str) -> Result<Swapped, String> {
     let staging = app_dir.join(STAGING);
     let result = swap_inner(app_dir, host, name);
@@ -264,13 +295,27 @@ fn swap_inner(app_dir: &Path, host: &dyn Host, name: &str) -> Result<Swapped, St
         if marker_of(&current).is_none() {
             return Err("The app folder was not made by Oxideshelf, or it was changed, so the new version was not put in place".into());
         }
-        if host.locked_file(&current).is_some() {
+        if in_use(host, &current) {
             return Err(in_use_message(
                 name,
                 "the current version is unchanged and still works.",
             ));
         }
         rename_retry(host, &current, &previous).map_err(|error| swap_message(name, &error))?;
+    }
+    let kept = app_dir.join(KEPT);
+    let carried = if had_current {
+        keep::carry_over(&previous, &staging)
+    } else if real_folder(&kept)? {
+        keep::carry_over(&kept, &staging)
+    } else {
+        Ok(())
+    };
+    if let Err(error) = carried {
+        if had_current && rename_retry(host, &previous, &current).is_err() {
+            return Err(format!("{error}. Restart Oxideshelf to repair the app"));
+        }
+        return Err(error);
     }
     if let Err(error) = rename_retry(host, &staging, &current) {
         if had_current && rename_retry(host, &previous, &current).is_err() {
@@ -288,9 +333,12 @@ fn swap_inner(app_dir: &Path, host: &dyn Host, name: &str) -> Result<Swapped, St
 
 impl Swapped {
     /// The update is final: the old version is deleted. A file that is still held stays behind
-    /// and is cleared at the next start.
+    /// and is cleared at the next start. The files that the app made are in the new version now.
     pub(crate) fn commit(self) {
-        let _ = remove_tree(&self.app_dir.join(PREVIOUS));
+        if self.had_previous {
+            let _ = discard(&self.app_dir, &self.app_dir.join(PREVIOUS));
+        }
+        let _ = remove_tree(&self.app_dir.join(KEPT));
     }
 
     /// The update failed after the swap: the old version comes back.
@@ -340,9 +388,12 @@ pub(crate) fn begin_remove(app_dir: &Path, host: &dyn Host, name: &str) -> Resul
                 .into(),
         );
     }
-    if host.locked_file(&current).is_some() {
+    if in_use(host, &current) {
         return Err(in_use_message(name, "nothing was removed."));
     }
+    // An install brings these files back into `current`, so this is an old copy of them.
+    remove_tree(&app_dir.join(KEPT))
+        .map_err(|_| "Oxideshelf could not clear an old copy of the app's files")?;
     rename_retry(host, &current, &removing).map_err(|error| {
         if is_in_use(&error) {
             in_use_message(name, "nothing was removed.")
@@ -357,9 +408,10 @@ pub(crate) fn begin_remove(app_dir: &Path, host: &dyn Host, name: &str) -> Resul
 }
 
 impl Removal {
-    /// The removal is final.
+    /// The removal is final. The files that the app made go to `kept`. If they cannot, nothing
+    /// is deleted, and the next start tries again.
     pub(crate) fn finish(self) {
-        let _ = remove_tree(&self.app_dir.join(REMOVING));
+        let _ = save_and_discard(&self.app_dir, &self.app_dir.join(REMOVING));
     }
 
     /// The removal failed later: the app comes back.
@@ -372,6 +424,15 @@ impl Removal {
             );
         }
     }
+}
+
+/// Deletes a version of the app, but not the files that the app made in it.
+fn save_and_discard(app_dir: &Path, folder: &Path) -> Result<(), String> {
+    if !real_folder(folder)? {
+        return Ok(());
+    }
+    keep::save(folder, &app_dir.join(KEPT))?;
+    discard(app_dir, folder).map_err(|_| "Oxideshelf could not clear a leftover app folder".into())
 }
 
 /// Repairs an app folder after an interruption. `record_sha` is the SHA-256 in the record of the
@@ -394,12 +455,11 @@ pub(crate) fn recover(app_dir: &Path, record_sha: Option<&str>) -> Result<(), St
     remove_tree(&app_dir.join(UNPACKING))
         .map_err(|_| "Oxideshelf could not clear an interrupted update")?;
     let Some(sha) = record_sha else {
-        remove_tree(&previous).map_err(|_| "Oxideshelf could not clear a leftover app folder")?;
-        remove_tree(&removing).map_err(|_| "Oxideshelf could not clear a leftover app folder")?;
         if marker_of(&current).is_some() {
-            remove_tree(&current)
-                .map_err(|_| "Oxideshelf could not clear a leftover app folder")?;
+            save_and_discard(app_dir, &current)?;
         }
+        save_and_discard(app_dir, &removing)?;
+        save_and_discard(app_dir, &previous)?;
         let _ = remove_tree(&app_dir.join("icon.png"));
         let _ = fs::remove_dir(app_dir);
         return Ok(());
@@ -413,7 +473,8 @@ pub(crate) fn recover(app_dir: &Path, record_sha: Option<&str>) -> Result<(), St
     };
     if exists(&previous) {
         if matches(&current) {
-            remove_tree(&previous).map_err(|_| "Oxideshelf could not clear an old app backup")?;
+            discard(app_dir, &previous)
+                .map_err(|_| "Oxideshelf could not clear an old app backup")?;
         } else if matches(&previous) {
             restore(&previous)?;
         } else {
@@ -432,6 +493,11 @@ pub(crate) fn recover(app_dir: &Path, record_sha: Option<&str>) -> Result<(), St
         } else {
             return Err("The app removal was interrupted and the folder does not match the installed record".into());
         }
+    }
+    if matches(&current) {
+        // The install brought these files back into `current`.
+        remove_tree(&app_dir.join(KEPT))
+            .map_err(|_| "Oxideshelf could not clear an old copy of the app's files")?;
     }
     Ok(())
 }
@@ -727,6 +793,19 @@ mod tests {
     }
 
     #[test]
+    fn a_program_that_was_just_closed_does_not_stop_a_removal() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path();
+        let host = TestHost::default();
+        install(app, &host, &[("Sample.exe", b"v1")], OLD)
+            .unwrap()
+            .commit();
+        host.unlock_after(2);
+        begin_remove(app, &host, "Sample").unwrap().finish();
+        assert!(names(app).is_empty());
+    }
+
+    #[test]
     fn a_folder_without_the_marker_is_not_replaced() {
         let dir = tempfile::tempdir().unwrap();
         let app = dir.path();
@@ -838,6 +917,38 @@ mod tests {
         recover(dir.path(), None).unwrap();
         assert_eq!(read(dir.path(), "current/mine.txt"), "x");
         recover(&dir.path().join("missing"), Some(OLD)).unwrap();
+    }
+
+    #[test]
+    fn an_interruption_never_deletes_the_files_of_the_app() {
+        // The states of an update and of a removal, with the record gone and with the record.
+        for (state, record) in [
+            ((None, Some(OLD), None), None),
+            ((Some(NEW), Some(OLD), None), None),
+            ((None, None, Some(OLD)), None),
+            ((None, Some(OLD), None), Some(OLD)),
+            ((None, None, Some(OLD)), Some(OLD)),
+            ((Some(OLD), None, None), None),
+        ] {
+            let dir = app_with(state.0, state.1, state.2);
+            let app = dir.path();
+            for name in ["current", ".previous", ".removing"] {
+                let folder = app.join(name);
+                if folder.exists() {
+                    keep::write_list(&folder).unwrap();
+                    fs::write(folder.join("inbox.db"), "letters").unwrap();
+                }
+            }
+            recover(app, record).unwrap();
+            recover(app, record).unwrap();
+            let (left, inside) = if record.is_some() {
+                ("current", "current/inbox.db")
+            } else {
+                ("kept", "kept/inbox.db")
+            };
+            assert_eq!(names(app), [left], "{state:?}");
+            assert_eq!(read(app, inside), "letters", "{state:?}");
+        }
     }
 
     #[test]

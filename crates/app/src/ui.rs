@@ -2265,9 +2265,7 @@ fn draw_details(
                                 .color(p.danger_ink),
                         );
                         ui.label(
-                            RichText::new(
-                                "This deletes only the app file and menu entry. Your documents and settings stay on this computer.",
-                            )
+                            RichText::new(REMOVE_NOTE)
                             .font(FontId::new(TEXT_CAPTION, FontFamily::Proportional))
                             .color(p.danger_ink),
                         );
@@ -2665,6 +2663,15 @@ fn draw_details(
             ui.add_space(SPACE_LG);
         });
 }
+
+/// What a removal deletes, on this system.
+const REMOVE_NOTE: &str = if cfg!(windows) {
+    "This deletes the app and its Start menu entry. Your documents and settings stay on this computer. Files that the app made in its own folder are kept, and come back if you install it again."
+} else if cfg!(target_os = "macos") {
+    "This deletes only the app. Your documents and settings stay on this computer."
+} else {
+    "This deletes only the app file and menu entry. Your documents and settings stay on this computer."
+};
 
 fn detail_section_divider(ui: &mut Ui, p: &ThemePalette) {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 1.0), Sense::hover());

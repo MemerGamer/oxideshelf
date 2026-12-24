@@ -76,7 +76,7 @@ asset = '^tarahi-[0-9.]+-macos-universal\.dmg$'
 [[other_systems]]
 system = "windows"
 arch = "x86_64"
-asset = '^Tarahi_[0-9.]+_windows_x64_setup\.exe$'
+asset = '^tarahi-[0-9.]+-windows-x64-portable\.zip$'
 
 [media]
 commit = "206be005bed74e3a45d489b55040661430517dae"

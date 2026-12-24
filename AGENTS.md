@@ -44,7 +44,14 @@ kind = "appimage"                  # appimage | flatpak-bundle | deb | rpm | arc
 arch = "x86_64"                    # x86_64 | aarch64 | any
 asset = '^example-[0-9.]+-linux-x86_64\.AppImage$'  # regex for exactly one file in the latest stable release
 # package = "example-bin"          # instead of asset, for aur and flathub
+
+[[other_systems]]                  # optional, one per system and arch
+system = "windows"                 # macos | windows
+arch = "x86_64"                    # universal | aarch64 | x86_64
+asset = '^example-[0-9.]+-windows-x64-portable\.zip$'
 ```
+
+For Windows, list the portable `.zip` or single `.exe` when the project has one: the launcher installs only those. For macOS, list the `.dmg` or `.zip` with the app, not a `.tar.gz` or the command-line tool.
 
 ### Pictures
 

@@ -323,6 +323,56 @@ fn install_update_and_remove(world: &World, host: &dyn Host, lock: Lock<'_, '_>)
     assert_eq!(names(&world.store().apps_dir()), Vec::<String>::new());
 }
 
+fn files_of_the_app_are_kept(world: &World, host: &dyn Host) {
+    let app = world.app_dir();
+    let release = |number: u32| {
+        Release::zip(
+            number,
+            &[
+                ("Sample/Sample.exe", format!("program {number}").as_bytes()),
+                ("Sample/config.ini", b"default"),
+                ("Sample/portable.txt", b"keeps its data in this folder"),
+            ],
+        )
+    };
+    world.install(host, &release(1), false).unwrap();
+    // The app writes its settings and data next to itself.
+    let data = app.join("current").join("SampleData");
+    fs::create_dir(&data).unwrap();
+    fs::write(data.join("inbox.db"), b"letters").unwrap();
+    fs::write(app.join("current/config.ini"), b"dark").unwrap();
+    let intact = |version: &str| {
+        assert_eq!(names(&app), ["current"]);
+        assert_eq!(read(&app, "current/Sample.exe"), version);
+        assert_eq!(read(&app, "current/SampleData/inbox.db"), "letters");
+        assert_eq!(read(&app, "current/config.ini"), "dark");
+    };
+    world.install(host, &release(2), true).unwrap();
+    intact("program 2");
+    // A second update still knows which files are the app's own.
+    world.install(host, &release(3), true).unwrap();
+    intact("program 3");
+
+    world.remove(host).unwrap();
+    assert_eq!(world.version(), None);
+    assert_eq!(names(&app), ["kept"]);
+    assert_eq!(read(&app, "kept/SampleData/inbox.db"), "letters");
+    assert_eq!(
+        names(&app.join("kept")),
+        [".oxideshelf-files", "SampleData", "config.ini"]
+    );
+    // The next start leaves them alone, and the next install brings them back.
+    assert!(world.store().recover().unwrap().is_empty());
+    assert_eq!(read(&app, "kept/SampleData/inbox.db"), "letters");
+    world.install(host, &release(4), false).unwrap();
+    intact("program 4");
+}
+
+#[test]
+fn files_that_the_app_made_survive_updates_and_a_removal() {
+    files_of_the_app_are_kept(&World::new(), &TestHost::default());
+}
+
 fn fake_lock<'a>(host: &'a TestHost) -> impl Fn(&Path) -> Box<dyn FnOnce() + 'a> + 'a {
     move |_| {
         host.set_probe_locked(true);
@@ -603,6 +653,13 @@ mod real {
             Box::new(hold_file(current.join("Sample.exe")))
         };
         install_update_and_remove(&world, &host, &held);
+    }
+
+    #[test]
+    fn the_real_host_keeps_the_files_that_the_app_made() {
+        let world = World::new();
+        let host = host(&world);
+        files_of_the_app_are_kept(&world, &host);
     }
 
     #[test]

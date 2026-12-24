@@ -11,6 +11,8 @@ use std::{
 #[derive(Default)]
 struct State {
     probe_locked: bool,
+    /// The number of looks that still find a held file.
+    locked_looks: u32,
     refused: Vec<String>,
     fail_marks: bool,
     fail_menu: bool,
@@ -28,6 +30,9 @@ impl TestHost {
         self.state.lock().unwrap()
     }
     /// Pretend that a running program holds a file of every installed app.
+    pub(crate) fn unlock_after(&self, looks: u32) {
+        self.state().locked_looks = looks;
+    }
     pub(crate) fn set_probe_locked(&self, locked: bool) {
         self.state().probe_locked = locked;
     }
@@ -74,7 +79,10 @@ impl Host for TestHost {
         fs::rename(from, to)
     }
     fn locked_file(&self, root: &Path) -> Option<PathBuf> {
-        self.state().probe_locked.then(|| root.join("locked.exe"))
+        let mut state = self.state();
+        let held = state.probe_locked || state.locked_looks > 0;
+        state.locked_looks = state.locked_looks.saturating_sub(1);
+        held.then(|| root.join("locked.exe"))
     }
     fn write_menu_entry(&self, id: &str, name: &str, program: &Path) -> Result<(), String> {
         let mut state = self.state();
