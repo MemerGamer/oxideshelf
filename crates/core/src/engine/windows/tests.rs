@@ -210,6 +210,7 @@ impl World {
             found: Mutex::new(BTreeMap::new()),
             busy: Mutex::new(BTreeMap::new()),
             transfers: super::super::TransferGate::new(),
+            requests: super::super::TransferGate::new(),
             warming_icons: AtomicBool::new(false),
             warm_icons_again: AtomicBool::new(false),
             events,
@@ -449,9 +450,35 @@ fn every_unpacked_file_carries_the_internet_mark_and_the_start_menu_points_to_th
     assert_eq!(marked, ["bin/Sample.exe", "readme.txt"]);
     let menu = host.menu();
     assert_eq!(menu.len(), 1);
-    let (id, program) = &menu[&format!("{NAME}.lnk")];
+    let (id, program) = &menu[&format!("{NAME} (sample).lnk")];
     assert_eq!(id, "sample");
     assert_eq!(program, &app.join("current").join("bin").join("Sample.exe"));
+}
+
+#[test]
+fn a_renamed_app_keeps_one_start_menu_entry() {
+    let world = World::new();
+    let host = TestHost::default();
+    let install = |number: u32, name: &str| {
+        let shared = world.shared(&Release::exe(number, format!("MZ {number}").as_bytes()));
+        shared.catalog.lock().unwrap().apps[0].app.name = name.into();
+        install_with(
+            &host,
+            &shared,
+            &sample(),
+            &AtomicBool::new(false),
+            number > 1,
+            &network::download_agent(),
+        )
+        .unwrap();
+        host.menu().into_keys().collect::<Vec<_>>()
+    };
+    assert_eq!(install(1, "Sample Client"), ["Sample Client (sample).lnk"]);
+    assert_eq!(install(2, "SAMPLE client"), ["SAMPLE client (sample).lnk"]);
+    assert_eq!(install(3, "SAMPLE client?"), ["SAMPLE client (sample).lnk"]);
+    assert_eq!(install(4, "Sample"), ["Sample.lnk"]);
+    world.remove(&host).unwrap();
+    assert!(host.menu().is_empty());
 }
 
 #[test]
@@ -711,7 +738,7 @@ mod real {
             assert!(mark.contains(&v1.url()), "{mark}");
         }
         // The shortcut is read back with the tool of Windows that opens shortcuts.
-        let shortcut = world.data.join("menu").join("Sample Client.lnk");
+        let shortcut = world.data.join("menu").join("Sample Client (sample).lnk");
         assert!(shortcut.is_file());
         let output = Process::new("powershell.exe")
             .args([

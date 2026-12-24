@@ -145,8 +145,10 @@ pub(crate) fn valid_program_path(file: &str) -> bool {
 }
 
 /// The file name of the Start menu entry: the app's name without the characters that a file name
-/// cannot hold, or the id when nothing is left.
-pub(crate) fn shortcut_file_name(name: &str, fallback_id: &str) -> String {
+/// cannot hold, or the id when nothing is left. Two apps can have the same name, so the id follows
+/// in brackets, except when it only repeats the name (`Rusty Teams` and `rusty-teams`). No two ids
+/// give the same file name, also when upper and lower case are the same.
+pub(crate) fn shortcut_file_name(name: &str, id: &str) -> String {
     let cleaned: String = name
         .chars()
         .map(|c| {
@@ -160,10 +162,23 @@ pub(crate) fn shortcut_file_name(name: &str, fallback_id: &str) -> String {
     let trimmed = cleaned.trim_matches(|c: char| c == ' ' || c == '.' || c == '-');
     let short: String = trimmed.chars().take(80).collect();
     let short = short.trim_end_matches([' ', '.']);
+    let words = |text: &str| -> String {
+        text.chars()
+            .map(|c| {
+                if c == ' ' {
+                    '-'
+                } else {
+                    c.to_ascii_lowercase()
+                }
+            })
+            .collect()
+    };
     if short.is_empty() || is_reserved(short) {
-        format!("{fallback_id}.lnk")
-    } else {
+        format!("{id}.lnk")
+    } else if words(short) == id {
         format!("{short}.lnk")
+    } else {
+        format!("{short} ({id}).lnk")
     }
 }
 
@@ -308,14 +323,33 @@ mod tests {
             shortcut_file_name("Rusty Teams", "rusty-teams"),
             "Rusty Teams.lnk"
         );
-        assert_eq!(shortcut_file_name("A/B: C?", "x"), "A-B- C.lnk");
-        assert_eq!(shortcut_file_name("  ..Name.. ", "x"), "Name.lnk");
+        assert_eq!(shortcut_file_name("A/B: C?", "x"), "A-B- C (x).lnk");
+        assert_eq!(shortcut_file_name("  ..Name.. ", "name"), "Name.lnk");
         assert_eq!(shortcut_file_name("???", "my-app"), "my-app.lnk");
         assert_eq!(shortcut_file_name("", "my-app"), "my-app.lnk");
         assert_eq!(shortcut_file_name("CON", "my-app"), "my-app.lnk");
-        assert_eq!(shortcut_file_name("日本語", "x"), "日本語.lnk");
+        assert_eq!(shortcut_file_name("日本語", "x"), "日本語 (x).lnk");
         let long = shortcut_file_name(&"n".repeat(300), "x");
-        assert_eq!(long.chars().count(), 84);
+        assert_eq!(long.chars().count(), 88);
+    }
+
+    #[test]
+    fn two_apps_never_share_a_start_menu_entry() {
+        let apps = [
+            ("Mail Craft", "mail-craft"),
+            ("Mail Craft", "other-mail"),
+            ("MAIL CRAFT", "loud-mail"),
+            ("Mail Craft?", "odd-mail"),
+            ("Mail Craft (other-mail)", "copy-mail"),
+            ("???", "no-name"),
+            ("No name", "named"),
+            ("No-Name", "dashed"),
+        ];
+        let files: std::collections::BTreeSet<String> = apps
+            .iter()
+            .map(|(name, id)| shortcut_file_name(name, id).to_lowercase())
+            .collect();
+        assert_eq!(files.len(), apps.len(), "{files:?}");
     }
 
     #[test]

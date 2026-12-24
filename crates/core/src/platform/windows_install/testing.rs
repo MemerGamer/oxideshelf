@@ -89,10 +89,10 @@ impl Host for TestHost {
         if state.fail_menu {
             return Err("The Start menu entry could not be written".into());
         }
-        state.menu.insert(
-            shortcut_file_name(name, id),
-            (id.to_owned(), program.to_owned()),
-        );
+        let file = shortcut_file_name(name, id);
+        // As on Windows, upper and lower case are the same in a file name.
+        state.menu.retain(|other, _| !same_file(other, &file));
+        state.menu.insert(file, (id.to_owned(), program.to_owned()));
         Ok(())
     }
     fn remove_menu_entry(&self, id: &str, name: &str) -> Result<(), String> {
@@ -100,9 +100,14 @@ impl Host for TestHost {
         if state.fail_menu {
             return Err("The Start menu entry could not be removed".into());
         }
-        state.menu.remove(&shortcut_file_name(name, id));
+        let file = shortcut_file_name(name, id);
+        state.menu.retain(|other, _| !same_file(other, &file));
         Ok(())
     }
+}
+
+fn same_file(one: &str, other: &str) -> bool {
+    one.to_lowercase() == other.to_lowercase()
 }
 
 /// A file name that the file system accepts and that is not valid text.

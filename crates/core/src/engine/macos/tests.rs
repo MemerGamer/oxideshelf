@@ -59,6 +59,7 @@ fn harness() -> Harness {
         found: Mutex::new(BTreeMap::new()),
         busy: Mutex::new(BTreeMap::new()),
         transfers: TransferGate::new(),
+        requests: TransferGate::new(),
         warming_icons: AtomicBool::new(false),
         warm_icons_again: AtomicBool::new(false),
         events,
@@ -286,6 +287,40 @@ fn an_update_that_names_the_app_differently_moves_to_the_new_name() {
     assert!(bundles(&h).join("Sample Two.app").is_dir());
     assert!(!bundles(&h).join(BUNDLE).exists());
     assert_no_leftovers(&h);
+}
+
+#[test]
+fn an_update_that_changes_only_the_case_of_the_name_keeps_the_installed_name() {
+    let h = harness();
+    publish(&h, "v1", "sample-1.zip", &app_zip("one"), None);
+    run_install(&h, false).unwrap();
+    publish(
+        &h,
+        "v2",
+        "sample-1.zip",
+        &app_zip_named(&BUNDLE.to_lowercase(), "two"),
+        None,
+    );
+    let record = run_install(&h, true).unwrap();
+    assert_eq!(record.file, BUNDLE);
+    assert_eq!(marker(&h), "two");
+    assert_no_leftovers(&h);
+}
+
+#[test]
+fn a_second_app_with_the_same_name_says_which_app_has_it() {
+    let h = harness();
+    publish(&h, "v1", "sample-1.zip", &app_zip("one"), None);
+    run_install(&h, false).unwrap();
+    // The installed app belongs to another catalog entry.
+    let mut records = h.shared.store.read().unwrap();
+    let mut first = records.remove("sample").unwrap();
+    first.name = Some("First App".into());
+    records.insert("first".into(), first);
+    h.shared.store.write(&records).unwrap();
+    let error = run_install(&h, false).unwrap_err();
+    assert!(error.contains("First App is installed"), "{error}");
+    assert_eq!(marker(&h), "one");
 }
 
 #[test]

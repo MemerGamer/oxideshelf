@@ -8,6 +8,8 @@ use std::{
 
 pub(crate) const MAX_CATALOG_BYTES: usize = 4 * 1024 * 1024;
 pub(crate) const NEWER_FORMAT: &str = "The catalog has a newer format than this version of Oxideshelf can read; get the new version from its release page";
+pub(crate) const UNREADABLE: &str =
+    "The new catalog could not be read, so the saved one stays; try again later";
 
 #[derive(Clone)]
 pub(crate) struct ReleaseAsset {
@@ -366,7 +368,7 @@ pub(crate) fn offer_for_system(
             }
         }
     }
-    let choices = manual_choices(source, host_arch);
+    let choices = manual_choices(source, host_arch, crate::platform::has_pacman());
     if choices.is_empty() {
         Offer::Unavailable
     } else {
@@ -906,18 +908,30 @@ fn parse_signature_label(label: &str) -> oxideshelf_catalog::Signature {
 fn parse_date(value: &str) -> Option<chrono::DateTime<chrono::FixedOffset>> {
     chrono::DateTime::parse_from_rfc3339(value).ok()
 }
-fn manual_choices(source: &CatalogApp, host_arch: oxideshelf_catalog::Arch) -> Vec<ManualChoice> {
-    source
+/// The ways to install an app by hand. Arch packages are listed only when this computer has pacman.
+pub(crate) fn manual_choices(
+    source: &CatalogApp,
+    host_arch: oxideshelf_catalog::Arch,
+    pacman: bool,
+) -> Vec<ManualChoice> {
+    let fitting: Vec<_> = source
         .app
         .install
         .iter()
         .filter(|install| arch_matches(install.arch, host_arch))
+        .collect();
+    let choices: Vec<_> = fitting
+        .iter()
+        .filter(|install| {
+            pacman || !matches!(install.kind, InstallKind::Aur | InstallKind::ArchPackage)
+        })
         .map(|install| {
             let package = install.package.as_deref().unwrap_or("");
             let (label, command, url) = match install.kind {
+                // Only the name: there are many AUR helpers, and pacman itself has none.
                 InstallKind::Aur => (
-                    "AUR",
-                    Some(format!("yay -S {package}")),
+                    "AUR package",
+                    Some(package.to_owned()),
                     format!("https://aur.archlinux.org/packages/{package}"),
                 ),
                 InstallKind::Flathub => (
@@ -937,7 +951,15 @@ fn manual_choices(source: &CatalogApp, host_arch: oxideshelf_catalog::Arch) -> V
                 url,
             }
         })
-        .collect()
+        .collect();
+    if choices.is_empty() && !fitting.is_empty() {
+        return vec![ManualChoice {
+            label: "Release page (only Arch Linux packages are listed)".into(),
+            command: None,
+            url: format!("https://github.com/{}/releases", source.app.repo),
+        }];
+    }
+    choices
 }
 
 #[cfg(test)]

@@ -242,7 +242,7 @@ mod demo {
                         choices: vec![
                             ManualChoice {
                                 label: "AUR package".into(),
-                                command: Some("yay -S mailcraft-bin".into()),
+                                command: Some("mailcraft-bin".into()),
                                 url: format!("https://github.com/{}/releases", entry.app.repo),
                             },
                             ManualChoice {

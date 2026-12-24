@@ -44,9 +44,6 @@ fn each_validation_has_good_and_bad_case() {
     b.homepage = Some("http://example.org".into());
     assert!(validate(&b, "sample").is_err());
     let mut b = a.clone();
-    b.checked = chrono::Utc::now().date_naive() + chrono::Duration::days(1);
-    assert!(validate(&b, "sample").is_err());
-    let mut b = a.clone();
     b.status_reason = " ".into();
     assert!(validate(&b, "sample").is_err());
     let mut b = a.clone();
@@ -78,6 +75,22 @@ fn each_validation_has_good_and_bad_case() {
     b.status = Status::Usable;
     b.account = Account::Required;
     assert!(validate(&b, "sample").is_ok());
+}
+#[test]
+fn a_file_checked_in_the_future_is_refused_but_the_launcher_does_not_use_its_clock() {
+    let raw = std::fs::read_to_string("../../fixtures/catalog/sample.toml").unwrap();
+    let today = sample().checked;
+    let tomorrow = chrono::Utc::now().date_naive() + chrono::Duration::days(1);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("sample.toml");
+    let changed = raw.replace(&today.to_string(), &tomorrow.to_string());
+    assert_ne!(changed, raw);
+    std::fs::write(&path, changed).unwrap();
+    assert!(parse(&path).unwrap_err().contains("in the future"));
+
+    let mut app = sample();
+    app.checked = tomorrow;
+    assert!(validate(&app, "sample").is_ok());
 }
 #[test]
 fn rejects_bad_enum_values() {

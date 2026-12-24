@@ -1,7 +1,8 @@
-use super::{reap, spawn_detached};
+use super::spawn_detached;
 #[cfg(test)]
 use crate::store::Store;
 use crate::{catalog::CatalogApp, store::atomic_write, AppId, Paths};
+use oxideshelf_catalog::Category;
 use std::{
     env, fs,
     path::{Path, PathBuf},
@@ -11,6 +12,7 @@ use std::{
 mod start;
 pub(crate) use start::{
     clear_unpacked, menu_exec, prepare_unpacked_dir, renew_menu_entry, terminal_command,
+    update_menu_entry,
 };
 
 pub(crate) const SYSTEM: Option<oxideshelf_catalog::System> = None;
@@ -35,8 +37,15 @@ fn paths_from(
 }
 
 pub(crate) fn open_url(url: &str) -> Result<(), String> {
-    spawn_detached(Command::new("xdg-open").arg(url))
+    spawn_detached(&mut url_command(url))
         .map_err(|_| "The project link could not be opened; install xdg-open and try again".into())
+}
+/// The browser gets a clean environment too when this program runs from its own AppImage.
+fn url_command(url: &str) -> Command {
+    let mut command = Command::new("xdg-open");
+    command.arg(url);
+    clean_env(&mut command);
+    command
 }
 
 #[derive(Clone)]
@@ -50,7 +59,7 @@ impl SystemLocations {
     pub fn for_data_dir(data_home: &Path) -> Self {
         Self {
             data_home: data_home.to_owned(),
-            pacman_db: PathBuf::from("/var/lib/pacman/local"),
+            pacman_db: PathBuf::from(super::PACMAN_DB),
             system_applications: PathBuf::from("/usr/share/applications"),
             flatpak_roots: vec![data_home.join("flatpak"), PathBuf::from("/var/lib/flatpak")],
         }
@@ -127,13 +136,48 @@ pub(crate) fn write_desktop(
     data_home: &Path,
     id: &AppId,
     name: &str,
+    category: Option<Category>,
     executable: &Path,
     icon: Option<&Path>,
 ) -> Result<PathBuf, String> {
     if !id.is_valid() {
         return Err("The app id is invalid".into());
     }
-    let icon_value = if let Some(icon_path) = icon {
+    let icon_value = icon_value(data_home, icon)?;
+    let fuse = fuse_available();
+    if !fuse {
+        prepare_unpacked_dir(executable)?;
+    }
+    let path = desktop_path(data_home, id);
+    ensure_shared_dir(path.parent().ok_or("The menu folder is invalid")?)?;
+    let content = format!(
+        "[Desktop Entry]\nType=Application\nName={}\nExec={}\nIcon={}\nCategories={}\nTerminal=false\n",
+        escape_value(name),
+        menu_exec(executable, fuse)?,
+        icon_value,
+        menu_categories(category)
+    );
+    atomic_write(&path, content.as_bytes(), 0o644)?;
+    Ok(path)
+}
+
+/// The groups of the system menu for a catalog category.
+fn menu_categories(category: Option<Category>) -> &'static str {
+    match category {
+        Some(Category::Office | Category::Notes) => "Office;",
+        Some(Category::Mail) => "Network;Email;",
+        Some(Category::Chat) => "Network;InstantMessaging;",
+        Some(Category::Files) => "Network;FileTransfer;",
+        Some(Category::Remote) => "Network;RemoteAccess;",
+        Some(Category::Gaming) => "Game;",
+        Some(Category::Dev) => "Development;",
+        Some(Category::System) | None => "Utility;",
+    }
+}
+
+/// The `Icon` value of a menu entry: the icon of the app, or the one of the launcher.
+fn icon_value(data_home: &Path, icon: Option<&Path>) -> Result<String, String> {
+    if let Some(icon_path) = icon {
         if !icon_path.is_absolute() {
             return Err("The app icon path must be absolute".into());
         }
@@ -145,7 +189,7 @@ pub(crate) fn write_desktop(
                 "The app icon path contains a line break and cannot be added to the menu".into(),
             );
         }
-        escape_value(icon_str)
+        Ok(escape_value(icon_str))
     } else {
         let icon_dir = data_home.join("icons/hicolor/scalable/apps");
         ensure_shared_dir(&icon_dir)?;
@@ -154,23 +198,11 @@ pub(crate) fn write_desktop(
             include_bytes!("../../assets/launcher.svg"),
             0o644,
         )?;
-        "oxideshelf".to_owned()
-    };
-    let fuse = fuse_available();
-    if !fuse {
-        prepare_unpacked_dir(executable)?;
+        Ok(OWN_ICON.to_owned())
     }
-    let path = desktop_path(data_home, id);
-    ensure_shared_dir(path.parent().ok_or("The menu folder is invalid")?)?;
-    let content = format!(
-        "[Desktop Entry]\nType=Application\nName={}\nExec={}\nIcon={}\nTerminal=false\nCategories=Utility;\n",
-        escape_value(name),
-        menu_exec(executable, fuse)?,
-        icon_value
-    );
-    atomic_write(&path, content.as_bytes(), 0o644)?;
-    Ok(path)
 }
+/// The launcher's own icon, for apps without one.
+const OWN_ICON: &str = "oxideshelf";
 
 /// A folder that belongs to the person and that other programs use too. It may be a link, as
 /// tools that keep settings in one place make them. The launcher only adds its own file there.
@@ -278,9 +310,10 @@ fn ended_with_error(status: std::process::ExitStatus) -> bool {
 }
 
 pub(crate) fn open_external(app: &CatalogApp, locations: &SystemLocations) -> Result<(), String> {
-    let path = external_desktop_path(app, locations)
-        .ok_or("No app menu file was found; install it with the package manager and try again")?;
-    launch_desktop(&path)
+    let path = external_desktop_path(app, locations).ok_or(
+        "This app is installed, but it has no menu entry that Oxideshelf can open; start it from a terminal or the system menu",
+    )?;
+    launch_desktop("gio", &path)
 }
 pub(crate) fn external_desktop_path(
     app: &CatalogApp,
@@ -382,18 +415,24 @@ fn desktop_is_hidden(path: &Path) -> bool {
     text.lines()
         .any(|line| matches!(line.trim(), "NoDisplay=true" | "Hidden=true"))
 }
-fn launch_desktop(path: &Path) -> Result<(), String> {
-    let mut cmd = Command::new("gio");
+/// `gio` only starts the app, and its exit says whether that worked. It does not wait for the app.
+fn launch_desktop(gio: &str, path: &Path) -> Result<(), String> {
+    let mut cmd = Command::new(gio);
     cmd.arg("launch").arg(path);
     clean_env(&mut cmd);
-    let child = cmd
+    let status = cmd
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .spawn()
+        .status()
         .map_err(|_| "The app menu file could not be opened; install GIO and try again")?;
-    reap(child);
-    Ok(())
+    if status.success() {
+        return Ok(());
+    }
+    Err(format!(
+        "The app could not be started from its menu entry {}; start it from a terminal to see why",
+        path.display()
+    ))
 }
 fn clean_env(command: &mut Command) {
     let appimage_parent =
@@ -414,6 +453,7 @@ pub(crate) fn configure_appimage_env(command: &mut Command) {
         "APPIMAGE_SILENT_INSTALL",
         "APPIMAGE_EXTRACT_AND_RUN",
         "APPDIR",
+        "ARGV0",
         "OWD",
     ] {
         command.env_remove(key);
@@ -457,6 +497,28 @@ pub(crate) fn remove_installed_file(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_browser_does_not_get_the_variables_of_an_appimage() {
+        let command = url_command("https://example.org/");
+        assert_eq!(command.get_program(), "xdg-open");
+        for key in ["APPIMAGE", "APPDIR", "ARGV0", "OWD"] {
+            assert!(
+                command.get_envs().any(|env| env == (key.as_ref(), None)),
+                "{key}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_menu_file_that_cannot_be_started_is_an_error() {
+        let path = Path::new("/usr/share/applications/sample.desktop");
+        assert_eq!(launch_desktop("true", path), Ok(()));
+        let error = launch_desktop("false", path).unwrap_err();
+        assert!(error.contains("sample.desktop"), "{error}");
+        let error = launch_desktop("/nonexistent/gio", path).unwrap_err();
+        assert!(error.contains("install GIO"), "{error}");
+    }
 
     #[test]
     fn xdg_folders_win_when_they_are_absolute_and_home_is_the_fallback() {

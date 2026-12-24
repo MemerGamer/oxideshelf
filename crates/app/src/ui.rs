@@ -343,6 +343,7 @@ fn draw_sidebar(ui: &mut Ui, model: &mut AppModel, p: &ThemePalette) {
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
 
+            let prev_filter = model.filter;
             sidebar_item(
                 ui,
                 "All apps",
@@ -385,7 +386,6 @@ fn draw_sidebar(ui: &mut Ui, model: &mut AppModel, p: &ThemePalette) {
             });
             ui.add_space(SPACE_XS);
 
-            let prev_filter = model.filter;
             for cat in ALL_CATEGORIES {
                 let count = model.counts.for_category(cat);
                 let target = FilterKind::Category(cat);

@@ -74,10 +74,12 @@ Apps without an AppImage show their own install steps instead.
 
 ### Install
 
-**Arch Linux**, from the [AUR](https://aur.archlinux.org/packages/oxideshelf-bin):
+**Arch Linux**, with the package `oxideshelf-bin` from the [AUR](https://aur.archlinux.org/packages/oxideshelf-bin). Use your AUR helper, or:
 
 ```sh
-yay -S oxideshelf-bin
+git clone https://aur.archlinux.org/oxideshelf-bin.git
+cd oxideshelf-bin
+makepkg -si
 ```
 
 **Debian and Ubuntu**, with the `.deb` from the [latest release](https://github.com/MemerGamer/oxideshelf/releases/latest):

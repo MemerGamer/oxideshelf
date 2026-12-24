@@ -6,6 +6,7 @@ use url::Url;
 pub(crate) const CATALOG_URL: &str = "https://memergamer.github.io/oxideshelf/catalog.json";
 pub(crate) const MEDIA_BASE: &str = "https://memergamer.github.io/oxideshelf/";
 pub(crate) const MAX_REDIRECTS: usize = 5;
+pub(crate) const TOO_LARGE: &str = "The server response was larger than allowed";
 
 #[derive(Clone, Default)]
 pub(crate) struct NetworkConfig {
@@ -140,7 +141,7 @@ pub(crate) fn read_limited(
         .read_to_end(&mut bytes)
         .map_err(|_| "The server response could not be read")?;
     if bytes.len() as u64 > limit {
-        return Err("The server response was larger than allowed".into());
+        return Err(TOO_LARGE.into());
     }
     Ok(bytes)
 }

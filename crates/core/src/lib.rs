@@ -126,6 +126,7 @@ pub enum Offer {
 #[derive(Debug, Clone)]
 pub struct ManualChoice {
     pub label: String,
+    /// Text to copy: a command, or the name of an AUR package.
     pub command: Option<String>,
     pub url: String,
 }

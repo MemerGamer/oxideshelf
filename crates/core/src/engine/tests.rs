@@ -58,6 +58,7 @@ fn harness(origin: Option<String>) -> Harness {
         found: Mutex::new(BTreeMap::new()),
         busy: Mutex::new(BTreeMap::new()),
         transfers: TransferGate::new(),
+        requests: TransferGate::new(),
         warming_icons: AtomicBool::new(false),
         warm_icons_again: AtomicBool::new(false),
         events,
@@ -179,7 +180,90 @@ fn rule_01_catalog_schema_and_bad_refresh_do_not_replace_good_cache() {
     fs::write(&cache, &valid).unwrap();
     refresh(&h.shared);
     assert_eq!(fs::read(&cache).unwrap(), valid);
+    server.join().unwrap();
+}
+
+#[test]
+fn a_computer_whose_clock_is_behind_still_shows_the_apps() {
+    let mut value: serde_json::Value = serde_json::from_slice(&fixture_json()).unwrap();
+    let tomorrow = chrono::Utc::now().date_naive() + chrono::Duration::days(1);
+    value["apps"][0]["catalog"]["checked"] = tomorrow.to_string().into();
+    let catalog = Catalog::parse(&serde_json::to_vec(&value).unwrap()).unwrap();
+    assert_eq!(catalog.apps.len(), 1);
+}
+
+#[test]
+fn a_catalog_that_cannot_be_read_is_not_called_offline() {
+    for body in [
+        b"{}".to_vec(),
+        b"<html>".to_vec(),
+        vec![b' '; MAX_CATALOG_BYTES + 1],
+    ] {
+        let (origin, server) = serve(http_response("200 OK", "Content-Type: text/plain", &body));
+        let h = harness(Some(origin));
+        assert!(!refresh(&h.shared));
+        server.join().unwrap();
+        let events: Vec<_> = h.events.try_iter().collect();
+        assert!(matches!(events[0], Event::Catalog(_)), "{events:?}");
+        assert!(
+            matches!(&events[1], Event::Failed { app: None, message } if message.contains("could not be read")),
+            "{events:?}"
+        );
+        assert_eq!(events.len(), 2);
+    }
+
+    // Nothing answers: that is a network problem.
+    let h = harness(Some("http://127.0.0.1:9".into()));
+    assert!(!refresh(&h.shared));
     assert!(matches!(h.events.try_iter().next(), Some(Event::Offline)));
+}
+
+#[test]
+fn an_older_catalog_does_not_replace_a_newer_one() {
+    // The catalog of the harness is from 2030-01-01T00:00:00Z.
+    for (made, shown) in [
+        ("2029-12-31T23:00:00Z", "sample"),
+        ("2030-01-01T00:00:00Z", "served"),
+        ("2030-01-01T01:00:00Z", "served"),
+    ] {
+        let (origin, server) = serve(http_response(
+            "200 OK",
+            "Content-Type: application/json",
+            &catalog_json_with_apps(made, vec![app_entry_json("served", "Served", b"x")]),
+        ));
+        let h = harness(Some(origin));
+        assert!(refresh(&h.shared));
+        server.join().unwrap();
+        assert_eq!(h.shared.catalog.lock().unwrap().apps[0].app.id, shown);
+        let saved = h.shared.cache_home.join("oxideshelf/catalog.json");
+        assert_eq!(saved.exists(), shown == "served", "{made}");
+    }
+}
+
+#[test]
+fn running_downloads_do_not_block_the_catalog_and_the_pictures() {
+    let (origin, server) = serve(http_response(
+        "200 OK",
+        "Content-Type: text/plain",
+        &fixture_json(),
+    ));
+    let h = harness(Some(origin));
+    let (done, finished) = mpsc::channel();
+    let shared = Arc::new(h.shared);
+    let permits: Vec<_> = (0..MAX_ACTIVE_DOWNLOADS)
+        .map(|_| shared.transfers.acquire(None).unwrap())
+        .collect();
+    let worker = shared.clone();
+    thread::spawn(move || {
+        load_screenshots(&worker, AppId("sample".into()));
+        let _ = done.send(refresh(&worker));
+    });
+    assert_eq!(finished.recv_timeout(Duration::from_secs(5)), Ok(true));
+    assert!(matches!(
+        h.events.try_iter().next(),
+        Some(Event::Screenshots { .. })
+    ));
+    drop(permits);
     server.join().unwrap();
 }
 
@@ -509,6 +593,7 @@ fn rule_06_paths_and_desktop_fields_resist_traversal_and_injection() {
         temp.path(),
         &AppId("sample".into()),
         "Bad\nExec=evil",
+        None,
         Path::new("/tmp/app $x `q\"%\\z.AppImage"),
         None,
     )
@@ -594,6 +679,7 @@ fn rule_09_open_uses_a_direct_program_and_cleans_appimage_environment() {
     let envs = cmd.get_envs().collect::<BTreeMap<_, _>>();
     assert_eq!(envs[std::ffi::OsStr::new("APPIMAGE")], None);
     assert_eq!(envs[std::ffi::OsStr::new("APPDIR")], None);
+    assert_eq!(envs[std::ffi::OsStr::new("ARGV0")], None);
     assert_eq!(envs[std::ffi::OsStr::new("APPIMAGE_EXTRACT_AND_RUN")], None);
 }
 
@@ -1831,6 +1917,25 @@ fn pacman_external_matching_compares_exact_package_name() {
 }
 
 #[test]
+fn opening_a_package_without_a_menu_entry_does_not_say_to_install_it() {
+    let h = harness(None);
+    {
+        let mut catalog = h.shared.catalog.lock().unwrap();
+        let choice = &mut catalog.apps[0].app.install[0];
+        choice.kind = InstallKind::Aur;
+        choice.package = Some("sample-bin".into());
+        choice.asset = None;
+    }
+    let package = h.shared.locations.pacman_db.join("sample-bin-1.2-1");
+    fs::create_dir_all(&package).unwrap();
+    fs::write(package.join("files"), "%FILES%\nusr/bin/sample\n").unwrap();
+    open(&h.shared, AppId("sample".into()));
+    let message = failure_within(&h, Duration::from_secs(2)).expect("a message");
+    assert!(message.contains("no menu entry"), "{message}");
+    assert!(!message.contains("install it"), "{message}");
+}
+
+#[test]
 fn aur_open_reads_desktop_file_from_pacman_files_list() {
     let temp = tempfile::tempdir().unwrap();
     let db = temp.path().join("pacman/local");
@@ -1936,15 +2041,47 @@ fn offer_reflects_installability_sha256_and_architecture() {
         &BTreeMap::new(),
         Arch::X86_64,
     );
-    assert!(matches!(x86.entries[0].offer, Offer::Manual { ref choices } if choices.len() == 2));
+    assert!(matches!(x86.entries[0].offer, Offer::Manual { .. }));
     let arm = missing_cat.snapshot_for_arch(
         &BTreeMap::new(),
         &BTreeMap::new(),
         &BTreeMap::new(),
         Arch::Aarch64,
     );
-    assert!(
-        matches!(arm.entries[0].offer, Offer::Manual { ref choices } if choices.len() == 1 && choices[0].label == "AUR")
+    assert!(matches!(arm.entries[0].offer, Offer::Manual { .. }));
+}
+
+#[test]
+fn arch_packages_are_offered_only_where_pacman_is_and_name_no_helper() {
+    use crate::catalog::manual_choices;
+    use oxideshelf_catalog::Arch;
+    let mut value: serde_json::Value = serde_json::from_slice(&fixture_json()).unwrap();
+    value["apps"][0]["catalog"]["install"] = serde_json::json!([
+        {"kind": "deb", "arch": "x86_64", "asset": "^sample\\.deb$"},
+        {"kind": "arch-package", "arch": "any", "asset": "^sample\\.pkg\\.tar\\.zst$"},
+        {"kind": "aur", "arch": "any", "package": "sample-bin"}
+    ]);
+    value["apps"][0]["live"]["installs"] = serde_json::json!([null, null, null]);
+    let catalog = Catalog::parse(&serde_json::to_vec(&value).unwrap()).unwrap();
+    let app = &catalog.apps[0];
+    let labels = |arch, pacman| {
+        manual_choices(app, arch, pacman)
+            .into_iter()
+            .map(|choice| choice.label)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        labels(Arch::X86_64, true),
+        ["DEB package", "Arch package", "AUR package"]
+    );
+    assert_eq!(labels(Arch::X86_64, false), ["DEB package"]);
+    let aur = manual_choices(app, Arch::X86_64, true).pop().unwrap();
+    assert_eq!(aur.command.as_deref(), Some("sample-bin"));
+    assert_eq!(aur.url, "https://aur.archlinux.org/packages/sample-bin");
+    // Nothing else is listed for this processor, and there is a build for it.
+    assert_eq!(
+        labels(Arch::Aarch64, false),
+        ["Release page (only Arch Linux packages are listed)"]
     );
 }
 
@@ -2499,6 +2636,144 @@ fn an_update_never_replaces_a_newer_file_that_the_app_put_there_itself() {
     );
 }
 
+/// Updates the sample app, whose menu entry holds `text`, and returns the new text.
+fn menu_entry_after_update(text: Option<&str>) -> Option<String> {
+    let body = b"new release";
+    let (origin, server) = serve(http_response("200 OK", "Content-Type: text/plain", body));
+    let h = harness(Some(origin));
+    let (id, path) = seed_previous(&h);
+    // The app was called "Old Name" when it was installed.
+    let mut records = h.shared.store.read().unwrap();
+    records.get_mut("sample").unwrap().name = Some("Old Name".into());
+    h.shared.store.write(&records).unwrap();
+    offer_release(&h, "v1", "2030-01-01T00:00:00Z", body);
+    let entry = platform::desktop_path(&h.shared.data_home, &id);
+    fs::create_dir_all(entry.parent().unwrap()).unwrap();
+    let place = |text: &str| text.replace("PROGRAM", path.to_str().unwrap());
+    if let Some(text) = text {
+        fs::write(&entry, place(text)).unwrap();
+    }
+    update_sample(&h, &id).unwrap();
+    server.join().unwrap();
+    let exec = platform::menu_exec(&path, platform::fuse_available()).unwrap();
+    let updated = fs::read_to_string(&entry).ok()?;
+    Some(
+        updated
+            .replace(&exec, "NEW EXEC")
+            .replace(path.to_str().unwrap(), "PROGRAM"),
+    )
+}
+
+#[test]
+fn an_update_keeps_what_the_person_changed_in_the_menu_entry() {
+    let exec = "env APPIMAGELAUNCHER_DISABLE=1 \"PROGRAM\"";
+    // Nothing was changed: the entry follows the new version, and an entry of an earlier launcher
+    // gets the menu group of the app.
+    let head = "[Desktop Entry]\nType=Application\n";
+    assert_eq!(
+        menu_entry_after_update(Some(&format!(
+            "{head}Name=Old Name\nExec={exec}\nIcon=/old/oxideshelf/apps/sample/icon.png\nTerminal=false\nCategories=Utility;\n"
+        )))
+        .unwrap(),
+        format!("{head}Name=Sample Client\nExec=NEW EXEC\nIcon=oxideshelf\nCategories=Network;InstantMessaging;\nTerminal=false\n")
+    );
+    // Every line was changed, and one was added.
+    let own = format!(
+        "{head}Name=Mine\nExec=env LANG=C \"PROGRAM\" --quiet\nIcon=/home/me/icon.png\nCategories=Utility;\nTerminal=false\nStartupWMClass=sample\n"
+    );
+    assert_eq!(menu_entry_after_update(Some(&own)).unwrap(), own);
+    // Only the group was changed, to the one that earlier versions wrote.
+    let own =
+        format!("{head}Name=Mine\nExec=mine\nIcon=mine\nCategories=Utility;\nTerminal=false\n");
+    assert_eq!(menu_entry_after_update(Some(&own)).unwrap(), own);
+    // The entry was deleted.
+    assert_eq!(menu_entry_after_update(None), None);
+}
+
+#[test]
+fn a_new_menu_entry_is_in_the_group_of_its_app() {
+    use oxideshelf_catalog::Category;
+    let temp = tempfile::tempdir().unwrap();
+    for (category, group) in [
+        (Some(Category::Office), "Office;"),
+        (Some(Category::Gaming), "Game;"),
+        (None, "Utility;"),
+    ] {
+        let path = platform::write_desktop(
+            temp.path(),
+            &AppId("sample".into()),
+            "Sample",
+            category,
+            &temp.path().join("app.AppImage"),
+            None,
+        )
+        .unwrap();
+        let text = fs::read_to_string(path).unwrap();
+        assert!(text.contains(&format!("\nCategories={group}\n")), "{text}");
+    }
+}
+
+#[test]
+fn the_checksum_file_is_read_before_the_download() {
+    let body = b"release";
+    let digest = digest_of(body);
+    let name = "sample-1.AppImage";
+    for (sums, good) in [
+        (format!("{digest}  {name}\n"), true),
+        (format!("{digest}\n"), true),
+        (
+            format!("{}  other\n{digest} *./dist/{name}\n", "a".repeat(64)),
+            true,
+        ),
+        (format!("{digest}  other.AppImage\n"), false),
+        ("no sums here\n".to_owned(), false),
+    ] {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let origin = format!("http://{}", listener.local_addr().unwrap());
+        let text = sums.clone();
+        let server = thread::spawn(move || {
+            let mut asked = Vec::new();
+            for _ in 0..if good { 2 } else { 1 } {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut request = [0; 2048];
+                let n = stream.read(&mut request).unwrap();
+                let head = String::from_utf8_lossy(&request[..n]).into_owned();
+                let sums = head.contains(".sha256 ");
+                let body = if sums { text.as_bytes() } else { body };
+                stream
+                    .write_all(&http_response("200 OK", "Content-Type: text/plain", body))
+                    .unwrap();
+                asked.push(sums);
+            }
+            asked
+        });
+        let h = harness(Some(origin));
+        {
+            let mut catalog = h.shared.catalog.lock().unwrap();
+            let asset = catalog.apps[0].assets[0].as_mut().unwrap();
+            asset.size = body.len() as u64;
+            asset.sha256 = None;
+            asset.checksum_url = Some(format!("{}.sha256", asset.url));
+            asset.checksum_algorithm = Some("sha256".into());
+        }
+        let result = install(
+            &h.shared,
+            &AppId("sample".into()),
+            &AtomicBool::new(false),
+            false,
+            &network::download_agent(),
+        );
+        let asked = server.join().unwrap();
+        assert!(asked[0], "the app was downloaded first");
+        if good {
+            assert_eq!(result.unwrap().sha256, digest, "{sums}");
+        } else {
+            let error = result.unwrap_err();
+            assert!(error.contains("SHA-256"), "{error}");
+        }
+    }
+}
+
 #[test]
 fn an_app_that_updated_itself_to_the_catalog_release_needs_no_download() {
     let h = harness(None);
@@ -2601,6 +2876,7 @@ fn a_linked_applications_folder_gets_the_menu_entry() {
         &data_home,
         &id,
         "Sample",
+        None,
         &data_home.join("app.AppImage"),
         None,
     )
@@ -2650,6 +2926,7 @@ fn a_menu_entry_is_valid_for_a_folder_with_special_characters() {
         temp.path(),
         &AppId("sample".into()),
         "Sample",
+        None,
         Path::new("/home/Zoë $x/app.AppImage"),
         None,
     )
@@ -2777,7 +3054,7 @@ fn the_record_is_written_before_the_new_file_is_in_place() {
 fn an_install_that_ended_before_its_record_leaves_nothing_behind() {
     let h = harness(None);
     let (id, path) = seed_previous(&h);
-    platform::write_desktop(&h.shared.data_home, &id, "Sample", &path, None).unwrap();
+    platform::write_desktop(&h.shared.data_home, &id, "Sample", None, &path, None).unwrap();
     fs::rename(&path, path.with_file_name(".download.part")).unwrap();
     fs::write(path.with_file_name("icon.png"), b"icon").unwrap();
     h.shared.store.write(&BTreeMap::new()).unwrap();
@@ -2824,7 +3101,7 @@ fn a_changed_file_without_a_real_date_is_not_called_older() {
 fn removing_an_app_deletes_its_files_even_when_the_record_was_deleted() {
     let h = harness(None);
     let (id, path) = seed_previous(&h);
-    platform::write_desktop(&h.shared.data_home, &id, "Sample", &path, None).unwrap();
+    platform::write_desktop(&h.shared.data_home, &id, "Sample", None, &path, None).unwrap();
     fs::remove_file(h.shared.store.manifest_path()).unwrap();
     remove(&h.shared, id.clone());
     assert!(!path.parent().unwrap().exists());

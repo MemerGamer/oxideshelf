@@ -229,7 +229,6 @@ pub struct AppModel {
     pub refresh_in_flight: bool,
     pub global_error: Option<String>,
     pub app_errors: HashMap<AppId, String>,
-    canceled_apps: HashSet<AppId>,
     active_updates: HashSet<AppId>,
     pub copied_command: Option<String>,
     /// The version of this running copy; tests set another one.
@@ -277,7 +276,6 @@ impl AppModel {
             refresh_in_flight: false,
             global_error: None,
             app_errors: HashMap::new(),
-            canceled_apps: HashSet::new(),
             active_updates: HashSet::new(),
             copied_command: None,
             running_version: self_update::RUNNING_VERSION,
@@ -403,9 +401,8 @@ impl AppModel {
                 Event::Failed { app, message } => match app {
                     Some(id) => {
                         self.active_updates.remove(&id);
-                        let was_canceled = self.canceled_apps.remove(&id)
-                            || message.to_lowercase().contains("canceled");
-                        if !was_canceled {
+                        // The message of a canceled download always says so.
+                        if !message.to_lowercase().contains("canceled") {
                             self.app_errors.insert(id, message);
                         }
                     }
@@ -488,7 +485,6 @@ impl AppModel {
         let action = PrimaryAction::for_entry(&item.entry);
         match action {
             PrimaryAction::Install => {
-                self.canceled_apps.remove(&app_id);
                 self.app_errors.remove(&app_id);
                 self.pending_commands.push(Command::Install { app: app_id });
             }
@@ -496,7 +492,6 @@ impl AppModel {
                 if self.active_updates.contains(&app_id) {
                     return;
                 }
-                self.canceled_apps.remove(&app_id);
                 self.app_errors.remove(&app_id);
                 self.active_updates.insert(app_id.clone());
                 self.pending_commands.push(Command::Update { app: app_id });
@@ -509,7 +504,6 @@ impl AppModel {
             }
             PrimaryAction::CancelDownload { .. } => {
                 self.active_updates.remove(&app_id);
-                self.canceled_apps.insert(app_id.clone());
                 self.app_errors.remove(&app_id);
                 self.pending_commands.push(Command::Cancel { app: app_id });
             }
