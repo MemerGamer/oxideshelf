@@ -13,11 +13,14 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 sha2 = "0.11"
 url = "2"
-regex.workspace = true
+regex-lite.workspace = true
 png = "0.18"
-# Reading .zip release files. Both are already built for `png`.
+# Reading .zip release files and the built-in catalog. Both are already built for `png`.
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 crc32fast = "1"
+
+[build-dependencies]
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

@@ -199,7 +199,7 @@ mod tests {
         let text = std::fs::read_to_string(Path::new("../..").join(CATALOG)).unwrap();
         let catalog = serde_json::from_str(&text).unwrap();
         assert_eq!(missing_facts(&catalog), Vec::<String>::new());
-        // Every byte of it is in the program, which has a size limit. Git may change line ends.
+        // It is part of the program, which has a size limit. Git may change line ends.
         assert!(text.replace("\r\n", "\n") == compact(&catalog));
     }
 

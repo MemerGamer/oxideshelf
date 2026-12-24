@@ -142,7 +142,7 @@ fn start_with_network(
         .cache_dir
         .join(platform::DIR_NAME)
         .join("catalog.json");
-    let catalog = load_startup_catalog(&cache_path, include_bytes!("../assets/catalog.json"));
+    let catalog = load_startup_catalog(&cache_path, &built_in_catalog());
     let mut icons = crate::media::load_icons(&paths.cache_dir, &catalog);
     crate::media::load_installed_icons(&store, &records, &mut icons);
     let initial = catalog.snapshot(&records, &BTreeMap::new(), &icons);
@@ -182,6 +182,18 @@ fn start_with_network(
         events: Mutex::new(event_receiver),
         initial,
     }
+}
+
+/// `assets/catalog.json`. `build.rs` stores it compressed, which takes a quarter of the space.
+fn built_in_catalog() -> Vec<u8> {
+    let packed: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/catalog.json.z"));
+    let mut json = Vec::new();
+    // The bytes are part of the program. If they are damaged, the catalog counts as missing.
+    let read = flate2::read::ZlibDecoder::new(packed).read_to_end(&mut json);
+    if read.is_err() {
+        json.clear();
+    }
+    json
 }
 
 fn load_startup_catalog(cache_path: &Path, builtin_bytes: &[u8]) -> Catalog {

@@ -9,6 +9,8 @@ edition = "2021"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = "1.2"
+# The launcher and the catalog tools use the same small engine. `regex` is only for the test that compares them.
+regex-lite = "0.1.9"
 regex = { version = "1", default-features = false, features = ["std", "perf"] }
 
 [profile.release]
@@ -19,7 +21,7 @@ panic = "abort"
 strip = "symbols"
 
 [profile.release.package.oxideshelf]
-opt-level = 3
+opt-level = "s"
 strip = "symbols"
 
 [profile.release.package.egui]

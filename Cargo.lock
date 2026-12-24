@@ -2466,10 +2466,12 @@ dependencies = [
  "egui",
  "egui_system_font_provider",
  "embed-resource",
+ "log",
  "oxideshelf-catalog",
  "oxideshelf-core",
  "png",
  "tempfile",
+ "tracing",
 ]
 
 [[package]]
@@ -2478,7 +2480,9 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "regex",
+ "regex-lite",
  "serde",
+ "serde_json",
  "spdx",
  "tempfile",
  "toml",
@@ -2494,7 +2498,7 @@ dependencies = [
  "libc",
  "oxideshelf-catalog",
  "png",
- "regex",
+ "regex-lite",
  "rustls",
  "serde",
  "serde_json",
@@ -2873,6 +2877,12 @@ dependencies = [
  "memchr",
  "regex-syntax",
 ]
+
+[[package]]
+name = "regex-lite"
+version = "0.1.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cab834c73d247e67f4fae452806d17d3c7501756d98c8808d7c9c7aa7d18f973"
 
 [[package]]
 name = "regex-syntax"
@@ -4558,7 +4568,7 @@ dependencies = [
  "chrono",
  "image",
  "oxideshelf-catalog",
- "regex",
+ "regex-lite",
  "resvg",
  "rustls",
  "serde",

@@ -138,7 +138,7 @@ pub fn match_assets<'a>(
     assets: &'a [serde_json::Value],
     pattern: &str,
 ) -> Result<&'a serde_json::Value, String> {
-    let re = regex::Regex::new(pattern).map_err(|e| e.to_string())?;
+    let re = regex_lite::Regex::new(pattern).map_err(|e| e.to_string())?;
     let found: Vec<_> = assets
         .iter()
         .filter(|x| x["name"].as_str().is_some_and(|n| re.is_match(n)))
@@ -152,7 +152,7 @@ pub fn match_assets<'a>(
 
 /// The newest stable release with a tag of this app, in a repository that has several products.
 fn newest_release(releases: &serde_json::Value, tag: &str) -> Result<serde_json::Value, String> {
-    let tag = regex::Regex::new(tag).map_err(|e| e.to_string())?;
+    let tag = regex_lite::Regex::new(tag).map_err(|e| e.to_string())?;
     let stable = |release: &&serde_json::Value| {
         release["draft"] == false
             && release["prerelease"] == false

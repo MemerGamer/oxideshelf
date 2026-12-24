@@ -8,7 +8,7 @@ license = "MIT"
 oxideshelf-catalog = { path = "../catalog" }
 serde.workspace = true
 serde_json.workspace = true
-regex.workspace = true
+regex-lite.workspace = true
 ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "json"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
