@@ -21,6 +21,7 @@ How to stay inside them:
 - The first frame never waits for the network, for a subprocess or for a lock. The app opens with the cached catalog, or with the snapshot built into the executable.
 - Network, hashing, file work and subprocesses run on worker threads. The UI thread only draws and receives events.
 - `oxideshelf --bench-startup` prints the time to the first complete frame and exits.
+- To save space, file name patterns use `regex-lite`, the built-in catalog is stored compressed, and the release build leaves out the log messages of other crates, because the launcher has no logger. A test compares `regex-lite` with `regex` for every pattern in the catalog.
 
 ## Parts
 
@@ -195,7 +196,7 @@ The launcher tells the person when a newer Oxideshelf is out. It does nothing mo
 
 The first start has no downloaded catalog yet, and may have no network. For that the program contains `crates/core/assets/catalog.json` and the icons in `icons.bin`, for all systems. The launcher uses the newer of the built-in and the downloaded catalog, and tries to download a new one at every start.
 
-- `cargo run -p xtask -- snapshot` makes both files from `catalog/` and the current releases. It changes nothing when a listed release file, a version or an icon could not be read. The catalog is stored without spaces, one app on a line, to keep the program small.
+- `cargo run -p xtask -- snapshot` makes both files from `catalog/` and the current releases. It changes nothing when a listed release file, a version or an icon could not be read. The catalog is stored without spaces, one app on a line. `crates/core/build.rs` compresses it for the program.
 - Every pull request tests that the built-in catalog has the facts for each file it lists, and that the launcher can install apps from it on Linux, macOS and Windows. These tests read only the file in the repository, so time and new releases of the listed apps do not change them.
 - `cargo run -p xtask -- check-snapshot` is for a release. It also fails when the built-in catalog is older than 7 days or differs from `catalog/`. The **Release** workflow runs it for a tag and when it is started by hand.
 - An entry can still be older than the project's newest release. The address in it names one version, and the SHA-256 must match as always, so the person gets that version, and then an update when the catalog is refreshed. When the project has removed the file, the window says to refresh the catalog.
