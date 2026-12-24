@@ -178,6 +178,23 @@ The launcher tells the person when a newer Oxideshelf is out. It does nothing mo
 - How to get it depends on how this copy was installed, found without starting any program: the `APPIMAGE` variable (AppImage), `/usr/bin/oxideshelf` with a dpkg record (`.deb`) or the `oxideshelf-bin` folder in pacman's database (AUR), or the folder layout of the release tarball. These are a few file checks, made once and only when a notice is about to be shown. When none fits, the text names both ways.
 - "Dismiss" hides the notice for that version. The version is saved in `update-dismissed.txt`, beside the theme file. A newer version shows the notice again.
 
+## The built-in catalog
+
+The first start has no downloaded catalog yet, and may have no network. For that the program contains `crates/core/assets/catalog.json` and the icons in `icons.bin`, for all systems. The launcher uses the newer of the built-in and the downloaded catalog, and tries to download a new one at every start.
+
+- `cargo run -p xtask -- snapshot` makes both files from `catalog/` and the current releases. It changes nothing when a listed release file, a version or an icon could not be read.
+- Every pull request tests that the built-in catalog has the facts for each file it lists, and that the launcher can install apps from it on Linux, macOS and Windows. These tests read only the file in the repository, so time and new releases of the listed apps do not change them.
+- `cargo run -p xtask -- check-snapshot` is for a release. It also fails when the built-in catalog is older than 7 days or differs from `catalog/`. The **Release** workflow runs it for a tag and when it is started by hand.
+- An entry can still be older than the project's newest release. The address in it names one version, and the SHA-256 must match as always, so the person gets that version, and then an update when the catalog is refreshed. When the project has removed the file, the window says to refresh the catalog.
+
+## Making a release
+
+1. Refresh the built-in catalog: `GITHUB_TOKEN=$(gh auth token) cargo run -p xtask -- snapshot`. GitHub refuses so many requests without a token.
+2. Set the version in `crates/app/Cargo.toml` and `Cargo.lock`, and add the release to `data/io.github.memergamer.oxideshelf.metainfo.xml`. Open a pull request with both steps.
+3. After the merge, start the **Release** and **Test Builds** workflows by hand on `main`. They check the built-in catalog, the size and the start of the program. A run by hand publishes nothing.
+4. Push the tag `v<version>`. The **Release** workflow checks and builds again, and makes a draft release. Read it, then publish it.
+5. Update `packaging/aur` to the new version.
+
 ## Look and feel
 
 - One window, 1040 x 700 at first, usable from 480 px wide. The position and size are remembered.
@@ -198,7 +215,7 @@ The launcher tells the person when a newer Oxideshelf is out. It does nothing mo
 Unsigned test builds for Apple silicon (`aarch64-apple-darwin`), Intel Mac (`x86_64-apple-darwin`), and Windows (`x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc`) are built by the **Test Builds** workflow in GitHub Actions. You can download them from the workflow run's artifacts while signed in to GitHub (kept for 14 days, with `SHA256SUMS`).
 
 - These test builds are unsigned and not notarised. The macOS app has a seal without an identity (an ad-hoc signature), because macOS calls an app without one damaged.
-- The workflow also runs when a pull request changes the app. It fails when the program is larger than the limit under "Budgets", or when it does not start in five seconds on the CI machine. The start is not measured on ARM64 Windows.
+- The workflow also runs when a pull request changes the app or the built-in catalog. It fails when the program is larger than the limit under "Budgets", or when it does not start in five seconds on the CI machine. The start is not measured on ARM64 Windows.
 - On macOS, unzip the archive, open `Oxideshelf.app`, and when Gatekeeper blocks it, go to **System Settings → Privacy & Security → Open Anyway**.
 - On Windows, unzip the archive, run `oxideshelf.exe`, and in Microsoft Defender SmartScreen choose **More info → Run anyway**.
 - If the window cannot open on Windows, a message says why. The launcher needs OpenGL 2.0 or newer, which comes with the graphics driver.

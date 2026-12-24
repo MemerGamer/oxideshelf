@@ -309,6 +309,78 @@ fn built_in_snapshot_bundles_every_published_icon_for_the_first_frame() {
     }
 }
 
+/// A first start without a network has only the built-in catalog.
+#[test]
+fn the_built_in_catalog_offers_installs_on_every_system() {
+    use crate::{catalog::offer_for_system, platform::windows_install, Offer};
+    use oxideshelf_catalog::{Arch, System};
+    let bytes = include_bytes!("../../assets/catalog.json");
+    let raw: serde_json::Value = serde_json::from_slice(bytes).unwrap();
+    let temp = tempfile::tempdir().unwrap();
+    let catalog = load_startup_catalog(&temp.path().join("catalog.json"), bytes);
+    // Every system shows all apps, with a version.
+    assert_eq!(catalog.apps.len(), raw["apps"].as_array().unwrap().len());
+    assert!(catalog.apps.iter().all(|app| app.version.is_some()));
+
+    let installs = |system, arch| {
+        catalog
+            .apps
+            .iter()
+            .any(|app| matches!(offer_for_system(app, system, arch), Offer::Managed { .. }))
+    };
+    assert!(installs(None, Arch::X86_64), "Linux");
+    for arch in [Arch::X86_64, Arch::Aarch64] {
+        assert!(installs(Some(System::Macos), arch), "macOS {arch:?}");
+        let windows = catalog
+            .apps
+            .iter()
+            .any(|app| windows_install::managed_release(app, arch).is_some());
+        assert!(windows, "Windows {arch:?}");
+    }
+}
+
+#[test]
+fn a_release_file_that_is_gone_says_to_refresh_the_catalog() {
+    let (origin, server) = serve(http_response("404 Not Found", "", b""));
+    let h = harness(Some(origin));
+    let id = AppId("sample".into());
+    let error = install(
+        &h.shared,
+        &id,
+        &AtomicBool::new(false),
+        false,
+        &network::download_agent(),
+    )
+    .err()
+    .unwrap();
+    server.join().unwrap();
+    assert_eq!(
+        error,
+        "The project no longer offers this file; refresh the catalog and try again"
+    );
+    assert!(h.shared.store.read().unwrap().is_empty());
+}
+
+#[test]
+fn an_install_without_a_network_says_to_check_the_connection() {
+    // Nothing listens on this port any more.
+    let port = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    let h = harness(Some(format!("http://{port}")));
+    let error = install(
+        &h.shared,
+        &AppId("sample".into()),
+        &AtomicBool::new(false),
+        false,
+        &network::download_agent(),
+    )
+    .err()
+    .unwrap();
+    assert!(error.contains("check the connection"), "{error}");
+}
+
 #[test]
 fn rule_02_redirects_cannot_leave_the_allowed_hosts() {
     let (origin, server) = serve(http_response(

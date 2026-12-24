@@ -42,6 +42,11 @@ jobs:
         with:
           toolchain: stable
 
+      # Not on a pull request: this one fails with time, and when `catalog/` has moved on.
+      - name: Check that the built-in catalog is new and complete
+        if: github.event_name != 'pull_request'
+        run: cargo run --locked -p xtask -- check-snapshot
+
       - name: Install packaging and test dependencies
         run: |
           sudo apt-get update
@@ -77,6 +82,11 @@ jobs:
           ls -lh target/release/oxideshelf
           ldd target/release/oxideshelf
           python3 packaging/licenses.py THIRD-PARTY-LICENSES.txt
+
+      - name: Check size and start time
+        run: |
+          xvfb-run -a -s "-screen 0 1280x800x24" \
+            env -u WAYLAND_DISPLAY python3 .github/check_build.py target/release/oxideshelf
 
       - name: Package tarball
         run: |

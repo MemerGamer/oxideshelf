@@ -99,7 +99,7 @@ fn fetch_policy(
         let response = agent
             .get(current.as_str())
             .call()
-            .map_err(|_| "The network request failed")?;
+            .map_err(|_| "The network request failed; check the connection and try again")?;
         let status = response.status().as_u16();
         if matches!(status, 301 | 302 | 303 | 307 | 308) {
             let location = response
@@ -114,6 +114,12 @@ fn fetch_policy(
                 return Err("The download redirected outside the allowed hosts".into());
             }
             continue;
+        }
+        // A catalog can be older than the project's newest release, above all the built-in one.
+        if matches!(status, 404 | 410) && matches!(policy, Policy::GitHub) {
+            return Err(
+                "The project no longer offers this file; refresh the catalog and try again".into(),
+            );
         }
         if !(200..300).contains(&status) {
             return Err("The server did not return a successful download".into());

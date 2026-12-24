@@ -331,7 +331,7 @@ fn offer_for(source: &CatalogApp, host_arch: oxideshelf_catalog::Arch) -> Offer 
     offer_for_system(source, crate::platform::SYSTEM, host_arch)
 }
 
-fn offer_for_system(
+pub(crate) fn offer_for_system(
     source: &CatalogApp,
     system: Option<oxideshelf_catalog::System>,
     host_arch: oxideshelf_catalog::Arch,

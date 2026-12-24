@@ -1,3 +1,4 @@
+mod builtin;
 mod http;
 mod live;
 mod media;
@@ -36,15 +37,25 @@ fn run() -> Result<(), String> {
             site::run(&catalog_dir())?;
             let catalog = std::fs::read("dist/catalog.json")
                 .map_err(|e| format!("could not read the generated catalog: {e}"))?;
-            std::fs::write("crates/core/assets/catalog.json", &catalog)
-                .map_err(|e| format!("could not refresh the launcher catalog snapshot: {e}"))?;
+            let value = serde_json::from_slice(&catalog)
+                .map_err(|e| format!("generated catalog is invalid: {e}"))?;
+            let missing = builtin::missing_facts(&value);
+            if !missing.is_empty() {
+                return Err(format!(
+                    "The built-in catalog was not changed, because the new one is incomplete:\n{}\nSet GITHUB_TOKEN if GitHub refused requests; otherwise correct the catalog entry",
+                    builtin::list(&missing)
+                ));
+            }
             let icons = icon_bundle(&catalog)?;
-            std::fs::write("crates/core/assets/icons.bin", icons)
+            std::fs::write(builtin::CATALOG, &catalog)
+                .map_err(|e| format!("could not refresh the launcher catalog snapshot: {e}"))?;
+            std::fs::write(builtin::ICONS, icons)
                 .map_err(|e| format!("could not refresh built-in catalog icons: {e}"))?;
             println!("Launcher catalog snapshot refreshed");
             Ok(())
         }
-        _ => Err("usage: cargo run -p xtask -- check|check-live|media|readme|site|snapshot".into()),
+        Some("check-snapshot") => builtin::run(&catalog_dir()),
+        _ => Err("usage: cargo run -p xtask -- check|check-live|media|readme|site|snapshot|check-snapshot".into()),
     }
 }
 
