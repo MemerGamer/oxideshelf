@@ -47,7 +47,7 @@ fn run() -> Result<(), String> {
                 ));
             }
             let icons = icon_bundle(&catalog)?;
-            std::fs::write(builtin::CATALOG, &catalog)
+            std::fs::write(builtin::CATALOG, builtin::compact(&value))
                 .map_err(|e| format!("could not refresh the launcher catalog snapshot: {e}"))?;
             std::fs::write(builtin::ICONS, icons)
                 .map_err(|e| format!("could not refresh built-in catalog icons: {e}"))?;

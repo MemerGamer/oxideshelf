@@ -35,6 +35,26 @@ pub fn list(problems: &[String]) -> String {
         .join("\n")
 }
 
+/// The catalog as it is stored in the program: without spaces, one app on a line, so that it is a
+/// third smaller and a change still shows which apps it touches.
+pub fn compact(catalog: &Value) -> String {
+    let mut head = catalog.clone();
+    let Some(root) = head.as_object_mut() else {
+        return catalog.to_string();
+    };
+    root.remove("apps");
+    let head = head.to_string();
+    let apps = rows(catalog)
+        .iter()
+        .map(Value::to_string)
+        .collect::<Vec<_>>()
+        .join(",\n");
+    format!(
+        "{},\"apps\":[\n{apps}\n]}}\n",
+        head.strip_suffix('}').unwrap_or(&head)
+    )
+}
+
 /// Everything that a first start without a network would miss. This looks only at the catalog
 /// itself, so the answer changes only when the file changes.
 pub fn missing_facts(catalog: &Value) -> Vec<String> {
@@ -176,9 +196,21 @@ mod tests {
 
     #[test]
     fn the_catalog_in_the_launcher_has_the_facts_for_every_listed_file() {
-        let bytes = std::fs::read(Path::new("../..").join(CATALOG)).unwrap();
-        let catalog = serde_json::from_slice(&bytes).unwrap();
+        let text = std::fs::read_to_string(Path::new("../..").join(CATALOG)).unwrap();
+        let catalog = serde_json::from_str(&text).unwrap();
         assert_eq!(missing_facts(&catalog), Vec::<String>::new());
+        // Every byte of it is in the program, which has a size limit. Git may change line ends.
+        assert!(text.replace("\r\n", "\n") == compact(&catalog));
+    }
+
+    #[test]
+    fn the_stored_form_holds_the_same_catalog() {
+        let (mut catalog, _) = complete();
+        let second = catalog["apps"][0].clone();
+        catalog["apps"].as_array_mut().unwrap().push(second);
+        let text = compact(&catalog);
+        assert_eq!(serde_json::from_str::<Value>(&text).unwrap(), catalog);
+        assert_eq!(text.lines().count(), 4);
     }
 
     #[test]
