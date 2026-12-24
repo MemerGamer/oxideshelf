@@ -452,24 +452,16 @@ fn rule_04_interrupted_update_keeps_the_old_release_and_cancels_quickly() {
 }
 
 #[test]
-fn rule_04_crash_recovery_restores_the_installed_file_from_its_backup() {
-    let h = harness(None);
-    let (id, final_path) = seed_previous(&h);
-    let backup = final_path.with_file_name(".previous.part");
-    fs::hard_link(&final_path, &backup).unwrap();
-    let replacement = final_path.with_file_name("replacement.part");
-    fs::write(&replacement, b"new file before manifest commit").unwrap();
-    fs::rename(&replacement, &final_path).unwrap();
-    assert!(h.shared.store.recover().unwrap().is_empty());
-    assert_eq!(fs::read(final_path).unwrap(), b"old app image");
-    assert!(!backup.exists());
-
-    let removing = h.shared.store.app_dir(&id).unwrap().join(".remove.part");
-    let final_path = h.shared.store.app_dir(&id).unwrap().join("app.AppImage");
-    fs::rename(&final_path, &removing).unwrap();
-    assert!(h.shared.store.recover().unwrap().is_empty());
-    assert_eq!(fs::read(final_path).unwrap(), b"old app image");
-    assert!(!removing.exists());
+fn rule_04_crash_recovery_uses_the_file_that_was_set_aside_when_there_is_no_other() {
+    for name in [".previous.part", ".remove.part"] {
+        let h = harness(None);
+        let (_, final_path) = seed_previous(&h);
+        let aside = final_path.with_file_name(name);
+        fs::rename(&final_path, &aside).unwrap();
+        assert!(h.shared.store.recover().unwrap().is_empty());
+        assert_eq!(fs::read(final_path).unwrap(), b"old app image");
+        assert!(!aside.exists());
+    }
 }
 
 #[test]
@@ -1469,9 +1461,8 @@ fn recover_handles_each_app_separately_and_reports_the_damaged_one() {
     let healthy_dir = h.shared.store.ensure_app_dir(&healthy_id).unwrap();
 
     fs::write(broken_dir.join("app.AppImage"), b"corrupt current").unwrap();
-    fs::write(broken_dir.join(".previous.part"), b"corrupt backup").unwrap();
+    fs::create_dir(broken_dir.join(".previous.part")).unwrap();
 
-    fs::write(healthy_dir.join("app.AppImage"), b"new uncommitted").unwrap();
     fs::write(healthy_dir.join(".previous.part"), b"good old release").unwrap();
     let good_hash = Sha256::digest(b"good old release")
         .iter()
@@ -2380,4 +2371,181 @@ fn a_menu_entry_is_valid_for_a_folder_with_special_characters() {
     let text = fs::read_to_string(path).unwrap();
     // `\$` alone is no valid escape in a desktop file, and GLib then refuses the whole entry.
     assert!(text.contains(r#""/home/Zoë \\$x/app.AppImage""#), "{text}");
+}
+
+/// The files of an app after an interruption: the record, and what is in its folder.
+fn recovered(record_of: &[u8], files: &[(&str, &[u8])]) -> (Harness, AppId, PathBuf) {
+    let h = harness(None);
+    let (id, path) = seed_previous(&h);
+    let mut records = h.shared.store.read().unwrap();
+    records.get_mut("sample").unwrap().sha256 = digest_of(record_of);
+    h.shared.store.write(&records).unwrap();
+    fs::remove_file(&path).unwrap();
+    for (name, body) in files {
+        fs::write(path.with_file_name(name), body).unwrap();
+    }
+    assert_eq!(h.shared.store.recover().unwrap(), []);
+    (h, id, path)
+}
+fn files_in(folder: &Path) -> Vec<String> {
+    let mut names: Vec<_> = fs::read_dir(folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn recovery_never_puts_an_older_file_over_one_that_the_app_installed_itself() {
+    let updated = b"the app updated itself";
+    let cases: [(&[u8], &str); 4] = [
+        // Before and after the update was recorded, and with a file that fits neither.
+        (b"old", ".previous.part"),
+        (b"new", ".previous.part"),
+        (b"something else", ".previous.part"),
+        (b"old", ".remove.part"),
+    ];
+    for (record, aside) in cases {
+        let (_h, _, path) = recovered(record, &[("app.AppImage", updated), (aside, b"old")]);
+        assert_eq!(fs::read(&path).unwrap(), updated, "{aside}");
+        assert_eq!(files_in(path.parent().unwrap()), ["app.AppImage"]);
+    }
+    // The checked download was still waiting when the app updated itself.
+    let (_h, _, path) = recovered(
+        b"new",
+        &[
+            ("app.AppImage", updated),
+            (".previous.part", b"old"),
+            (".download.part", b"new"),
+        ],
+    );
+    assert_eq!(fs::read(&path).unwrap(), updated);
+    assert_eq!(files_in(path.parent().unwrap()), ["app.AppImage"]);
+}
+
+#[test]
+fn a_recorded_install_or_update_is_finished_after_an_interruption() {
+    let update: &[(&str, &[u8])] = &[
+        ("app.AppImage", b"old"),
+        (".previous.part", b"old"),
+        (".download.part", b"new"),
+    ];
+    for files in [update, &[(".download.part", b"new")]] {
+        let (_h, _, path) = recovered(b"new", files);
+        assert_eq!(fs::read(&path).unwrap(), b"new");
+        assert_eq!(files_in(path.parent().unwrap()), ["app.AppImage"]);
+    }
+    // Not recorded yet, or not the recorded file: the old version stays.
+    for record in [b"old".as_slice(), b"other"] {
+        let (_h, _, path) = recovered(record, update);
+        assert_eq!(fs::read(&path).unwrap(), b"old");
+        assert_eq!(files_in(path.parent().unwrap()), ["app.AppImage"]);
+    }
+}
+
+#[test]
+fn the_record_is_written_before_the_new_file_is_in_place() {
+    let body = b"new release";
+    let (origin, server) = serve(http_response(
+        "200 OK",
+        "Content-Type: application/octet-stream",
+        body,
+    ));
+    let h = harness(Some(origin));
+    let id = AppId("sample".into());
+    offer_release(&h, "v1", "2026-12-17T00:00:00Z", body);
+    h.shared.catalog.lock().unwrap().apps[0].icon = None;
+    // The record cannot be written, so this shows what is there just before it.
+    drop(h.shared.store.acquire_app_lock(&id).unwrap());
+    drop(h.shared.store.acquire_lock_wait().unwrap());
+    let folder = h.shared.store.ensure_app_dir(&id).unwrap();
+    let seen = Arc::new(Mutex::new(false));
+    let stop = AtomicBool::new(false);
+    crate::store::set_mode(&h.shared.store.base, 0o500).unwrap();
+    let result = thread::scope(|scope| {
+        scope.spawn(|| {
+            while !stop.load(Ordering::Acquire) {
+                if folder.join("app.AppImage").exists() {
+                    *seen.lock().unwrap() = true;
+                }
+            }
+        });
+        let result = install(
+            &h.shared,
+            &id,
+            &AtomicBool::new(false),
+            false,
+            &network::download_agent(),
+        );
+        stop.store(true, Ordering::Release);
+        result
+    });
+    crate::store::set_mode(&h.shared.store.base, 0o700).unwrap();
+    server.join().unwrap();
+    assert!(result.is_err());
+    assert!(!*seen.lock().unwrap());
+}
+
+#[test]
+fn an_install_that_ended_before_its_record_leaves_nothing_behind() {
+    let h = harness(None);
+    let (id, path) = seed_previous(&h);
+    platform::write_desktop(&h.shared.data_home, &id, "Sample", &path, None).unwrap();
+    fs::rename(&path, path.with_file_name(".download.part")).unwrap();
+    fs::write(path.with_file_name("icon.png"), b"icon").unwrap();
+    h.shared.store.write(&BTreeMap::new()).unwrap();
+    assert_eq!(h.shared.store.recover().unwrap(), []);
+    assert!(!path.parent().unwrap().exists());
+    assert!(!platform::desktop_path(&h.shared.data_home, &id).exists());
+}
+
+#[test]
+fn an_install_does_not_replace_a_newer_file_that_has_no_record() {
+    let h = harness(None);
+    let (id, path) = seed_previous(&h);
+    h.shared.store.write(&BTreeMap::new()).unwrap();
+    offer_release(&h, "v1", "2026-12-17T00:00:00Z", b"older catalog release");
+    let error = install(
+        &h.shared,
+        &id,
+        &AtomicBool::new(false),
+        false,
+        &network::download_agent(),
+    )
+    .unwrap_err();
+    assert!(error.contains(path.to_str().unwrap()), "{error}");
+    assert_eq!(fs::read(&path).unwrap(), b"old app image");
+}
+
+#[test]
+fn a_changed_file_without_a_real_date_is_not_called_older() {
+    let h = harness(None);
+    let (id, path) = seed_previous(&h);
+    fs::write(&path, b"release the app downloaded itself").unwrap();
+    File::options()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_modified(std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(1))
+        .unwrap();
+    offer_release(&h, "v1", "2026-12-17T00:00:00Z", b"older catalog release");
+    let error = update_sample(&h, &id).unwrap_err();
+    assert!(error.contains("changed"), "{error}");
+}
+
+#[test]
+fn removing_an_app_deletes_its_files_even_when_the_record_was_deleted() {
+    let h = harness(None);
+    let (id, path) = seed_previous(&h);
+    platform::write_desktop(&h.shared.data_home, &id, "Sample", &path, None).unwrap();
+    fs::remove_file(h.shared.store.manifest_path()).unwrap();
+    remove(&h.shared, id.clone());
+    assert!(!path.parent().unwrap().exists());
+    assert!(!platform::desktop_path(&h.shared.data_home, &id).exists());
+    let events: Vec<_> = h.events.try_iter().collect();
+    assert!(
+        !events.iter().any(|e| matches!(e, Event::Failed { .. })),
+        "{events:?}"
+    );
 }

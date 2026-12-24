@@ -268,56 +268,60 @@ impl Store {
             return crate::platform::recover_app_folder(&folder, record.map(|r| r.sha256.as_str()));
         }
         let download = folder.join(".download.part");
-        if regular_file(&download)? {
-            fs::remove_file(&download)
-                .map_err(|_| "Oxideshelf could not clear an interrupted download")?;
-        }
-        if let Some(record) = record {
-            let current = folder.join("app.AppImage");
-            let previous = folder.join(".previous.part");
-            let removing = folder.join(".remove.part");
-            if regular_file(&previous)? {
-                let expected = record.sha256.as_str();
-                let current_hash = file_hash(&current)?;
-                let previous_hash = file_hash(&previous)?;
-                if current_hash.as_deref() == Some(expected) {
-                    fs::remove_file(&previous)
-                        .map_err(|_| "Oxideshelf could not clear an old app backup")?;
-                } else if previous_hash.as_deref() == Some(expected) {
-                    fs::rename(&previous, &current)
-                        .map_err(|_| "Oxideshelf could not restore the previous app release")?;
-                } else {
-                    return Err("The app update was interrupted and neither file matches the installed record".into());
-                }
-            }
-            if regular_file(&removing)? {
-                if file_hash(&current)?.as_deref() == Some(record.sha256.as_str()) {
-                    fs::remove_file(&removing)
-                        .map_err(|_| "Oxideshelf could not clear an interrupted removal")?;
-                } else if !regular_file(&current)?
-                    || file_hash(&removing)?.as_deref() == Some(record.sha256.as_str())
-                {
-                    // An app can have replaced its own file, so with no other file in the way
-                    // this is the app, whatever its SHA-256.
-                    fs::rename(&removing, &current).map_err(|_| {
-                        "Oxideshelf could not restore the app after an interrupted removal"
-                    })?;
-                    self.restore_menu_entry(app_id, record, &current);
-                } else {
-                    return Err("The app removal was interrupted and the file does not match the installed record".into());
-                }
-            }
-        } else {
-            for name in [".remove.part", ".previous.part"] {
-                let leftover = folder.join(name);
-                if regular_file(&leftover)? {
-                    fs::remove_file(&leftover)
-                        .map_err(|_| "Oxideshelf could not clear a leftover app file")?;
+        let current = folder.join("app.AppImage");
+        let previous = folder.join(".previous.part");
+        let removing = folder.join(".remove.part");
+        let Some(record) = record else {
+            clear_leftover(&download)?;
+            clear_leftover(&removing)?;
+            clear_leftover(&previous)?;
+            if !self.bundles && !regular_file(&current)? {
+                // An install that ended before it was recorded, or a removal that ended after.
+                clear_leftover(&folder.join("icon.png"))?;
+                if let Some(data_home) = self.base.parent() {
+                    let _ = platform::remove_desktop(data_home, app_id);
                 }
             }
             let _ = fs::remove_dir(&folder);
+            return Ok(());
+        };
+        if !self.bundles && self.almost_installed(record, &download, &current, &previous)? {
+            fs::rename(&download, &current)
+                .map_err(|_| "Oxideshelf could not finish an interrupted install")?;
+        } else {
+            clear_leftover(&download)?;
+        }
+        // The app can have updated itself after the interruption. A file in place is therefore
+        // never older than a file that was set aside, and it stays.
+        let removal = regular_file(&removing)?;
+        for aside in [&removing, &previous] {
+            if regular_file(&current)? {
+                clear_leftover(aside)?;
+            } else if regular_file(aside)? {
+                fs::rename(aside, &current).map_err(|_| {
+                    "Oxideshelf could not restore the app after an interrupted change"
+                })?;
+            }
+        }
+        if removal {
+            self.restore_menu_entry(app_id, record, &current);
         }
         Ok(())
+    }
+    /// Whether an install or update ended between its record and the last step, the rename of the
+    /// checked download. An app that has replaced its file since then keeps that file.
+    fn almost_installed(
+        &self,
+        record: &InstalledRecord,
+        download: &Path,
+        current: &Path,
+        previous: &Path,
+    ) -> Result<bool, String> {
+        if file_hash(download)?.as_deref() != Some(record.sha256.as_str()) {
+            return Ok(false);
+        }
+        let current = file_hash(current)?;
+        Ok(current.is_none() || current == file_hash(previous)?)
     }
     /// A removal deletes the menu entry before it is recorded. The app works without the entry,
     /// so a failure here is not reported.
@@ -415,6 +419,12 @@ fn regular_file(path: &Path) -> Result<bool, String> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
         Err(_) => Err("Oxideshelf could not inspect an app recovery file".into()),
     }
+}
+fn clear_leftover(path: &Path) -> Result<(), String> {
+    if regular_file(path)? {
+        fs::remove_file(path).map_err(|_| "Oxideshelf could not clear a leftover app file")?;
+    }
+    Ok(())
 }
 pub(crate) fn file_hash(path: &Path) -> Result<Option<String>, String> {
     if !regular_file(path)? {
