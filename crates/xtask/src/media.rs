@@ -133,8 +133,14 @@ fn allowed_response_url(url: &str) -> bool {
     let Some(rest) = url.strip_prefix("https://") else {
         return false;
     };
-    let host = rest.split('/').next().unwrap_or("");
-    host == "raw.githubusercontent.com" || host.ends_with(".githubusercontent.com")
+    let authority = rest.split(['/', '?', '#', '\\']).next().unwrap_or("");
+    if authority.contains(['@', ':']) {
+        return false;
+    }
+    authority == "raw.githubusercontent.com"
+        || authority
+            .strip_suffix(".githubusercontent.com")
+            .is_some_and(|prefix| !prefix.is_empty())
 }
 
 fn download_bytes(agent: &ureq::Agent, url: &str) -> Result<Vec<u8>, String> {
@@ -941,7 +947,17 @@ mod tests {
         assert!(allowed_response_url(
             "https://raw.githubusercontent.com/owner/repo/abc/img.png"
         ));
-        assert!(!allowed_response_url("http://raw.githubusercontent.com/a"));
-        assert!(!allowed_response_url("https://evil.example.com/a.png"));
+        for bad in [
+            "http://raw.githubusercontent.com/a",
+            "https://evil.example.com/a.png",
+            "https://evil.example.com?.githubusercontent.com/a.png",
+            "https://evil.example.com#.githubusercontent.com/a.png",
+            "https://evil.example.com\\.githubusercontent.com/a.png",
+            "https://user@raw.githubusercontent.com/a.png",
+            "https://raw.githubusercontent.com:443/a.png",
+            "https://.githubusercontent.com/a.png",
+        ] {
+            assert!(!allowed_response_url(bad), "{bad}");
+        }
     }
 }
