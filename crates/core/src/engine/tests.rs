@@ -1216,6 +1216,45 @@ fn rule_10_icons_arrive_in_the_background_and_are_cached() {
 }
 
 #[test]
+fn rule_10_icon_is_returned_even_when_cache_cannot_be_written() {
+    let png = png_bytes(96, 96);
+    let digest = media::picture_for_test("media/sample/icon.png", &png, 96, 96, "").sha256;
+    let mut value: serde_json::Value = serde_json::from_slice(&fixture_json()).unwrap();
+    value["apps"][0]["live"]["media"] = serde_json::json!({"icon":{"path":"media/sample/icon.png","sha256":digest,"size":png.len(),"width":96,"height":96},"screenshots":[]});
+    let catalog_bytes = serde_json::to_vec(&value).unwrap();
+    let (origin, server) = serve(http_response("200 OK", "Content-Type: image/png\r\n", &png));
+    let temp = tempfile::tempdir().unwrap();
+    let data = temp.path().join("xdg-data");
+    let cache = temp.path().join("xdg-cache");
+    fs::create_dir_all(cache.join("oxideshelf")).unwrap();
+    fs::write(cache.join("oxideshelf/catalog.json"), catalog_bytes).unwrap();
+    // Plant a regular file where the icons directory goes so caching fails.
+    fs::write(cache.join("oxideshelf/icons"), b"not a directory").unwrap();
+    let engine = start_with_test_origin(
+        Paths {
+            data_dir: data,
+            cache_dir: cache,
+        },
+        Box::new(|| {}),
+        origin,
+    );
+    let until = Instant::now() + Duration::from_secs(2);
+    let mut received = false;
+    while Instant::now() < until && !received {
+        for event in engine.poll() {
+            if let Event::Icons(icons) = event {
+                received = icons
+                    .iter()
+                    .any(|(id, bytes)| id.0 == "sample" && bytes.as_ref() == png.as_slice());
+            }
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+    assert!(received);
+    server.join().unwrap();
+}
+
+#[test]
 fn rule_10_screenshots_load_on_command_and_stay_under_the_cache_limit() {
     let png = png_bytes(320, 200);
     let digest =

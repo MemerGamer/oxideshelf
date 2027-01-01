@@ -127,8 +127,9 @@ pub(crate) fn fetch_icon(
     let bytes = fetch_picture(agent, config, picture, 64 * 1024)?;
     let dir = cache_home.join(crate::platform::DIR_NAME).join("icons");
     if let Ok(_lock) = store.acquire_lock_wait() {
-        store::ensure_dir(&dir)?;
-        store::atomic_write(&dir.join(format!("{}.png", id.0)), &bytes, 0o600)?;
+        if store::ensure_dir(&dir).is_ok() {
+            let _ = store::atomic_write(&dir.join(format!("{}.png", id.0)), &bytes, 0o600);
+        }
     }
     Ok(Arc::from(bytes))
 }

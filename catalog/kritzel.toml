@@ -1,18 +1,19 @@
 id = "kritzel"
-name = "Kritzel"
+name = "Kritzl"
 replaces = ["Microsoft OneNote"]
 category = "notes"
 summary = "Pen-first note and PDF annotation app in Rust with infinite canvas and OneNote import."
-repo = "DukeDuneMessiah/Kritzel"
+repo = "DukeDuneMessiah/Kritzl"
+homepage = "https://kritzl.org"
 license = "GPL-3.0-only"
 status = "early"
-status_reason = "Pre-1.0 v0.7.0 ships native Wayland/X11 pen input and OneNote import while core crates remain at 0.1.0."
+status_reason = "Pre-1.0 v0.8.4 ships native Wayland/X11 pen input and OneNote import while core crates remain at 0.1.0."
 account = "optional"
 caveats = [
   "Pre-1.0 software under rapid development.",
-  "No release checksums or signatures are published with v0.7.0.",
+  "No release checksums or signatures are published with v0.8.4.",
 ]
-checked = 2026-12-17
+checked = 2027-01-01
 
 [verify]
 signature = "none"
@@ -21,23 +22,23 @@ signature_note = ""
 [[install]]
 kind = "appimage"
 arch = "x86_64"
-asset = '^Kritzel-x86_64\.AppImage$'
+asset = '^Kritzl-x86_64\.AppImage$'
 
 [[install]]
 kind = "flatpak-bundle"
 arch = "x86_64"
-asset = '^Kritzel-x86_64\.flatpak$'
-installed_as = "io.github.DukeDuneMessiah.Kritzel"
+asset = '^Kritzl-x86_64\.flatpak$'
+installed_as = "org.kritzl.Kritzl"
 
 [[install]]
 kind = "tarball"
 arch = "x86_64"
-asset = '^kritzel-linux-x64\.tar\.gz$'
+asset = '^kritzl-linux-x64\.tar\.gz$'
 
 [[other_systems]]
 system = "windows"
 arch = "x86_64"
-asset = '^kritzel-windows-x64\.exe$'
+asset = '^kritzl-windows-x64\.exe$'
 
 [media]
 commit = "386cd2fff53bf988920ebabb27fd22e848c940a3"
